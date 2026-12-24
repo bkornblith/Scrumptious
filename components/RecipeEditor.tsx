@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/lib/client/api';
 import { amountText, plainFractions, quantity, readQuantity, UNIT_NAMES } from '@/lib/amounts';
 import { APP_NAME, hostOf, pictureUrl, webAddress } from '@/lib/format';
@@ -12,7 +12,8 @@ import { useLibrary } from './Library';
 import { useRecipe } from './useRecipe';
 
 type Keyed<T> = T & { row: number };
-type IngredientDraft = { amount: string; unit: string; name: string };
+/** A line of the ingredient list: an ingredient, or the heading of a section with its name. */
+type IngredientDraft = { amount: string; unit: string; name: string; heading?: boolean };
 type LineKind = 'step' | NoteKind;
 /** A step or a note. A line keeps its step settings while it is a note, so changing it back loses nothing. */
 type LineDraft = Omit<Step, 'minutes'> & { minutes: string; kind: LineKind };
@@ -35,7 +36,26 @@ function ingredientOf({ amount, unit, name }: IngredientDraft): Ingredient | nul
   if (extra && unit.trim()) return null;
   return { ...quantity(found?.amount, found?.max), unit: unit || extra, name };
 }
+
+/** Each ingredient goes in the section whose heading is above it. Null for an amount that can't be read. */
+function ingredientsIn(rows: IngredientDraft[]): (Ingredient | null)[] {
+  let section = '';
+  return rows.map((r) => {
+    if (r.heading) section = r.name.trim() || section;
+    const found = r.heading ? { amount: null, unit: '', name: '' } : ingredientOf(r);
+    return found && section ? { ...found, section } : found;
+  });
+}
+
+const rowsOf = (ingredients: Ingredient[]) =>
+  ingredients.flatMap(({ unit, name, section, ...q }, n) => [
+    ...(section && section !== ingredients[n - 1]?.section ? [row({ amount: '', unit: '', name: section, heading: true })] : []),
+    row({ amount: amountText(q, unit), unit, name }),
+  ]);
+
 const emptyLine = (key: number, kind: LineKind = 'step'): LineDraft => ({ key, kind, text: '', minutes: '', handsOff: false, starts: 'after', picture: '' });
+/** The list with one item swapped with the one above it. */
+const movedUp = <T,>(list: T[], at: number): T[] => [...list.slice(0, at - 1), list[at], list[at - 1], ...list.slice(at + 1)];
 const numeral = (n: number) => (n ? String(n) : '');
 const nextKey = (lines: { key: number }[]) => Math.max(0, ...lines.map((l) => l.key)) + 1;
 const stepsIn = (lines: LineDraft[]): Step[] =>
@@ -65,7 +85,7 @@ const draftOf = (r: Recipe): Draft => ({
   ...r,
   serves: String(r.serves),
   minutes: numeral(r.minutes),
-  ingredients: r.ingredients.map(({ unit, name, ...q }) => row({ amount: amountText(q, unit), unit, name })),
+  ingredients: rowsOf(r.ingredients),
   lines: linesOf(r),
 });
 
@@ -123,6 +143,9 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const setLine = (key: number, part: Partial<LineDraft>) =>
     change((draft) => ({ ...draft, lines: draft.lines.map((x) => (x.key === key ? { ...x, ...part } : x)) }));
 
+  const addRow = (at: number, added: Keyed<IngredientDraft>) =>
+    change((draft) => ({ ...draft, ingredients: [...draft.ingredients.slice(0, at), added, ...draft.ingredients.slice(at)] }));
+
   const upload = async (file: File | undefined, done: (picture: string) => void) => {
     if (!file) return;
     setUploads((n) => n + 1);
@@ -144,7 +167,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (saving || uploads) return;
-    const ingredients = d.ingredients.map(ingredientOf);
+    const ingredients = ingredientsIn(d.ingredients);
     const unread = ingredients.indexOf(null);
     const problems = {
       title: d.title.trim() ? undefined : 'Give it a name first.',
@@ -165,7 +188,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
           ...rest,
           serves: Number(d.serves) || 1,
           minutes: Number(d.minutes) || 0,
-          ingredients: ingredients.filter((i) => i !== null),
+          ingredients: ingredients.filter((i): i is Ingredient => !!i?.name.trim()),
           steps: repairStarts(stepsIn(lines)),
           notes: notesIn(lines),
         },
@@ -235,17 +258,30 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
         <div className="columns">
           <section>
             <h2>Ingredients</h2>
-            {d.ingredients.map((i) => (
-              <div key={i.row} className="ingredient-row">
-                <input id={`amount-${i.row}`} className="field amount" type="text" aria-label="Amount" placeholder="Amount" value={i.amount} onChange={(e) => setIngredient(i.row, { amount: e.target.value })} />
-                <input className="field unit" type="text" aria-label="Unit" placeholder="Unit" list="units" autoCapitalize="none" value={i.unit} onChange={(e) => setIngredient(i.row, { unit: e.target.value })} />
-                <input className="field name-field" type="text" aria-label="Ingredient" placeholder="Ingredient" value={i.name} onChange={(e) => setIngredient(i.row, { name: e.target.value })} />
-                <button type="button" className="quiet" aria-label="Remove ingredient" onClick={() => change((x) => ({ ...x, ingredients: x.ingredients.filter((y) => y.row !== i.row) }))}>×</button>
-              </div>
+            {d.ingredients.map((i, at) => (
+              <Fragment key={i.row}>
+                {i.heading && at > 0 && <button type="button" className="action" onClick={() => addRow(at, row())}>Add ingredient</button>}
+                <div className={i.heading ? 'ingredient-row heading' : 'ingredient-row'}>
+                  {i.heading ? (
+                    <input className="field strong section-name" type="text" aria-label="Section" placeholder="Section, such as Crust" value={i.name} onChange={(e) => setIngredient(i.row, { name: e.target.value })} />
+                  ) : (
+                    <>
+                      <input id={`amount-${i.row}`} className="field amount" type="text" aria-label="Amount" placeholder="Amount" value={i.amount} onChange={(e) => setIngredient(i.row, { amount: e.target.value })} />
+                      <input className="field unit" type="text" aria-label="Unit" placeholder="Unit" list="units" autoCapitalize="none" value={i.unit} onChange={(e) => setIngredient(i.row, { unit: e.target.value })} />
+                      <input className="field name-field" type="text" aria-label="Ingredient" placeholder="Ingredient" value={i.name} onChange={(e) => setIngredient(i.row, { name: e.target.value })} />
+                    </>
+                  )}
+                  <button type="button" className="quiet" aria-label={i.heading ? 'Move section heading up' : 'Move ingredient up'} disabled={at === 0} onClick={() => change((x) => ({ ...x, ingredients: movedUp(x.ingredients, at) }))}>↑</button>
+                  <button type="button" className="quiet" aria-label={i.heading ? 'Remove section heading' : 'Remove ingredient'} onClick={() => change((x) => ({ ...x, ingredients: x.ingredients.filter((y) => y.row !== i.row) }))}>×</button>
+                </div>
+              </Fragment>
             ))}
             <datalist id="units">{UNIT_NAMES.map((u) => <option key={u} value={u} />)}</datalist>
             <span role="alert" className="error">{errors.ingredients}</span>
-            <button type="button" className="action" onClick={() => change((x) => ({ ...x, ingredients: [...x.ingredients, row()] }))}>Add ingredient</button>
+            <div className="add-rows">
+              <button type="button" className="action" onClick={() => addRow(d.ingredients.length, row())}>Add ingredient</button>
+              <button type="button" className="action" onClick={() => addRow(d.ingredients.length, row({ amount: '', unit: '', name: '', heading: true }))}>Add section</button>
+            </div>
           </section>
           <section>
             <div className="edit-head">
@@ -295,11 +331,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
                         <button
                           type="button"
                           className="action"
-                          onClick={() => change((x) => {
-                            const list = [...x.lines];
-                            [list[at - 1], list[at]] = [list[at], list[at - 1]];
-                            return { ...x, lines: list };
-                          })}
+                          onClick={() => change((x) => ({ ...x, lines: movedUp(x.lines, at) }))}
                         >
                           Move up
                         </button>

@@ -281,14 +281,50 @@ function saysHowMuch(step: string, i: { name: string }): boolean {
   });
 }
 
+type Listed = { name: string; section?: string };
+
+/** What a section is called in the steps: "For the Crust" is "crust". */
+const sectionWords = (section: string) =>
+  section.toLowerCase().replace(/^(for|to make)\s+/, '').replace(/^the\s+/, '').replace(/\s+ingredients$/, '').replace(/[^\p{L}\p{N} ]/gu, '.');
+
+/** Whether a step starts work on a section, as in "Make the crust:", or uses everything in it. */
+function sectionUse(step: string, section: string): { starts: boolean; all: boolean } {
+  const name = `${sectionWords(section).replace(/s$/, '')}(?:e?s)?`;
+  const has = (pattern: string) => new RegExp(pattern).test(step.toLowerCase());
+  const all = has(`\\b${name} ingredients\\b|\\bingredients (?:for|of) (?:the )?${name}\\b`);
+  return { all, starts: all || has(`^(?:(?:(?:to )?(?:make|prepare|mix|start|begin)|for)\\b[^.:,]{0,20} )?${name}\\s*[:.]|^(?:to )?(?:make|prepare)\\s+(?:the )?${name}\\b|^for (?:the )?${name}\\b`) };
+}
+
+/**
+ * The ingredients each step mentions. "Sugar" can be in both the crust and the
+ * filling, so a step takes it from the section it is working on: the one it
+ * names, or the one the rest of its ingredients are from, or that of the step before.
+ */
+function mentions<T extends Listed>(steps: string[], list: T[]): T[][] {
+  const sections = [...new Set(list.map((i) => i.section ?? ''))];
+  if (sections.length < 2) return steps.map((s) => ingredientsIn(s, list));
+  const twice = (i: T) => list.some((other) => other.section !== i.section && mainName(other) === mainName(i));
+  let current: string | undefined;
+  return steps.map((step) => {
+    const uses = sections.filter(Boolean).map((name) => ({ name, ...sectionUse(step, name) }));
+    const named = uses.find((u) => u.starts)?.name;
+    const others = new Set(ingredientsIn(step, list.filter((i) => !twice(i))).map((i) => i.section ?? ''));
+    current = named ?? (others.size === 1 ? [...others][0] : current);
+    const whole = uses.filter((u) => u.all).map((u) => u.name);
+    if (named && /\ball (?:of )?(?:the )?ingredients\b/i.test(step)) whole.push(named);
+    const found = ingredientsIn(step, list.filter((i) => !twice(i) || (i.section ?? '') === current));
+    return list.filter((i) => found.includes(i) || whole.includes(i.section ?? ''));
+  });
+}
+
 /**
  * What to show beside each step. The list holds the recipe's totals, so an
  * ingredient appears once, at the first step that uses it, and not at all when
  * the steps themselves divide it up. A step that already names the full amount
  * only needs it repeated when the servings have changed.
  */
-export function ingredientsByStep<T extends { name: string }>(steps: string[], list: T[], scaled: boolean): T[][] {
-  const mentioned = steps.map((s) => ingredientsIn(s, list));
+export function ingredientsByStep<T extends Listed>(steps: string[], list: T[], scaled: boolean): T[][] {
+  const mentioned = mentions(steps, list);
   return mentioned.map((found, at) =>
     found.filter((i) => {
       const uses = steps.filter((_, n) => mentioned[n].includes(i));

@@ -44,6 +44,8 @@ test.describe('signed in', () => {
     await importing(page, '/moved');
     await expect(page.getByRole('heading', { name: 'Coconut chickpea curry' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'One Pan Plenty' })).toHaveAttribute('href', `${SITE}/moved`);
+    const sections = page.getByRole('region', { name: 'Ingredients' }).getByRole('heading');
+    await expect(sections).toHaveText(['For the rice', 'For the curry']);
     await expect(page.getByRole('img', { name: 'Coconut chickpea curry' })).toHaveJSProperty('naturalWidth', 800);
     await expect(page.getByText('At the same time')).toBeVisible();
     // Storage isn't a step, and neither is "Enjoy!".
@@ -176,6 +178,11 @@ test.describe('signed in', () => {
     await expect(page.getByLabel('Amount').first()).toBeFocused();
     await page.getByLabel('Amount').first().fill('2 1/2');
     await page.getByLabel('Ingredient', { exact: true }).first().fill('rice');
+    await page.getByLabel('Ingredient', { exact: true }).nth(1).fill('beans');
+    // Beans move into the section, so rice stays above it.
+    await page.getByRole('button', { name: 'Add section' }).click();
+    await page.getByLabel('Section', { exact: true }).fill('Topping');
+    for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Move section heading up' }).click();
     await page.getByLabel('Step 1', { exact: true }).fill('Cook the rice.');
     await page.getByRole('button', { name: 'Add a line' }).click();
     await page.getByLabel('Step 2', { exact: true }).fill('Warm the beans.');
@@ -198,6 +205,7 @@ test.describe('signed in', () => {
     await expect(page.getByText('At the same time')).toBeVisible();
     await expect(page.getByText('Grandma')).toBeVisible();
     await expect(page.getByText('2½ cups')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ingredients' })).toHaveText(/rice.*Topping.*beans/s);
     await expect(page.getByRole('img', { name: 'Step 2' })).toHaveJSProperty('naturalWidth', 1200);
 
     await page.getByRole('link', { name: 'Edit' }).click();

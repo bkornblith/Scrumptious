@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { forServings, ingredientsByStep } from '@/lib/amounts';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
 import { APP_NAME, duration, hostOf, pictureUrl } from '@/lib/format';
@@ -32,7 +32,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   const blocks = useMemo(() => plan(recipe.steps), [recipe]);
   const needs = useMemo(() => requirements(blocks), [blocks]);
   const ingredients = useMemo(
-    () => recipe.ingredients.map((i) => forServings(i, serves / recipe.serves, settings.measurements)),
+    () => recipe.ingredients.map((i) => ({ ...forServings(i, serves / recipe.serves, settings.measurements), section: i.section })),
     [recipe, serves, settings],
   );
 
@@ -102,7 +102,10 @@ function Loaded({ recipe }: { recipe: Recipe }) {
             </div>
           </div>
           {ingredients.map((i, n) => (
-            <div key={n} className="ingredient"><span>{i.amount}</span><span>{i.name}</span></div>
+            <Fragment key={n}>
+              {i.section && i.section !== ingredients[n - 1]?.section && <h2 className="ingredient-section">{i.section}</h2>}
+              <div className="ingredient"><span>{i.amount}</span><span>{i.name}</span></div>
+            </Fragment>
           ))}
         </section>
 

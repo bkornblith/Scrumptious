@@ -1,6 +1,7 @@
 import type { Ingredient } from '../../types';
 import { attr, parsePage, plain, textOf, walk, type Element } from './html';
 import { splitIngredient } from './ingredient';
+import { findSections, isHeadingLine, sectionName } from './sections';
 
 export type FoundRecipe = {
   title: string;
@@ -91,7 +92,22 @@ function findRecipe(root: unknown): Json | null {
   return best;
 }
 
-function fromData(r: Json, base: string): Omit<FoundRecipe, 'siteName'> {
+/** Ingredients with the section each is for, from headings in the list itself or else from the page. */
+function ingredientsFrom(value: unknown, page: Element[]): Ingredient[] {
+  let section = '';
+  const found = list(value).flatMap((i) => lines(i)).flatMap((line) => {
+    if (!isHeadingLine(line)) return [{ line, section }];
+    section = sectionName(line);
+    return [];
+  });
+  const onPage = section || !page.length ? null : findSections(page[0], found.map((i) => i.line));
+  return found.map((i, n) => {
+    const name = onPage?.[n] ?? i.section;
+    return { ...splitIngredient(i.line), ...(name && { section: name }) };
+  });
+}
+
+function fromData(r: Json, base: string, page: Element[]): Omit<FoundRecipe, 'siteName'> {
   const instructions = list(r.recipeInstructions);
   const yields = list(r.recipeYield ?? r.yield).map((y) => plain(isObject(y) ? y.value : y));
   const parts = isoMinutes(r.prepTime) + isoMinutes(r.cookTime);
@@ -101,7 +117,7 @@ function fromData(r: Json, base: string): Omit<FoundRecipe, 'siteName'> {
     serves: Number(yields.map((y) => y.match(/\d+/)?.[0]).find(Boolean) ?? 0),
     minutes: isoMinutes(r.totalTime) || parts,
     picture: pictureIn(r.image, base),
-    ingredients: list(r.recipeIngredient ?? r.ingredients).flatMap((i) => lines(i)).map(splitIngredient),
+    ingredients: ingredientsFrom(r.recipeIngredient ?? r.ingredients, page),
     steps: stepsFrom(instructions.filter((i) => !isNotes(i)), base),
     notes: stepsFrom(instructions.filter(isNotes), base).map((s) => s.text),
   };
@@ -169,7 +185,7 @@ export function parseRecipe(html: string, url: string): FoundRecipe | null {
   const data = findRecipe(linked) ?? microdata(page) ?? fromHeadings(page, title);
   if (!data) return null;
 
-  const found = fromData(data, url);
+  const found = fromData(data, url, page);
   if (!found.ingredients.length && !found.steps.length) return null;
   return {
     ...found,

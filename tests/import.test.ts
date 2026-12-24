@@ -207,6 +207,33 @@ it('reads the notes box under a recipe', () => {
   expect(found?.notes).toEqual(['Storage: Three days in the fridge.', 'Use good stock.']);
 });
 
+describe('ingredient sections', () => {
+  const CRUST = ['1 cup (120g) graham cracker crumbs (about 8 sheets)', '2 Tablespoons granulated sugar', '0.25 cup butter, melted'];
+  const FILLING = ['16 ounces cream cheese', '0.5 cup granulated sugar', '2 large eggs'];
+  const listed = (items: string[]) => `<ul>${items.map((i) => `<li><span class="box"></span><strong>${i.replace('0.5', '½').replace('0.25', '¼')}</strong></li>`).join('')}</ul>`;
+  const sections = (body: string, ingredients = [...CRUST, ...FILLING]) =>
+    parseRecipe(ld({ '@type': 'Recipe', name: 'Mini cheesecakes', recipeIngredient: ingredients, recipeInstructions: ['Bake.'] }).replace('</body>', `${body}</body>`), URL_)
+      ?.ingredients.map((i) => i.section ?? '');
+  const both = ['Crust', 'Crust', 'Crust', 'Filling', 'Filling', 'Filling'];
+
+  it('reads them from the headings on the page', () => {
+    // First the ingredients as the article talks about them, then the recipe itself.
+    const article = '<h2>What you need</h2><ol><li><strong>Cream cheese:</strong> Use full fat blocks and nothing else, please.</li><li>Eggs</li></ol>';
+    expect(sections(`${article}<h3>Ingredients</h3><div><h4>Crust</h4>${listed(CRUST)}<h4>Filling</h4>${listed(FILLING)}</div><h3>Instructions</h3>`)).toEqual(both);
+    expect(sections(`<h3>Ingredients</h3><p><strong>CRUST:</strong></p>${listed(CRUST)}<div class="ad">Advertisement</div><p><strong>FILLING:</strong></p>${listed(FILLING)}`)).toEqual(both);
+    expect(sections(`<div>${CRUST.map((i) => `<p>${i}</p>`).join('')}<h3>Filling</h3>${FILLING.map((i) => `<p>${i}</p>`).join('')}</div>`)).toEqual(['', '', '', 'Filling', 'Filling', 'Filling']);
+  });
+  it('reads them from headings in the list itself', () => {
+    expect(sections('', ['For the crust:', ...CRUST, 'For the filling:', ...FILLING])).toEqual(both.map((s) => `For the ${s.toLowerCase()}`));
+  });
+  it('makes one plain list when there are none, or when it can’t tell', () => {
+    const none = both.map(() => '');
+    expect(sections(`<h3>Ingredients</h3><h4>US customary</h4>${listed([...CRUST, ...FILLING])}<h4>Method</h4>`)).toEqual(none);
+    expect(sections(`<h3>Ingredients</h3>${[...CRUST, ...FILLING].map((i, n) => `<h5>Aisle ${n}</h5>${listed([i])}`).join('')}`)).toEqual(none);
+    expect(sections('<h4>Crust</h4><ul><li>Something else</li></ul>')).toEqual(none);
+  });
+});
+
 it('refuses private addresses', () => {
   expect(['127.0.0.1', '10.1.2.3', '169.254.169.254', '::1', '::ffff:127.0.0.1', 'fd00::1'].every(isPrivateAddress)).toBe(true);
   expect(['8.8.8.8', '2606:4700::1111'].some(isPrivateAddress)).toBe(false);
