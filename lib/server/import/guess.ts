@@ -1,4 +1,5 @@
 import type { Starts } from '../../types';
+import { linesOf } from './lines';
 
 const KINDS: [string, RegExp][] = [
   ['Breakfast', /breakfast|brunch|pancake|waffle|granola|omelet/],
@@ -51,7 +52,8 @@ export function guessStarts(steps: { text: string; from: number }[]): Starts[] {
         else starts = first ? 'with' : i;
       }
     }
-    if (PREHEAT.test(text) && text.length < 160) heating = true;
+    // A step that does more than heat the oven has to be finished first.
+    if (PREHEAT.test(text) && linesOf(text).length === 1) heating = true;
     return starts;
   });
 }

@@ -13,7 +13,7 @@ const BUSY = /\b(stirring|whisking|tossing|beating|turning|basting) (often|const
 const lastOf = (re: RegExp, text: string) => [...text.matchAll(re)].at(-1)?.index ?? -1;
 
 /** How long a line has you wait with nothing to do, or 0. The verb nearest before a time decides whose time it is. */
-function waitIn(text: string): number {
+export function waitIn(text: string): number {
   if (BUSY.test(text)) return 0;
   const plain = text.replace(OCCASIONALLY, (m) => ' '.repeat(m.length));
   for (const t of lengthsIn(plain)) {
@@ -36,7 +36,7 @@ export function minutesIn(line: string): number {
 const AHEAD = /\b(do ahead|make[- ]ahead|ahead of time|in advance|days? ahead|can be (made|prepared|assembled))\b/i;
 const STORAGE = /\b(leftovers|stays? fresh|will keep (for|well|in|up)|keeps? (well|best|for)|stor(e|ed|ing)\b|for up to \w+ (days?|weeks?|months?))/i;
 const REMARK = /^\(|\b(I|I[’']m|we[’']re|my)\b|^(it[’']s|this|these|there[’']s|the (centers?|\w+ will)|even if|don[’']t|do not worry|for (crispier|easy)|note|tip|if you)\b/i;
-const COMMAND = /^(then |next,? |now |finally,? |meanwhile,? |carefully |gently |lightly )?(add|bake|stir|pour|place|remove|heat|preheat|serve|combine|mix|whisk|fold|cook|simmer|transfer|sprinkle|season|spread|roll|rinse|tip|cover|drain|reduce|return|melt|brush|divide|let|refrigerate|chill|cut|slice|top|garnish|spoon|line|grease|roast|bring|set) (?!:)/i;
+const COMMAND = /^(then |next,? |now |finally,? |meanwhile,? |carefully |gently |lightly )?(add|bake|stir|pour|place|remove|heat|preheat|serve|combine|mix|whisk|fold|cook|simmer|transfer|sprinkle|season|spread|roll|rinse|tip|cover|drain|reduce|return|melt|brush|divide|let|refrigerate|chill|cut|slice|top|garnish|spoon|line|grease|roast|bring|set|knead|beat|toss|press|dip|fry|sear|saut[eé]|warm|whip|blend|cream|put|shape|scrape|sift|squeeze|drizzle|scatter|arrange|scoop|mash|pat|dust|flip|turn|brown|boil|steam|peel|soak|rub|grate|wrap|chop|mince|dice) (?!:)/i;
 const OPTIONAL = /\b(if (you|desired|using)|optional|instead)\b/i;
 /** Lines that only talk about time: how long something may take, or what to do with leftovers. */
 const ABOUT_TIME = /^depending on\b|\b(can|may|might|could) (also )?take\b|^(the )?(cook|cooking|baking|total|prep|chill|chilling|setting|rising) times? (is|are|will|may|can|depends?|varies)\b/i;
@@ -87,7 +87,7 @@ export function settle(lines: string[], answers: (Label | undefined)[]): { label
   lines.forEach((line, i) => {
     const guess = guessLabel(line);
     let label = answers[i] ?? guess;
-    if (label === 'tip' && guess !== 'tip' && COMMAND.test(line) && !OPTIONAL.test(line)) label = 'do';
+    if (label !== 'do' && label !== 'wait' && guess === 'do' && COMMAND.test(line) && !OPTIONAL.test(line)) label = 'do';
     if (onlyServes(line) && (label === 'do' || label === 'wait')) label = 'tip';
     else if ((REHEAT.test(line) && FROM_COLD.test(line)) || (THAW.test(line) && settled.at(-1)?.label === 'storage')) label = 'storage';
     else if (ABOUT_TIME.test(line) && (label === 'do' || label === 'wait')) label = 'tip';
@@ -107,7 +107,7 @@ const NEW_ACTION = /, then (?=(?:transfer|chill|refrigerate|bake|simmer|let|cove
 const ABBREVIATION = /\b(tsp|tbsp|oz|lb|lbs|approx|vs)\.$/i;
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Splits a paragraph into lines of one action or one remark each. A remark in brackets between sentences is its own line. */
+/** Splits a paragraph into lines of one action or one remark each, to tell what is in it. A remark in brackets between sentences is its own line. */
 export function linesOf(paragraph: string): string[] {
   const sentences: string[] = [];
   let depth = 0;

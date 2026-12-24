@@ -186,6 +186,8 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .steps { container-type: inline-size; }
 .notes::after { content: ''; position: absolute; left: 0; width: 100cqw; height: 1px; background: var(--line); }
 .notes.before::after { bottom: -19px; }
+/* The line under the notes is also the one above steps side by side. */
+.notes.before + .together { margin-top: -18px; border-top: 0; }
 .notes.after::after { top: 0; }
 .note-label { font-size: 13px; color: var(--muted); }
 .tip { padding-left: 34px; font-size: 15px; overflow-wrap: anywhere; }

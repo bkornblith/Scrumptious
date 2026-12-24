@@ -8,7 +8,7 @@ import { download, HttpError } from './fetch';
 import { guessCategory } from './guess';
 import { askLabels } from './label';
 import { parseRecipe } from './parse';
-import { readSteps } from './steps';
+import { labelled, readSteps } from './steps';
 
 const MAX_PICTURES = 30;
 
@@ -104,7 +104,7 @@ export async function importRecipe(store: Storage, link: string, report: Report)
     ingredients: found.ingredients,
     steps: steps.map((s) => ({ ...s, picture: rest[pictureOf.get(s.key) ?? -1] ?? '' })),
     notes,
-    original: found.steps.map((s) => s.text),
+    original: found.steps.map((s) => labelled(s.label, s.text)),
   };
   return { recipe: await book.save(cleanRecipe(input)), existed: false };
 }
