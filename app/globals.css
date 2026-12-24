@@ -135,7 +135,10 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .step-text { flex: 1; overflow-wrap: anywhere; }
 .step-note { padding-left: 34px; font-size: 14px; color: var(--muted); }
 .step-note.timer { color: var(--timer); }
-.start-timer { align-self: flex-start; min-height: 40px; margin-left: 34px; }
+/* One line of fixed height, whatever it says, so steps stay put. */
+.step-status { height: 21px; line-height: 21px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-status.timed { height: 40px; line-height: 40px; }
+.step-status .action { min-height: 40px; font-size: 16px; }
 .step-picture { flex: 0 0 clamp(104px, 32%, 200px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
 
 /* Cooking: --mark is the color of the step's circle */
