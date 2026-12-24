@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { UserError } from './errors';
-import { storage } from './storage';
+import type { Storage } from './storage';
 
 // The largest picture on screen is 260 points wide, so this stays sharp on any
 // display and usually comes to around 100 KB.
@@ -9,7 +9,7 @@ const SIZE = 1200;
 const QUALITY = 75;
 
 /** Shrinks a picture to a sensible size, stores it, and returns its name. */
-export async function storePicture(data: Uint8Array): Promise<string> {
+export async function storePicture(store: Storage, data: Uint8Array): Promise<string> {
   let webp: Buffer;
   try {
     const image = sharp(data, { limitInputPixels: 60_000_000 });
@@ -20,6 +20,6 @@ export async function storePicture(data: Uint8Array): Promise<string> {
     throw new UserError('That file isn’t a picture this app can read. Try a JPEG or PNG.');
   }
   const name = `${randomUUID()}.webp`;
-  await storage().put(`pictures/${name}`, new Uint8Array(webp), 'image/webp');
+  await store.put(`pictures/${name}`, new Uint8Array(webp), 'image/webp');
   return name;
 }

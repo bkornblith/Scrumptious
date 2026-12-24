@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 
 export function LoginForm() {
+  const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -13,7 +14,7 @@ export function LoginForm() {
     setError('');
     try {
       const response = await fetch('/api/login', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }),
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, password }),
       });
       if (response.ok) {
         const next = new URLSearchParams(window.location.search).get('next') ?? '/';
@@ -31,10 +32,12 @@ export function LoginForm() {
 
   return (
     <form onSubmit={submit}>
+      <label htmlFor="name">Username</label>
+      <input id="name" className="field" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       <label htmlFor="password">Password</label>
-      <input id="password" className="field" type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+      <input id="password" className="field" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       <span role="alert" className="error">{error}</span>
-      <button className="primary" disabled={busy || !password}>Open</button>
+      <button className="primary" disabled={busy || !name.trim() || !password}>Sign in</button>
     </form>
   );
 }

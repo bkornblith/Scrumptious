@@ -44,6 +44,9 @@ export type RecipeInput = {
 
 export type Recipe = RecipeInput & { id: string };
 
+/** What the admin sees of someone's account. */
+export type UserSummary = { id: string; name: string; admin: boolean; recipes: number };
+
 /** One line of the import's answer: how far it is, then how it ended. */
 export type ImportUpdate =
   | { stage: string; fraction: number }

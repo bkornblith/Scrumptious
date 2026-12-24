@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { missingSettings } from './storage';
+import { ADMIN, checkPassword, findUser, type User } from './users';
 
 export const COOKIE = 'scrumptious';
 
@@ -9,15 +10,36 @@ const same = (a: string, b: string) => {
   const [x, y] = [a, b].map((v) => createHmac('sha256', 'compare').update(v).digest());
   return timingSafeEqual(x, y);
 };
-const password = () => process.env.APP_PASSWORD?.trim() ?? '';
+/** The admin's password lives in the app's settings, not with the other users'. */
+const adminPassword = () => process.env.APP_PASSWORD?.trim() ?? '';
 
-export const passwordMatches = (attempt: string) => password() !== '' && same(attempt.trim(), password());
+/** The user with this name and password, if there is one. */
+export async function signIn(name: string, password: string): Promise<User | null> {
+  if (name.trim().toLowerCase() === ADMIN.name.toLowerCase()) {
+    return adminPassword() !== '' && same(password.trim(), adminPassword()) ? ADMIN : null;
+  }
+  return checkPassword(name, password);
+}
 
-/** The cookie depends on the password, so changing the password signs everyone out. */
-export const sessionToken = () => digest(password(), 'signed in');
+/**
+ * What the cookie holds. It depends on the password, so changing a password signs
+ * that person out everywhere. Others' tokens are keyed by their stored hash, which
+ * nobody can guess, so a token gives away nothing about any password.
+ */
+export async function sessionToken(user: User): Promise<string> {
+  if (user.admin) return digest(adminPassword(), 'signed in');
+  const found = await findUser(user.id);
+  if (!found) throw new Error('That user was just deleted');
+  return `${user.id}.${digest(found.hash, 'signed in')}`;
+}
 
-export function isSignedIn(cookie: string | undefined): boolean {
-  if (missingSettings().length) return false;
-  if (!password()) return true; // Only possible in development.
-  return cookie !== undefined && same(cookie, sessionToken());
+export async function userFor(cookie: string | undefined): Promise<User | null> {
+  if (missingSettings().length) return null;
+  const [id, signature] = cookie?.split('.') ?? [];
+  if (id && signature) {
+    const found = await findUser(id);
+    if (found && same(signature, digest(found.hash, 'signed in'))) return { id, name: found.name, admin: false };
+  }
+  if (!adminPassword()) return ADMIN; // Only possible in development.
+  return cookie !== undefined && same(cookie, digest(adminPassword(), 'signed in')) ? ADMIN : null;
 }

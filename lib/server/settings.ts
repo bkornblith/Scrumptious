@@ -1,5 +1,5 @@
 import type { Settings } from '../types';
-import { storage } from './storage';
+import type { Storage } from './storage';
 
 const FILE = 'settings.json';
 
@@ -8,12 +8,12 @@ export const cleanSettings = (value: unknown): Settings => ({
   measurements: (value as Settings | null)?.measurements === 'international' ? 'international' : 'american',
 });
 
-export async function readSettings(): Promise<Settings> {
-  const found = await storage().get(FILE);
+export async function readSettings(store: Storage): Promise<Settings> {
+  const found = await store.get(FILE);
   return cleanSettings(found && JSON.parse(new TextDecoder().decode(found.body)));
 }
 
-export async function saveSettings(settings: Settings): Promise<Settings> {
-  await storage().put(FILE, JSON.stringify(settings), 'application/json');
+export async function saveSettings(store: Storage, settings: Settings): Promise<Settings> {
+  await store.put(FILE, JSON.stringify(settings), 'application/json');
   return settings;
 }

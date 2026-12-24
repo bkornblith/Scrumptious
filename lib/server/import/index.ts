@@ -3,16 +3,17 @@ import type { Recipe, RecipeInput } from '../../types';
 import { UserError } from '../errors';
 import { storePicture } from '../pictures';
 import { cleanRecipe, RecipeBook } from '../recipes';
+import type { Storage } from '../storage';
 import { download, HttpError } from './fetch';
 import { guessCategory, guessSteps } from './guess';
 import { parseRecipe } from './parse';
 
 const MAX_PICTURES = 30;
 
-async function copyPicture(url: string): Promise<string> {
+async function copyPicture(store: Storage, url: string): Promise<string> {
   try {
     const { body } = await download(url, { accept: 'image/webp,image/jpeg,image/png,*/*;q=0.5', maxBytes: 15_000_000, timeout: 8_000 });
-    return await storePicture(body);
+    return await storePicture(store, body);
   } catch (error) {
     // A recipe without its picture is still worth having.
     console.warn('Skipped a picture:', error instanceof Error ? error.message : error);
@@ -46,11 +47,11 @@ async function openPage(address: string, host: string) {
 export type Imported = { recipe: Recipe; existed: boolean };
 type Report = (stage: string, fraction: number) => void;
 
-export async function importRecipe(link: string, report: Report): Promise<Imported> {
+export async function importRecipe(store: Storage, link: string, report: Report): Promise<Imported> {
   const address = webAddress(link);
   if (!address) throw new UserError('That doesn’t look like a link.');
   const host = hostOf(address);
-  const book = new RecipeBook();
+  const book = new RecipeBook(store);
   report('Opening the page', 0.1);
 
   const [all, page] = await Promise.all([book.list(), openPage(address, host)]);
@@ -72,7 +73,7 @@ export async function importRecipe(link: string, report: Report): Promise<Import
   const copyOnce = (url: string) => {
     if (!url) return '';
     if (!copies.has(url)) {
-      copies.set(url, copyPicture(url).then((name) => {
+      copies.set(url, copyPicture(store, url).then((name) => {
         copied += 1;
         showPictures();
         return name;
