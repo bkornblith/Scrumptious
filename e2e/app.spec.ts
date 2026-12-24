@@ -65,7 +65,7 @@ test.describe('signed in', () => {
     await page.reload();
     await expect(page.getByText('1 of 4 done')).toBeVisible();
     await page.clock.fastForward('09:00');
-    await expect(page.getByText('Time’s up. Check it')).toBeVisible();
+    await expect(page.getByText('Time’s up, check it')).toBeVisible();
 
     await page.getByRole('link', { name: 'All recipes' }).click();
     await expect(page.getByText('Time’s up', { exact: true }).filter({ visible: true })).toBeVisible();
@@ -74,6 +74,45 @@ test.describe('signed in', () => {
     await expect(page.getByText('All steps done')).toBeVisible();
     await page.getByRole('button', { name: 'Finish' }).click();
     await expect(page.getByRole('button', { name: 'Start cooking' })).toBeVisible();
+  });
+
+  test('keeps every step in place while cooking @phone', async ({ page }) => {
+    const text = 'Simmer the rice and onion in the coconut milk until it is thick, stirring now and then';
+    const step = (key: number, more: object = {}) => ({ key, text: `${key}. ${text}`, minutes: 0, handsOff: false, starts: 'after', picture: '', ...more });
+    const response = await add(page, {
+      title: 'Long one', category: '', minutes: 0, serves: 2, source: '', link: '', picture: '',
+      ingredients: [{ amount: '1 cup', name: 'rice' }, { amount: '1', name: 'onion' }, { amount: '400 ml', name: 'coconut milk' }],
+      steps: [step(1, { minutes: 20, handsOff: true }), step(2, { minutes: 5, starts: 'with' }), step(3), step(4, { minutes: 10, handsOff: true }), step(5, { minutes: 5 }), step(6), step(7)],
+    });
+    const { id } = (await response.json()) as { id: string };
+    await page.goto(`/recipes/${id}`);
+    await page.clock.install();
+    await page.getByRole('button', { name: 'Start cooking' }).click();
+    const steps = page.locator('.cook .step-line');
+    await expect(steps).toHaveCount(7);
+    const places = () => steps.evaluateAll((all) => all.map((el) => { const { x, y } = el.getBoundingClientRect(); return [x + scrollX, y + scrollY].map(Math.round); }));
+    const before = await places();
+    // One column, apart from the two steps that happen at the same time.
+    const rows = before.map(([, y]) => y);
+    expect([...rows].sort((a, b) => a - b)).toEqual(rows);
+    expect(new Set(before.filter((_, i) => i !== 1).map(([x]) => x)).size).toBe(1);
+    // The ingredients scroll away with everything else.
+    const ingredients = page.getByRole('region', { name: 'Ingredients' });
+    const top = (await ingredients.boundingBox())!.y;
+    await page.evaluate(() => scrollTo({ top: 120, behavior: 'instant' }));
+    expect(await page.evaluate(() => scrollY)).toBe(120);
+    expect((await ingredients.boundingBox())!.y).toBeCloseTo(top - 120, 0);
+    await page.getByRole('button', { name: 'Start 20 min timer' }).click();
+    await expect(page.getByText('20 min left')).toBeVisible();
+    expect(await places()).toEqual(before);
+    await page.clock.fastForward('21:00');
+    await expect(page.getByText('Time’s up, check it')).toBeVisible();
+    expect(await places()).toEqual(before);
+    for (let i = 0; i < 7; i++) {
+      await steps.nth(i).click();
+      await expect(steps.nth(i)).toHaveAttribute('aria-pressed', 'true');
+      expect(await places(), `after step ${i + 1}`).toEqual(before);
+    }
   });
 
   test('imports a pasted link at once, showing progress, without duplicates', async ({ page, context }) => {
