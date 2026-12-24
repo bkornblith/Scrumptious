@@ -11,7 +11,11 @@ export type Ingredient = {
 };
 
 export type Measurements = 'american' | 'international';
-export type Settings = { measurements: Measurements };
+export type Settings = {
+  measurements: Measurements;
+  /** Whether recipes show their pictures. They are kept either way. */
+  pictures: boolean;
+};
 
 /**
  * When a step can begin:

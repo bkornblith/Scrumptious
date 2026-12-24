@@ -93,7 +93,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
 
       <div className="columns">
         <section className="ingredients" aria-label="Ingredients">
-          {recipe.picture && <img className="main-picture" src={pictureUrl(recipe.picture)} alt={recipe.title} />}
+          {settings.pictures && recipe.picture && <img className="main-picture" src={pictureUrl(recipe.picture)} alt={recipe.title} />}
           <div className="ingredients-bar">
             <div className="serves">
               <button aria-label="Fewer servings" onClick={() => setServes(Math.max(1, serves - 1))}>−</button>
@@ -162,7 +162,8 @@ function Loaded({ recipe }: { recipe: Recipe }) {
 }
 
 function StepPicture({ placed: { step, index } }: { placed: Placed }) {
-  return step.picture ? <img className="step-picture" src={pictureUrl(step.picture)} alt={`Step ${index + 1}`} loading="lazy" /> : null;
+  const { settings } = useLibrary();
+  return settings.pictures && step.picture ? <img className="step-picture" src={pictureUrl(step.picture)} alt={`Step ${index + 1}`} loading="lazy" /> : null;
 }
 
 function NoteGroup({ label, notes, place }: { label: string; notes: Note[]; place: 'before' | 'after' }) {
