@@ -1,57 +1,108 @@
+<img src="public/icon-192.png" alt="" width="72">
+
 # Scrumptious
 
-Keep all your recipes in one place, and import them from any URL. No ads.
+**All your recipes in one place, imported from any website. No ads.**
 
-Scrumptious is for people who like to cook and are tired of hunting for recipes across a dozen websites.
+Scrumptious is a recipe app for people who like to cook. Paste a link and it saves the recipe without the rest of the page: just the ingredients, the steps and the pictures. When you're ready to cook, it walks you through the steps and runs the timers.
 
-## What it does
+![The recipe list, with search and filters for category, time and source](docs/recipes.png)
 
-- Stores any number of recipes, each with a name, category, time, source and optional pictures
-- Imports a recipe when you paste its link: ingredients, steps, pictures and times
-- Shows steps that happen at the same time side by side
-- Cooking mode: confirm each step as you finish it, with timers for the hands-off ones
-- Scales servings, and shows amounts in American or International measurements
+## What you can do
 
-## Run it
+### Save recipes
+
+- **Import from a link.** Paste a recipe's address and Scrumptious saves its ingredients, steps, times and pictures, with a link back to the original.
+- **Write your own.** Add a family recipe by hand, with a picture for the dish and for each step if you like.
+- **Change anything.** Edit or delete any recipe, including imported ones. The original wording of an imported recipe's instructions is kept, so you can always check it.
+
+### Find them again
+
+- **Search** by name or ingredient.
+- **Filter** by category, time or source, and sort the list by any of them.
+
+### Cook from them
+
+- **Tick off steps as you go.** Each step shows the amounts it needs, and your place is kept if you close the page.
+- **Start a timer from a step.** Several can run at once, and the recipe list tells you when one is up.
+- **See what to do at the same time.** Steps that overlap, such as simmering rice while you fry onions, sit side by side.
+- **Cook for more or fewer people.** Change the servings and the amounts follow.
+- **Use the measurements you know.** Choose American (cups, spoons and pounds) or International (grams and milliliters). Converted amounts that are estimates are marked with ~.
+- **Get tips where they help.** Tips sit under the step they belong to, make-ahead notes come before the first step, and storage notes come after the last.
+
+![Cooking a curry: one step ticked off, a timer running, and two steps side by side](docs/cooking.png)
+
+### Share the app
+
+- **Give everyone their own account.** Each person has their own recipes, pictures and settings. An admin adds and removes people.
+- **Use it on any device.** It works in the browser on phones and computers, and you can add it to your home screen.
+
+## Good to know about importing
+
+- Some websites block apps from reading their pages. When that happens, Scrumptious says so and lets you type the recipe in instead.
+- Recipe pages rarely say which steps overlap, so Scrumptious only puts steps side by side when the wording is clear, such as "meanwhile". You can set this yourself when you edit a recipe.
+
+## Try it on your computer
+
+You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```sh
+git clone https://github.com/bkornblith/scrumptious.git
+cd scrumptious
 npm install
 npm run dev
 ```
 
-Without any settings, development keeps recipes in `./.data` and doesn't ask for a password.
+Then open http://localhost:3000. There is nothing to set up: recipes are saved in a `.data` folder, and you don't need a password.
 
-## Deploy it
+## Put your own copy online
 
-The app runs on Vercel and keeps everything in a private Cloudflare R2 bucket. Set these in the Vercel project (see `.env.example`), then redeploy:
+Scrumptious runs on [Vercel](https://vercel.com) and keeps recipes and pictures in a private [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket.
 
-| Setting | What it is |
+1. Fork this repository and import it into Vercel.
+2. In Cloudflare, create an R2 bucket and an API token with Object Read & Write access to it.
+3. Add these environment variables to the Vercel project, then redeploy:
+
+   | Variable | Value |
+   | --- | --- |
+   | `APP_PASSWORD` | The admin's password. Pick a long one |
+   | `R2_ACCOUNT_ID` | Your Cloudflare account ID |
+   | `R2_ACCESS_KEY_ID` | From the R2 API token |
+   | `R2_SECRET_ACCESS_KEY` | From the R2 API token |
+   | `R2_BUCKET` | The bucket's name |
+   | `CLOUDFLARE_AI_TOKEN` | Optional. A Cloudflare API token with the Workers AI permission, which helps imports tell steps from tips |
+
+4. Sign in as the admin. The admin's username is set by `ADMIN` in `lib/server/users.ts`, so change it there to your own.
+5. Open Settings > Manage users to add other people.
+
+The app stays closed until every variable except the optional one is set. Preview deployments that use the same bucket share its recipes and users.
+
+## For developers
+
+Scrumptious is built with Next.js and TypeScript. There is no database: everything is a file in the bucket.
+
+| Where | What |
 | --- | --- |
-| `APP_PASSWORD` | Ben’s password. Ben is the admin |
-| `R2_ACCOUNT_ID` | Your Cloudflare account ID |
-| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | An R2 API token with Object Read & Write on the bucket |
-| `R2_BUCKET` | The bucket's name |
-| `CLOUDFLARE_AI_TOKEN` | Optional. A Cloudflare API token with the Workers AI permission, for better imports |
+| `recipes/<id>.json` | One recipe. `index.json` summarizes them all, so the list loads in one read, and is rebuilt if it goes missing |
+| `pictures/<id>.webp` | Pictures, shrunk to 1200 pixels at most. They are deleted along with their recipe |
+| `users.json` | Everyone but the admin, with scrypt hashes of their passwords |
+| `users/<id>/` | Each user's own recipes, pictures and settings. The admin's are at the top of the bucket |
 
-In production the app stays closed until all but the optional one are set. Preview deployments that use the same bucket share the same recipes and users.
+Cooking progress is kept in the browser.
 
-Sign in as Ben with that password, then open Settings > Manage users to add people, set their passwords or delete them. Everyone has their own recipes, pictures and measurements setting.
+The code that does the most work:
 
-## How it is built
+- `lib/server/import/` reads recipe pages: schema.org data first, then headings and lists. Rules sort the text into steps and notes. If `CLOUDFLARE_AI_TOKEN` is set, Workers AI labels the sentences the rules are unsure of. It never rewrites them, and the rules decide if it doesn't answer within 5 seconds.
+- The AI prompt in `label.ts` describes how `steps.ts` makes steps, so change the two together.
+- `lib/plan.ts` works out which steps run at the same time.
+- `lib/amounts.ts` scales and converts amounts.
 
-Next.js and TypeScript, with no database.
-
-- `recipes/<id>.json` in the bucket is one recipe. `index.json` is a summary of all of them, so the list loads in one read. It is updated with conditional writes, and rebuilt from the recipes if it goes missing.
-- `pictures/<id>.webp` are the pictures, compressed and shrunk to 1200 pixels at most. They are deleted along with their recipe.
-- `users.json` holds everyone but Ben, with scrypt hashes of their passwords. Their files are laid out the same way under `users/<id>/`; Ben’s are at the top of the bucket. Deleting a user deletes their files.
-- `lib/plan.ts` turns steps into lanes that run at the same time.
-- `lib/server/import/` reads recipe pages: schema.org data first, then headings and lists. The recipe's own steps are kept (`steps.ts`), cut only where one holds two waits that each need a timer; tips, make-ahead and storage are kept as notes (`lines.ts`). Sentences the rules are unsure of are labelled by Cloudflare's Workers AI (`label.ts`), which only labels and never rewrites, splits or joins steps. Its prompt describes how steps are made, so change the two together. If it doesn't answer within 5 seconds, or the free daily allowance is used up, the rules decide. Pages rarely say which steps overlap, so it only guesses from clear signs such as "meanwhile".
-- Cooking progress lives in the browser.
-
-## Test it
+Run the checks:
 
 ```sh
 npm run typecheck
 npm test
 npx playwright install chromium && npm run e2e
 ```
+
+When a change affects what the app does or how it is set up, update this README in the same pull request.
