@@ -92,6 +92,16 @@ test.describe('signed in', () => {
     await expect(steps).toHaveCount(7);
     const places = () => steps.evaluateAll((all) => all.map((el) => { const { x, y } = el.getBoundingClientRect(); return [x + scrollX, y + scrollY].map(Math.round); }));
     const before = await places();
+    // One column, apart from the two steps that happen at the same time.
+    const rows = before.map(([, y]) => y);
+    expect([...rows].sort((a, b) => a - b)).toEqual(rows);
+    expect(new Set(before.filter((_, i) => i !== 1).map(([x]) => x)).size).toBe(1);
+    // The ingredients scroll away with everything else.
+    const ingredients = page.getByRole('region', { name: 'Ingredients' });
+    const top = (await ingredients.boundingBox())!.y;
+    await page.evaluate(() => scrollTo({ top: 120, behavior: 'instant' }));
+    expect(await page.evaluate(() => scrollY)).toBe(120);
+    expect((await ingredients.boundingBox())!.y).toBeCloseTo(top - 120, 0);
     await page.getByRole('button', { name: 'Start 20 min timer' }).click();
     await expect(page.getByText('20 min left')).toBeVisible();
     expect(await places()).toEqual(before);

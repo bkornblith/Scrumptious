@@ -102,7 +102,7 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .facts dd { margin: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .main-picture { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
 .columns { flex: 1; display: grid; grid-template-columns: clamp(250px, 24vw, 380px) minmax(0, 1fr); gap: 16px; padding: 16px 0 24px; }
-.ingredients { position: sticky; top: 14px; align-self: start; overflow: hidden; }
+.ingredients { align-self: start; overflow: hidden; }
 .ingredients-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 2px 16px; border-bottom: 1px solid var(--line); background: var(--head); }
 .ingredients-bar select { height: 36px; border: 0; background: transparent; color: var(--act); }
 .serves { display: flex; align-items: center; white-space: nowrap; }
@@ -113,13 +113,10 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .ingredient + .ingredient { border-top: 1px solid #e3eaf2; }
 .ingredient span:first-child { flex: 0 0 84px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .ingredient span:last-child { flex: 1; overflow-wrap: anywhere; }
-/* Steps run down the first column and on into the next, as many as fit. */
-.steps { container-type: inline-size; padding: 18px 20px 2px; font-size: 16px; }
-.flow { column-gap: 44px; column-rule: 1px solid var(--line); }
-.block { break-inside: avoid; padding-bottom: 20px; }
-@container (min-width: 860px) { .flow { column-count: 2; } }
-@container (min-width: 1500px) { .flow { column-count: 3; } }
-.together { column-span: all; margin-bottom: 20px; padding: 12px 0 18px; border: solid var(--line); border-width: 1px 0; }
+/* Steps run down one column. Only steps that happen at the same time sit side by side. */
+.steps { padding: 18px 20px 2px; font-size: 16px; }
+.block { padding-bottom: 20px; }
+.together { margin-bottom: 20px; padding: 12px 0 18px; border: solid var(--line); border-width: 1px 0; }
 .together:first-child { padding-top: 0; border-top: 0; }
 .together:last-child { margin-bottom: 0; border-bottom: 0; }
 .together-label { margin-bottom: 12px; }
@@ -127,7 +124,7 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .lane { display: flex; flex-direction: column; gap: 18px; }
 .lane + .lane { border-left: 1px solid var(--line); padding-left: 22px; }
 .step { display: flex; align-items: flex-start; gap: 16px; }
-.step-body { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.step-body { flex: 0 1 720px; display: flex; flex-direction: column; gap: 4px; }
 .step-line { display: flex; gap: 12px; width: 100%; }
 .step-no { flex: 0 0 22px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* Keeps a step clear of the bar at the bottom when it is scrolled to. */
@@ -199,7 +196,6 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 @media (max-width: 819px) {
   .side { display: none; }
   .columns { grid-template-columns: minmax(0, 1fr); }
-  .ingredients { position: static; }
   .recipe-head { gap: 14px; }
   .narrow { display: flex; }
   .filters { flex-wrap: wrap; gap: 10px; padding-top: 10px; }

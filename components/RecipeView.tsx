@@ -98,35 +98,33 @@ function Loaded({ recipe }: { recipe: Recipe }) {
         </section>
 
         <section className="steps" aria-label="Steps">
-          <div className="flow">
-            {blocks.map((block) => (
-              <div key={block[0][0].step.key} className={block.length > 1 ? 'block together' : 'block'}>
-                {block.length > 1 && <div className="small together-label">At the same time</div>}
-                <div className="lanes">
-                  {block.map((lane) => (
-                    <div key={lane[0].step.key} className="lane">
-                      {lane.map((placed) =>
-                        cook ? (
-                          <CookStep
-                            key={placed.step.key}
-                            placed={placed}
-                            needs={needs.get(placed.step.key) ?? []}
-                            ingredients={ingredients}
-                            cook={cook}
-                            now={now}
-                            onChange={(change) => setCook(recipe.id, change)}
-                          />
-                        ) : (
-                          <ReadStep key={placed.step.key} placed={placed} />
-                        ),
-                      )}
-                    </div>
-                  ))}
-                </div>
+          {blocks.map((block) => (
+            <div key={block[0][0].step.key} className={block.length > 1 ? 'block together' : 'block'}>
+              {block.length > 1 && <div className="small together-label">At the same time</div>}
+              <div className="lanes">
+                {block.map((lane) => (
+                  <div key={lane[0].step.key} className="lane">
+                    {lane.map((placed) =>
+                      cook ? (
+                        <CookStep
+                          key={placed.step.key}
+                          placed={placed}
+                          needs={needs.get(placed.step.key) ?? []}
+                          ingredients={ingredients}
+                          cook={cook}
+                          now={now}
+                          onChange={(change) => setCook(recipe.id, change)}
+                        />
+                      ) : (
+                        <ReadStep key={placed.step.key} placed={placed} />
+                      ),
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
-            {recipe.steps.length === 0 && <div className="muted">No steps yet.</div>}
-          </div>
+            </div>
+          ))}
+          {recipe.steps.length === 0 && <div className="muted">No steps yet.</div>}
         </section>
       </div>
 
