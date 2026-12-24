@@ -49,6 +49,16 @@ test.describe('signed in', () => {
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByLabel('Search recipes or paste a link')).toHaveCount(0);
 
+    // Clicking a menu and then away leaves no outline; reaching it by keyboard shows one.
+    const units = page.getByLabel('Units');
+    await units.click();
+    await page.keyboard.press('Escape');
+    await expect(units).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(units).toBeFocused();
+    await expect(units).toHaveCSS('outline-style', 'solid');
+
     await page.getByLabel('Units').selectOption('grams');
     await expect(page.getByText('280 g')).toBeVisible();
     await page.getByRole('button', { name: 'More servings' }).click();
@@ -142,8 +152,16 @@ test.describe('signed in', () => {
 
   test('writes, edits and deletes a recipe @phone', async ({ page }) => {
     await page.getByRole('link', { name: 'New recipe' }).click();
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Give it a name first.')).toBeVisible();
+    // The form reaches both sides of the window, and scrolls away as one page.
+    const form = (await page.locator('.editor').boundingBox())!;
+    expect(form.x).toBeLessThanOrEqual(40);
+    expect(form.width).toBe(page.viewportSize()!.width - 2 * form.x);
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByRole('button', { name: 'Save recipe' })).toBeInViewport({ ratio: 1 });
+    const scrolled = await page.evaluate(() => scrollY);
+    expect((await page.locator('.editor .bar').boundingBox())!.y).toBeCloseTo(14 - scrolled, 0);
     await page.getByLabel('Name').fill('Rice and beans');
     await page.getByLabel('Category').fill('Lunch');
     await page.getByLabel('Source').fill('Grandma');
@@ -156,7 +174,7 @@ test.describe('signed in', () => {
     const photo = await sharp({ create: { width: 3000, height: 1500, channels: 3, background: '#446' } }).png().toBuffer();
     await page.locator('input[type=file]').nth(2).setInputFiles({ name: 'beans.png', mimeType: 'image/png', buffer: photo });
     await expect(page.locator('.step-fields img')).toBeVisible();
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.getByRole('heading', { name: 'Rice and beans' })).toBeVisible();
     await expect(page.getByText('At the same time')).toBeVisible();
@@ -165,7 +183,7 @@ test.describe('signed in', () => {
 
     await page.getByRole('link', { name: 'Edit' }).click();
     await page.getByLabel('Source').fill('Family');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Family')).toBeVisible();
     await page.reload();
     await expect(page.getByText('Family')).toBeVisible();
