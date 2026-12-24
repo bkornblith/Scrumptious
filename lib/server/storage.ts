@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { AwsClient } from 'aws4fetch';
+import { UserError } from './errors';
 
 export type StoredObject = { body: Uint8Array<ArrayBuffer>; etag: string; type: string };
 
@@ -23,17 +24,31 @@ export class R2Storage implements Storage {
   private base: string;
 
   constructor({ endpoint, bucket, accessKeyId, secretAccessKey }: R2Options) {
-    this.client = new AwsClient({ accessKeyId, secretAccessKey, service: 's3', region: 'auto', retries: 3 });
+    this.client = new AwsClient({ accessKeyId, secretAccessKey, service: 's3', region: 'auto' });
     this.base = `${endpoint}/${bucket}`;
   }
 
   private async send(url: string, init: RequestInit = {}, accept: number[] = []) {
     // Compressed responses come back with weakened etags, which can't be used in If-Match.
     const headers = { 'accept-encoding': 'identity', ...(init.headers as Record<string, string>) };
-    const response = await this.client.fetch(url, { ...init, headers, cache: 'no-store' });
+    let response: Response;
+    for (let attempt = 1; ; attempt += 1) {
+      const signed = await this.client.sign(url, { ...init, headers });
+      // The body is sent as it is, not from the signed Request: that would turn it
+      // into a stream of unknown length, which R2 refuses.
+      response = await fetch(url, { method: init.method, headers: signed.headers, body: init.body, cache: 'no-store' });
+      if (attempt === 3 || (response.status < 500 && response.status !== 429)) break;
+      await response.body?.cancel();
+      await new Promise((r) => setTimeout(r, 100 * 2 ** attempt));
+    }
     if (!response.ok && !accept.includes(response.status)) {
       const code = (await response.text()).match(/<Code>([^<]+)/)?.[1] ?? '';
-      throw new Error(`R2 answered ${response.status} ${code} to ${init.method ?? 'GET'} ${new URL(url).pathname}`);
+      const problem = `R2 answered ${response.status} ${code} to ${init.method ?? 'GET'} ${new URL(url).pathname}`;
+      if (response.status === 401 || response.status === 403) {
+        console.error(problem);
+        throw new UserError('Cloudflare R2 refused the app’s key. Check that its token allows reading and writing this bucket.', 502);
+      }
+      throw new Error(problem);
     }
     return response;
   }
@@ -143,7 +158,7 @@ export function storage(): Storage {
   if (instance) return instance;
   if (!setting('DATA_DIR') && R2_SETTINGS.every(setting)) {
     instance = new R2Storage({
-      endpoint: `https://${setting('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`,
+      endpoint: setting('R2_ENDPOINT') || `https://${setting('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`,
       bucket: setting('R2_BUCKET'),
       accessKeyId: setting('R2_ACCESS_KEY_ID'),
       secretAccessKey: setting('R2_SECRET_ACCESS_KEY'),

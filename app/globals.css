@@ -40,7 +40,8 @@ a:hover { color: #124a96; }
 .action, .quiet, .danger { min-height: 44px; font-weight: 500; color: var(--act); }
 a.action, label.action { display: inline-flex; align-items: center; }
 .quiet { font-weight: 400; color: var(--muted); }
-.danger { align-self: flex-start; color: var(--error); }
+.danger { color: var(--error); }
+.confirm { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 0 14px; }
 .primary { min-height: 40px; padding: 0 16px; border-radius: 8px; background: var(--act); color: #fff; font-weight: 500; text-align: center; white-space: nowrap; }
 .file { position: relative; cursor: pointer; }
 .file:focus-within { outline: 2px solid var(--act); }
@@ -51,7 +52,7 @@ a.action, label.action { display: inline-flex; align-items: center; }
 /* Main page */
 .home { display: flex; min-height: 100vh; }
 .side { flex: 0 0 224px; padding: 18px 12px; background: var(--side); display: flex; flex-direction: column; gap: 22px; }
-.brand { padding: 0 10px; font-weight: 600; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 0 10px; font-weight: 600; }
 .side-label { padding: 0 10px 4px; }
 .nav { width: 100%; min-height: 34px; padding: 4px 10px; border-radius: 7px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text); overflow-wrap: anywhere; }
 .nav:hover { background: var(--hover); color: var(--text); }
@@ -61,6 +62,10 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .find { display: flex; align-items: center; gap: 14px; }
 .find .field { flex: 1; }
 .find .action { flex: none; }
+.importing { margin-top: 18px; padding: 14px 16px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.importing-title { font-weight: 500; }
+.progress { height: 4px; margin: 10px 0 8px; border-radius: 2px; background: var(--selected); overflow: hidden; }
+.progress div { height: 100%; border-radius: 2px; background: var(--text); transition: width .3s ease-out; }
 .notice { padding-top: 6px; }
 .notice .action { min-height: 32px; margin-left: 8px; }
 .row { margin: 0 -10px; padding: 0 10px; min-height: 42px; border-radius: 7px; display: flex; align-items: center; gap: 12px; color: var(--text); }
@@ -79,17 +84,19 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .back { gap: 6px; }
 .back svg { margin-left: -4px; }
 .elsewhere { align-self: flex-start; min-height: 40px; display: flex; align-items: center; }
-h1 { margin: 26px 0 18px; font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+h1 { flex: 1 1 340px; margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.recipe { max-width: none; padding-inline: clamp(16px, 2.4vw, 40px); }
+.recipe-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 40px; margin-top: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
-.facts { margin: 0; padding: 12px 0; border: solid var(--line); border-width: 1px 0; display: flex; }
-.facts > div { flex: 0 0 auto; max-width: 40%; padding: 0 clamp(14px, 4vw, 40px); }
+.facts { margin: 0; flex: 0 1 auto; max-width: 100%; display: flex; }
+.facts > div { flex: 0 0 auto; max-width: 40%; padding: 0 clamp(14px, 1.6vw, 28px); }
 .facts > div:first-child { padding-left: 0; }
 .facts > div + div { border-left: 1px solid var(--line); }
-.facts > div:last-child { flex: 1; max-width: none; padding-right: 0; }
+.facts > div:last-child { flex: 0 1 auto; max-width: none; padding-right: 0; }
 .facts dd { margin: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.main-picture { margin-top: 18px; width: 260px; max-width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
-.columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 30px 44px; padding: 24px 0 40px; }
-.ingredients { flex: 1 1 230px; }
+.main-picture { display: block; width: 100%; aspect-ratio: 3 / 2; margin-bottom: 10px; object-fit: cover; border-radius: 8px; }
+.columns { flex: 1; display: grid; grid-template-columns: clamp(250px, 24vw, 380px) minmax(0, 1fr); align-items: start; gap: 0 clamp(24px, 3vw, 48px); padding: 18px 0 32px; }
+.ingredients { position: sticky; top: 14px; }
 .ingredients-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
 .ingredients-bar select { height: 36px; border: 0; background: transparent; color: var(--act); }
 .serves { display: flex; align-items: center; white-space: nowrap; }
@@ -99,21 +106,29 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .ingredient { display: flex; gap: 12px; padding: 5px 0; }
 .ingredient span:first-child { flex: 0 0 84px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .ingredient span:last-child { flex: 1; overflow-wrap: anywhere; }
-.steps { flex: 2.6 1 440px; max-width: 100%; display: flex; flex-direction: column; gap: 20px; }
-.together { padding: 12px 0 18px; border: solid var(--line); border-width: 1px 0; }
-.together:first-child { margin-top: -4px; border-top: 0; }
+/* Steps run down the first column and on into the next, as many as fit. */
+.steps { container-type: inline-size; font-size: 16px; }
+.flow { column-gap: 44px; column-rule: 1px solid var(--line); }
+.block { break-inside: avoid; padding-bottom: 20px; }
+@container (min-width: 860px) { .flow { column-count: 2; } }
+@container (min-width: 1500px) { .flow { column-count: 3; } }
+.together { column-span: all; margin-bottom: 20px; padding: 12px 0 18px; border: solid var(--line); border-width: 1px 0; }
+.together:first-child { padding-top: 0; border-top: 0; }
 .together-label { margin-bottom: 12px; }
 .lanes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 22px; }
 .lane { display: flex; flex-direction: column; gap: 18px; }
 .lane + .lane { border-left: 1px solid var(--line); padding-left: 22px; }
-.step { display: flex; flex-direction: column; gap: 4px; }
+.step { display: flex; align-items: flex-start; gap: 16px; }
+.step-body { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .step-line { display: flex; gap: 12px; width: 100%; }
 .step-no { flex: 0 0 22px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.step-text { flex: 1; max-width: 60ch; overflow-wrap: anywhere; }
+/* Keeps a step clear of the bar at the bottom when it is scrolled to. */
+.cook .step-line { scroll-margin-bottom: 90px; }
+.step-text { flex: 1; overflow-wrap: anywhere; }
 .step-note { padding-left: 34px; font-size: 14px; color: var(--muted); }
 .step-note.timer { color: var(--timer); }
 .start-timer { align-self: flex-start; min-height: 40px; margin-left: 34px; }
-.step-picture { margin: 4px 0 0 34px; width: 180px; max-width: 80%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
+.step-picture { flex: 0 0 clamp(104px, 32%, 200px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
 
 /* Cooking: --mark is the color of the step's circle */
 .cook { --mark: #aeb4bb; }
@@ -162,7 +177,6 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .step-options [type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var(--act); }
 
 .toast { position: fixed; z-index: 2; left: 50%; bottom: max(76px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); min-height: 44px; padding: 0 16px; border-radius: 8px; background: #33383e; color: #fff; display: flex; align-items: center; gap: 18px; font-size: 14px; }
-.toast button { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 .login { max-width: 320px; margin: 0 auto; padding: 22vh 16px 0; }
 .login .brand { padding: 0 0 18px; font-size: 20px; }
@@ -172,6 +186,9 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 
 @media (max-width: 819px) {
   .side { display: none; }
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .ingredients { position: static; }
+  .recipe-head { gap: 14px; }
   .narrow { display: flex; }
   .filters { flex-wrap: wrap; gap: 10px; padding-top: 10px; }
   .filters .field { flex: 1 1 130px; }

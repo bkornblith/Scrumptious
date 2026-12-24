@@ -60,6 +60,8 @@ export const summarize = (r: Recipe): RecipeSummary => ({
   ingredients: r.ingredients.map((i) => i.name), stepCount: r.steps.length,
 });
 
+const picturesOf = (r: Recipe) => [r.picture, ...r.steps.map((s) => s.picture)].filter(Boolean);
+
 const decode = <T>(body: Uint8Array): T => JSON.parse(new TextDecoder().decode(body));
 const keyFor = (id: string) => {
   if (!ID.test(id)) throw new UserError('That recipe isn’t here any more.', 404);
@@ -83,15 +85,27 @@ export class RecipeBook {
 
   async save(input: RecipeInput, id: string = randomUUID()): Promise<Recipe> {
     const recipe: Recipe = { ...input, id };
+    const before = await this.store.get(keyFor(id));
     await this.store.put(keyFor(id), JSON.stringify(recipe), JSON_TYPE);
     await this.changeIndex((all) => [summarize(recipe), ...all.filter((r) => r.id !== id)]);
+    if (before) await this.dropPictures(decode<Recipe>(before.body), picturesOf(recipe));
     return recipe;
   }
 
   async remove(id: string): Promise<void> {
+    const before = await this.store.get(keyFor(id));
     // The recipe goes first, so a rebuilt index can't bring it back.
     await this.store.delete(keyFor(id));
     await this.changeIndex((all) => all.filter((r) => r.id !== id));
+    if (before) await this.dropPictures(decode<Recipe>(before.body), []);
+  }
+
+  /** Deletes the pictures a recipe no longer uses. */
+  private async dropPictures(before: Recipe, keep: string[]) {
+    const unused = [...new Set(picturesOf(before))].filter((name) => !keep.includes(name));
+    const results = await Promise.allSettled(unused.map((name) => this.store.delete(`pictures/${name}`)));
+    // The recipe itself is already changed, so a leftover file isn't worth an error.
+    for (const r of results) if (r.status === 'rejected') console.warn('Left a picture behind:', r.reason);
   }
 
   /** Applies a change to the index, starting over if someone else changed it meanwhile. */

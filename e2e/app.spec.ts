@@ -15,6 +15,10 @@ const importing = async (page: Page, path: string) => {
 };
 
 test('needs the password', async ({ page, request }) => {
+  for (const file of ['/icon.svg', '/favicon.ico', '/apple-icon.png', '/icon-192.png', '/manifest.webmanifest']) {
+    const response = await request.get(file, { maxRedirects: 0 });
+    expect(response.status(), file).toBe(200);
+  }
   expect((await request.get('/api/recipes')).status()).toBe(401);
   expect((await request.post('/api/import', { data: { link: SITE } })).status()).toBe(401);
   await page.goto('/recipes/new');
@@ -72,22 +76,20 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: 'Start cooking' })).toBeVisible();
   });
 
-  test('imports a pasted link at once, and can undo it', async ({ page, context }) => {
+  test('imports a pasted link at once, showing progress, without duplicates', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.evaluate((text) => navigator.clipboard.writeText(text), `${SITE}/curry`);
     await page.getByLabel('Search recipes or paste a link').focus();
     await page.keyboard.press('ControlOrMeta+v');
-    await expect(page.getByText('Added from 127.0.0.1')).toBeVisible();
+    await expect(page.getByRole('progressbar')).toBeVisible();
+    await expect(page.getByText('Copying the picture')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Coconut chickpea curry' })).toBeVisible();
+    await expect(page.getByText('Undo')).toHaveCount(0);
     await page.goto('/');
     await importing(page, '/curry');
     await expect(page.getByText('You already have this one')).toBeVisible();
     await page.goto('/');
     await expect(page.getByRole('link', { name: /Coconut/ })).toHaveCount(1);
-    await clear(page);
-    await page.reload();
-    await importing(page, '/curry');
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByText('No recipes yet')).toBeVisible();
   });
 
   test('says why an import failed and offers to type it in', async ({ page }) => {
@@ -99,7 +101,7 @@ test.describe('signed in', () => {
     await expect(page.getByLabel('Link (optional)')).toHaveValue(`${SITE}/news`);
   });
 
-  test('writes, edits, deletes and restores a recipe @phone', async ({ page }) => {
+  test('writes, edits and deletes a recipe @phone', async ({ page }) => {
     await page.getByRole('link', { name: 'New recipe' }).click();
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Give it a name first.')).toBeVisible();
@@ -129,12 +131,14 @@ test.describe('signed in', () => {
     await page.reload();
     await expect(page.getByText('Family')).toBeVisible();
 
-    await page.getByRole('link', { name: 'Edit' }).click();
-    await page.getByRole('button', { name: 'Delete recipe' }).click();
+    const picture = await page.getByRole('img', { name: 'Step 2' }).getAttribute('src');
+    expect((await page.request.get(picture!)).status()).toBe(200);
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('button', { name: 'Keep' }).click();
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('group', { name: 'Delete this recipe?' }).getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByText('No recipes yet')).toBeVisible();
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await page.getByRole('link', { name: /Rice and beans/ }).click();
-    await expect(page.getByRole('img', { name: 'Step 2' })).toBeVisible();
+    expect((await page.request.get(picture!)).status()).toBe(404);
   });
 
   test('filters, searches, sorts, and keeps the view after opening a recipe', async ({ page }) => {

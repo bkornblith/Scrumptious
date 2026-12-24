@@ -49,7 +49,7 @@ export function NewRecipe() {
 
 function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const router = useRouter();
-  const { recipes, view, save, remove } = useLibrary();
+  const { recipes, view, save } = useLibrary();
   const [d, setDraft] = useState<Draft>(() =>
     recipe ? draftOf(recipe) : {
       title: '', category: view.category, serves: '4', minutes: '', link, picture: '',
@@ -129,18 +129,6 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
       );
       dirty.current = false;
       router.push(`/recipes/${saved.id}`);
-    } catch (error) {
-      setErrors({ other: (error as Error).message });
-      setSaving(false);
-    }
-  };
-
-  const destroy = async () => {
-    if (!recipe) return;
-    setSaving(true);
-    try {
-      dirty.current = false;
-      await remove(recipe);
     } catch (error) {
       setErrors({ other: (error as Error).message });
       setSaving(false);
@@ -259,7 +247,6 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
           <button type="button" className="action" onClick={() => change((x) => ({ ...x, steps: [...x.steps, emptyStep(Math.max(0, ...x.steps.map((y) => y.key)) + 1)] }))}>Add step</button>
         </section>
 
-        {recipe && <button type="button" className="danger" disabled={saving} onClick={destroy}>Delete recipe</button>}
       </form>
     </main>
   );

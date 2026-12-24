@@ -1,6 +1,6 @@
-import type { Recipe, RecipeInput, RecipeSummary } from '../types';
+import type { ImportUpdate, Recipe, RecipeInput, RecipeSummary } from '../types';
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, init);
@@ -11,11 +11,43 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
     return new Promise(() => {}); // The page is leaving, so nothing should react to this.
   }
-  if (response.status === 204) return undefined as T;
-  const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error ?? 'Something went wrong. Please try again.');
-  return body as T;
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error ?? 'Something went wrong. Please try again.');
+  }
+  return response;
 }
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await request(path, init);
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+/** Imports a link, reporting each stage as the server reaches it. */
+async function importLink(link: string, onStage: (stage: string, fraction: number) => void) {
+  const response = await request('/api/import', send('POST', { link }));
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = (pending + value).split('\n');
+      pending = lines.pop()!;
+      for (const line of lines) {
+        const update = JSON.parse(line) as ImportUpdate;
+        if ('error' in update) throw new ImportFailed(update.error);
+        if ('recipe' in update) return update;
+        onStage(update.stage, update.fraction);
+      }
+    }
+  } catch (error) {
+    if (error instanceof ImportFailed) throw error;
+  }
+  throw new Error('The connection dropped before the recipe was added. Please try again.');
+}
+
+class ImportFailed extends Error {}
 
 const send = (method: string, body: unknown): RequestInit => ({
   method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
@@ -27,7 +59,7 @@ export const api = {
   create: (recipe: RecipeInput) => call<Recipe>('/api/recipes', send('POST', recipe)),
   save: (id: string, recipe: RecipeInput) => call<Recipe>(`/api/recipes/${id}`, send('PUT', recipe)),
   remove: (id: string) => call<void>(`/api/recipes/${id}`, { method: 'DELETE' }),
-  import: (link: string) => call<{ recipe: Recipe; existed: boolean }>('/api/import', send('POST', { link })),
+  import: importLink,
   addPicture: async (file: File) =>
     (await call<{ picture: string }>('/api/pictures', { method: 'POST', body: await shrink(file) })).picture,
 };

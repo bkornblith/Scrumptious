@@ -14,11 +14,20 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'rm -rf .data-e2e && npm run build && npm start -- -p 3100',
+      command: 'npm run build && npm start -- -p 3100',
       url: 'http://localhost:3100/login',
       timeout: 180_000,
-      env: { APP_PASSWORD: 'correct horse', DATA_DIR: '.data-e2e', IMPORT_ALLOW_PRIVATE: 'yes' },
+      env: {
+        APP_PASSWORD: 'correct horse',
+        IMPORT_ALLOW_PRIVATE: 'yes',
+        R2_ENDPOINT: 'http://127.0.0.1:3102',
+        R2_ACCOUNT_ID: 'test',
+        R2_ACCESS_KEY_ID: 'test',
+        R2_SECRET_ACCESS_KEY: 'test',
+        R2_BUCKET: 'test',
+      },
     },
+    { command: 'node e2e/fake-r2.mjs 3102', port: 3102 },
     { command: 'node e2e/recipe-site.mjs', url: 'http://localhost:3101/curry' },
   ],
 });

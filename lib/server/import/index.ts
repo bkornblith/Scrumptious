@@ -10,7 +10,6 @@ import { parseRecipe } from './parse';
 const MAX_PICTURES = 30;
 
 async function copyPicture(url: string): Promise<string> {
-  if (!url) return '';
   try {
     const { body } = await download(url, { accept: 'image/webp,image/jpeg,image/png,*/*;q=0.5', maxBytes: 15_000_000, timeout: 8_000 });
     return await storePicture(body);
@@ -45,12 +44,14 @@ async function openPage(address: string, host: string) {
 }
 
 export type Imported = { recipe: Recipe; existed: boolean };
+type Report = (stage: string, fraction: number) => void;
 
-export async function importRecipe(link: string): Promise<Imported> {
+export async function importRecipe(link: string, report: Report): Promise<Imported> {
   const address = webAddress(link);
   if (!address) throw new UserError('That doesn’t look like a link.');
   const host = hostOf(address);
   const book = new RecipeBook();
+  report('Opening the page', 0.1);
 
   const [all, page] = await Promise.all([book.list(), openPage(address, host)]);
   const same = (a: string) => a.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '');
@@ -58,16 +59,30 @@ export async function importRecipe(link: string): Promise<Imported> {
   const already = all.find((r) => r.link && (r.link === address || (same(r.link) === same(address) && !(new URL(r.link).search && new URL(address).search))));
   if (already) return { recipe: await book.get(already.id), existed: true };
 
+  report('Reading the recipe', 0.4);
   const found = parseRecipe(decodePage(page.body, page.type), page.url);
   if (!found) throw new UserError(`Couldn’t find a recipe on that ${host} page.`, 422);
 
   // Steps often repeat the main picture, so each address is only copied once.
   const copies = new Map<string, Promise<string>>();
+  const wanted = [found.picture, ...found.steps.slice(0, MAX_PICTURES).map((s) => s.picture)];
+  const total = new Set(wanted.filter(Boolean)).size;
+  let copied = 0;
+  const showPictures = () => report(total === 1 ? 'Copying the picture' : `Copying pictures: ${copied} of ${total}`, 0.5 + (0.4 * copied) / total);
   const copyOnce = (url: string) => {
-    if (!copies.has(url)) copies.set(url, copyPicture(url));
+    if (!url) return '';
+    if (!copies.has(url)) {
+      copies.set(url, copyPicture(url).then((name) => {
+        copied += 1;
+        showPictures();
+        return name;
+      }));
+    }
     return copies.get(url)!;
   };
-  const [main, ...rest] = await Promise.all([found.picture, ...found.steps.slice(0, MAX_PICTURES).map((s) => s.picture)].map(copyOnce));
+  if (total) showPictures();
+  const [main, ...rest] = await Promise.all(wanted.map(copyOnce));
+  report('Saving', 0.95);
   const steps = guessSteps(found.steps.map((s, i) => ({ text: s.text, picture: rest[i] ?? '' })));
   const input: RecipeInput = {
     title: found.title,
