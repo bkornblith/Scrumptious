@@ -268,3 +268,33 @@ export function ingredientsIn<T extends { name: string }>(step: string, list: T[
   }
   return list.filter((i) => hits.has(i));
 }
+
+/** Whether a step says itself how much of an ingredient it takes: "1 more tbsp water", "half the butter". */
+function saysHowMuch(step: string, i: { name: string }): boolean {
+  const main = mainName(i);
+  return [main, main.split(' ').pop() ?? ''].some((word) => {
+    if (word.length < 3) return false;
+    const name = word.replace(/s$/, '').replace(/[^a-z ]/g, '.');
+    const amount = '(?:[\\d½⅓⅔¼¾⅛⅜⅝⅞]|\\b(?:half|remaining|rest))';
+    const time = '(?!\\s*-?\\s*(?:min|hour|hr|sec|day|°|degree))';
+    return new RegExp(`${amount}${time}\\s*(?:[a-z.]+\\s+){0,3}${name}(?:e?s)?\\b`).test(step.toLowerCase());
+  });
+}
+
+/**
+ * What to show beside each step. The list holds the recipe's totals, so an
+ * ingredient appears once, at the first step that uses it, and not at all when
+ * the steps themselves divide it up. A step that already names the full amount
+ * only needs it repeated when the servings have changed.
+ */
+export function ingredientsByStep<T extends { name: string }>(steps: string[], list: T[], scaled: boolean): T[][] {
+  const mentioned = steps.map((s) => ingredientsIn(s, list));
+  return mentioned.map((found, at) =>
+    found.filter((i) => {
+      const uses = steps.filter((_, n) => mentioned[n].includes(i));
+      const said = uses.some((s) => saysHowMuch(s, i));
+      if (uses.length > 1) return !said && steps.findIndex((_, n) => mentioned[n].includes(i)) === at;
+      return scaled || !said;
+    }),
+  );
+}

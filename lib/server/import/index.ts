@@ -96,6 +96,7 @@ export async function importRecipe(store: Storage, link: string, report: Report)
     picture: main,
     ingredients: found.ingredients,
     steps,
+    notes: [],
   };
   return { recipe: await book.save(cleanRecipe(input)), existed: false };
 }

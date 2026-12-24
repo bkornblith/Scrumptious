@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forServings, ingredientsIn } from '@/lib/amounts';
+import { forServings, ingredientsByStep, ingredientsIn } from '@/lib/amounts';
 import { splitIngredient } from '@/lib/server/import/ingredient';
 import type { Measurements } from '@/lib/types';
 
@@ -78,4 +78,19 @@ describe('forServings', () => {
 it('finds the ingredients a step uses', () => {
   const list = ['coconut oil', 'coconut milk', 'onion, diced', 'garlic cloves', 'tomatoes'].map((name) => ({ name }));
   expect(ingredientsIn('Fry the onion and garlic in the coconut oil.', list).map((i) => i.name)).toEqual(['coconut oil', 'onion, diced', 'garlic cloves']);
+});
+
+describe('ingredientsByStep', () => {
+  const list = [{ name: 'Water' }, { name: 'Light soy sauce (to taste)' }, { name: 'Beef' }, { name: 'butter, melted' }, { name: 'Salt' }];
+  const names = (steps: string[], scaled = false) => ingredientsByStep(steps, list, scaled).map((found) => found.map((i) => i.name.split(/[ ,]/)[0]));
+  it('never shows a total beside a step that takes only part of it', () => {
+    expect(names(['Slice the beef.', 'Add 1 tbsp water, 1 tsp light soy sauce.', 'Add 1 more tbsp water to the beef.'])).toEqual([['Beef'], [], []]);
+    expect(names(['Brush with half the butter.', 'Pour over the butter.'])).toEqual([[], []]);
+  });
+  it('shows the new amount when the servings have changed', () => {
+    expect(names(['Add 1 tsp light soy sauce.'], true)).toEqual([['Light']]);
+  });
+  it('isn’t fooled by a time', () => {
+    expect(names(['Rest 10 minutes then add salt.'])).toEqual([['Salt']]);
+  });
 });
