@@ -1,14 +1,16 @@
 /* Color always means something here:
    blue is something you can act on, orange is a timer,
-   green is done, red is delete or an error. */
+   green is done, red is delete or an error.
+   The pale blue ground is background; white panels are what you work with. */
 :root {
   --text: #1f2328;
-  --muted: #626971;
-  --line: #dfe2e6;
-  --edge: #c6cbd1;
-  --side: #f6f7f8;
-  --hover: #eef0f2;
-  --selected: #e2e5e9;
+  --muted: #566170;
+  --ground: #e9eff7;
+  --head: #f4f7fb;
+  --line: #cbd6e4;
+  --edge: #aebccd;
+  --hover: #edf3fa;
+  --selected: #cfe0f5;
   --act: #1a66cc;
   --timer: #a04c00;
   --done: #1c7f41;
@@ -19,7 +21,7 @@
 body {
   margin: 0;
   color: var(--text);
-  background: #fff;
+  background: var(--ground);
   font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
   -webkit-text-size-adjust: 100%;
 }
@@ -49,30 +51,35 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .narrow { display: none; }
 .blank { padding: 28px 0; color: var(--muted); }
 
+.importing, .facts, .ingredients, .steps, .editor > .group, .editor > section { border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+
 /* Main page */
 .home { display: flex; min-height: 100vh; }
-.side { flex: 0 0 224px; padding: 18px 12px; background: var(--side); display: flex; flex-direction: column; gap: 22px; }
+.side { flex: 0 0 224px; padding: 18px 12px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 22px; }
 .brand { display: flex; align-items: center; gap: 9px; padding: 0 10px; font-weight: 600; }
 .side-label { padding: 0 10px 4px; }
 .nav { width: 100%; min-height: 34px; padding: 4px 10px; border-radius: 7px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text); overflow-wrap: anywhere; }
-.nav:hover { background: var(--hover); color: var(--text); }
-.nav[aria-pressed='true'] { background: var(--selected); font-weight: 600; }
+.nav:hover { background: #dde8f5; color: var(--text); }
+.nav[aria-pressed='true'] { background: var(--selected); font-weight: 600; color: #0f4a99; }
 .nav.stacked { flex-direction: column; align-items: flex-start; gap: 0; }
 .count { font-size: 13px; font-weight: 400; color: var(--muted); }
+.nav[aria-pressed='true'] .count { color: inherit; }
 .find { display: flex; align-items: center; gap: 14px; }
 .find .field { flex: 1; }
 .find .action { flex: none; }
-.importing { margin-top: 18px; padding: 14px 16px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.importing { margin-top: 18px; padding: 14px 16px 12px; }
 .importing-title { font-weight: 500; }
 .progress { height: 4px; margin: 10px 0 8px; border-radius: 2px; background: var(--selected); overflow: hidden; }
 .progress div { height: 100%; border-radius: 2px; background: var(--text); transition: width .3s ease-out; }
 .notice { padding-top: 6px; }
 .notice .action { min-height: 32px; margin-left: 8px; }
-.row { margin: 0 -10px; padding: 0 10px; min-height: 42px; border-radius: 7px; display: flex; align-items: center; gap: 12px; color: var(--text); }
+.row { padding: 0 16px; min-height: 42px; border: solid var(--line); border-width: 0 1px 1px; background: #fff; display: flex; align-items: center; gap: 12px; color: var(--text); }
+.row:last-child { border-radius: 0 0 10px 10px; }
 .row:hover { background: var(--hover); color: var(--text); }
-.row.headings { margin: 12px 0 0; padding: 0; min-height: 34px; border-radius: 0; border-bottom: 1px solid var(--line); background: none; font-size: 13px; color: var(--muted); }
+.row.headings { margin-top: 14px; min-height: 34px; border-width: 1px; border-radius: 10px 10px 0 0; background: var(--head); font-size: 13px; color: var(--muted); }
+.row.headings:has(+ .blank) { border-radius: 10px; }
 .row.headings button { min-height: 34px; }
-.row.import { margin-top: 14px; color: var(--act); font-weight: 500; }
+.row.import { width: 100%; margin-top: 14px; border-width: 1px; border-radius: 10px; color: var(--act); font-weight: 500; }
 .col-title { flex: 1; padding: 8px 0; overflow-wrap: anywhere; }
 .col-category { flex: 0 0 96px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .col-minutes { flex: 0 0 84px; font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
@@ -85,35 +92,36 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .back svg { margin-left: -4px; }
 .elsewhere { align-self: flex-start; min-height: 40px; display: flex; align-items: center; }
 h1 { flex: 1 1 340px; margin: 0; font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
-.recipe { max-width: none; padding-inline: clamp(16px, 2.4vw, 40px); }
-.recipe-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 40px; margin-top: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.recipe { --gutter: clamp(16px, 2.4vw, 40px); max-width: none; padding-inline: var(--gutter); }
+.recipe-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 40px; margin-top: 10px; }
 h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
-.facts { margin: 0; flex: 0 1 auto; max-width: 100%; display: flex; }
+.facts { margin: 0; flex: 0 1 auto; max-width: 100%; padding: 10px 0; display: flex; }
 .facts > div { flex: 0 0 auto; max-width: 40%; padding: 0 clamp(14px, 1.6vw, 28px); }
-.facts > div:first-child { padding-left: 0; }
 .facts > div + div { border-left: 1px solid var(--line); }
-.facts > div:last-child { flex: 0 1 auto; max-width: none; padding-right: 0; }
+.facts > div:last-child { flex: 0 1 auto; max-width: none; }
 .facts dd { margin: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.main-picture { display: block; width: 100%; aspect-ratio: 3 / 2; margin-bottom: 10px; object-fit: cover; border-radius: 8px; }
-.columns { flex: 1; display: grid; grid-template-columns: clamp(250px, 24vw, 380px) minmax(0, 1fr); align-items: start; gap: 0 clamp(24px, 3vw, 48px); padding: 18px 0 32px; }
-.ingredients { position: sticky; top: 14px; }
-.ingredients-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.main-picture { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.columns { flex: 1; display: grid; grid-template-columns: clamp(250px, 24vw, 380px) minmax(0, 1fr); gap: 16px; padding: 16px 0 24px; }
+.ingredients { position: sticky; top: 14px; align-self: start; overflow: hidden; }
+.ingredients-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 2px 16px; border-bottom: 1px solid var(--line); background: var(--head); }
 .ingredients-bar select { height: 36px; border: 0; background: transparent; color: var(--act); }
 .serves { display: flex; align-items: center; white-space: nowrap; }
 .serves button { width: 32px; height: 40px; color: var(--act); font-size: 20px; line-height: 1; }
 .serves button:last-child { text-align: right; }
 .serves span { min-width: 68px; text-align: center; }
-.ingredient { display: flex; gap: 12px; padding: 5px 0; }
+.ingredient { display: flex; gap: 12px; padding: 7px 16px; }
+.ingredient + .ingredient { border-top: 1px solid #e3eaf2; }
 .ingredient span:first-child { flex: 0 0 84px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .ingredient span:last-child { flex: 1; overflow-wrap: anywhere; }
 /* Steps run down the first column and on into the next, as many as fit. */
-.steps { container-type: inline-size; font-size: 16px; }
+.steps { container-type: inline-size; padding: 18px 20px 2px; font-size: 16px; }
 .flow { column-gap: 44px; column-rule: 1px solid var(--line); }
 .block { break-inside: avoid; padding-bottom: 20px; }
 @container (min-width: 860px) { .flow { column-count: 2; } }
 @container (min-width: 1500px) { .flow { column-count: 3; } }
 .together { column-span: all; margin-bottom: 20px; padding: 12px 0 18px; border: solid var(--line); border-width: 1px 0; }
 .together:first-child { padding-top: 0; border-top: 0; }
+.together:last-child { margin-bottom: 0; border-bottom: 0; }
 .together-label { margin-bottom: 12px; }
 .lanes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 22px; }
 .lane { display: flex; flex-direction: column; gap: 18px; }
@@ -145,13 +153,14 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .cook.done circle, .cook.up circle { fill: var(--mark); }
 .cook.up text { fill: #fff; }
 .cook.done path { stroke: #fff; }
-.cook-bar { position: sticky; bottom: 0; margin-top: auto; min-height: 60px; padding: 8px 0 max(8px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.cook-bar { position: sticky; bottom: 0; margin: auto calc(-1 * var(--gutter)) 0; min-height: 60px; padding: 8px var(--gutter) max(8px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .cook-bar button { flex: none; }
 .cook-status { display: flex; flex-wrap: wrap; gap: 0 18px; }
 
 /* Editor */
-.editor { display: flex; flex-direction: column; gap: 26px; padding-bottom: 40px; }
-.editor-bar { position: sticky; top: 0; z-index: 1; margin-top: -14px; padding: 14px 0 6px; background: #fff; }
+.editor { display: flex; flex-direction: column; gap: 16px; padding-bottom: 40px; }
+.editor > .group, .editor > section { padding: 16px; }
+.editor-bar { position: sticky; top: 0; z-index: 1; margin-top: -14px; padding: 14px 0 6px; background: var(--ground); }
 .editor section { display: flex; flex-direction: column; align-items: stretch; }
 .editor section > .action { align-self: flex-start; }
 .group { display: flex; flex-direction: column; gap: 12px; }
@@ -186,7 +195,7 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 
 @media (max-width: 819px) {
   .side { display: none; }
-  .columns { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .columns { grid-template-columns: minmax(0, 1fr); }
   .ingredients { position: static; }
   .recipe-head { gap: 14px; }
   .narrow { display: flex; }
