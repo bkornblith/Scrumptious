@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { amountFor, ingredientsIn } from '@/lib/amounts';
+
+const amount = (a: string, name: string, scale = 1, mode: 'written' | 'cups' | 'grams' = 'written') => amountFor({ amount: a, name }, scale, mode);
+
+describe('amountFor', () => {
+  it('leaves amounts as written', () => {
+    expect(amount('1 1/2 cups', 'rice')).toBe('1½ cups');
+    expect(amount('3/8 tsp', 'salt')).toBe('⅜ tsp');
+    expect(amount('a pinch', 'salt')).toBe('a pinch');
+    expect(amount('', 'salt')).toBe('');
+  });
+  it('scales', () => {
+    expect(amount('1 1/2 cups', 'rice', 2)).toBe('3 cups');
+    expect(amount('1', 'egg', 0.5)).toBe('½');
+    expect(amount('2-3', 'carrots', 2)).toBe('4–6');
+    expect(amount('2 cloves', 'garlic', 2)).toBe('4 cloves');
+    expect(amount('1.5 kg', 'potatoes', 2)).toBe('3 kg');
+    expect(amount('1 cup (125 g)', 'flour', 2)).toBe('2 cups (250 g)');
+    expect(amount('1 cup + 2 tbsp', 'flour', 2)).toBe('2 cups + 4 tbsp');
+    expect(amount('a pinch', 'salt', 2)).toBe('a pinch');
+  });
+  it('converts both ways', () => {
+    expect(amount('1 cup', 'all-purpose flour', 1, 'grams')).toBe('125 g');
+    expect(amount('1 cup', 'whole milk', 1, 'grams')).toBe('240 ml');
+    expect(amount('1 cup', 'mystery', 1, 'grams')).toBe('1 cup');
+    expect(amount('250 g', 'bread flour', 1, 'cups')).toBe('2 cups');
+    expect(amount('1 lb', 'beef', 1, 'grams')).toBe('455 g');
+  });
+  it('prefers a weight the recipe gives', () => {
+    expect(amount('1 cup (140 g)', 'flour', 1, 'grams')).toBe('140 g');
+    expect(amount('140 g (1 cup)', 'flour', 1, 'cups')).toBe('1 cup');
+  });
+  it('does not misread decimal commas', () => {
+    expect(amount('1,5 dl', 'milk', 2)).toBe('1,5 dl');
+  });
+});
+
+it('finds the ingredients a step uses', () => {
+  const list = ['coconut oil', 'coconut milk', 'onion, diced', 'garlic cloves', 'tomatoes'].map((name) => ({ amount: '1', name }));
+  expect(ingredientsIn('Fry the onion and garlic in the coconut oil.', list).map((i) => i.name)).toEqual(['coconut oil', 'onion, diced', 'garlic cloves']);
+});
