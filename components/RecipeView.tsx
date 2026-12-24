@@ -24,15 +24,15 @@ export function RecipeView({ id }: { id: string }) {
 }
 
 function Loaded({ recipe }: { recipe: Recipe }) {
-  const { recipes, cooks, setCook, now, remove } = useLibrary();
+  const { recipes, cooks, setCook, now, remove, settings } = useLibrary();
   const [chosenServes, setServes] = useState(0);
   const serves = chosenServes || recipe.serves;
   const cook = cooks[recipe.id] as Cook | undefined;
   const blocks = useMemo(() => plan(recipe.steps), [recipe]);
   const needs = useMemo(() => requirements(blocks), [blocks]);
   const ingredients = useMemo(
-    () => recipe.ingredients.map((i) => forServings(i, serves / recipe.serves)),
-    [recipe, serves],
+    () => recipe.ingredients.map((i) => forServings(i, serves / recipe.serves, settings.measurements)),
+    [recipe, serves, settings],
   );
 
   useEffect(() => {
@@ -47,7 +47,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   const stop = () => setCook(recipe.id, null);
 
   return (
-    <main className="page recipe">
+    <main className="page full">
       <div className="bar">
         <BackLink />
         <div className="bar-actions">

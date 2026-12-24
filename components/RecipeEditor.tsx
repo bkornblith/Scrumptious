@@ -46,7 +46,7 @@ export function EditRecipe({ id }: { id: string }) {
   const { recipe, fresh, error } = useRecipe(id);
   if (recipe && fresh) return <Editor recipe={recipe} />;
   return (
-    <main className="page recipe">
+    <main className="page full">
       <div className="bar"><BackLink /></div>
       {error && <div className="blank" role="alert">{error}</div>}
     </main>
@@ -62,7 +62,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const { recipes, view, save } = useLibrary();
   const [d, setDraft] = useState<Draft>(() =>
     recipe ? draftOf(recipe) : {
-      title: '', category: view.category, serves: '4', minutes: '', link, picture: '',
+      title: '', category: view.categories.length === 1 ? view.categories[0] : '', serves: '4', minutes: '', link, picture: '',
       source: recipes?.find((r) => r.source && link && hostOf(r.link) === hostOf(link))?.source ?? hostOf(link),
       ingredients: [row(), row(), row()], steps: [emptyStep(1)],
     },
@@ -151,7 +151,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const steps = numbered(d.steps);
 
   return (
-    <main className="page recipe">
+    <main className="page full">
       <form className="editor" onSubmit={submit} noValidate>
         <div className="bar">
           <button type="button" className="action" onClick={leave}>Cancel</button>

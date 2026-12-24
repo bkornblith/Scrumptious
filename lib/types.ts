@@ -8,6 +8,9 @@ export type Ingredient = {
   name: string;
 };
 
+export type Measurements = 'american' | 'international';
+export type Settings = { measurements: Measurements };
+
 /**
  * When a step can begin:
  * - 'after': once everything above it is done

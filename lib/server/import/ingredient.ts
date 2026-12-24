@@ -18,9 +18,9 @@ export function splitIngredient(line: string): Ingredient {
   const vague = text.match(/^(?:an? )?(pinch|dash|handful|splash|drizzle|knob)(?: of)? (.+)$/i);
   if (vague) return { amount: null, unit: vague[1].toLowerCase(), name: vague[2] };
 
-  // "2 x 400g tins tomatoes", "1 (14-ounce) can chickpeas", "28-ounce can tomatoes"
+  // "2 x 400g tins tomatoes", "1 (14-ounce) can chickpeas", "400 g can tomatoes"
   const sized = text.match(new RegExp(`^(?:(${NUMBER})\\s*(?:x|×)?\\s+)?(\\()?(${NUMBER}[\\s-]?(?:fl\\.? oz|[a-zA-Z]+)\\.?)\\)?[\\s-]+(cans?|tins?|jars?|packages?|packets?)\\b\\s*(?:of\\s+)?(.+)$`, 'i'));
-  if (sized && hasMeasure(sized[3]) && (sized[1] || sized[3].includes('-'))) {
+  if (sized && hasMeasure(sized[3])) {
     return { amount: readQuantity(sized[1] ?? '1')?.amount ?? 1, unit: unitOf(sized[4]) ?? '', name: withNote(sized[5], sized[3]) };
   }
 

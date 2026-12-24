@@ -7,45 +7,47 @@ import { hasTimerUp } from '@/lib/client/cooking';
 import { APP_NAME, duration, hostOf, looksLikeLink } from '@/lib/format';
 import type { RecipeSummary } from '@/lib/types';
 import { Brand } from './Brand';
+import { FilterMenu, type Choice } from './FilterMenu';
 import { EVERYTHING, useLibrary, type SortKey, type View } from './Library';
 
 const TIMES = [
-  { value: 0, label: 'Any time' },
+  { value: 15, label: '15 min or less' },
   { value: 30, label: '30 min or less' },
   { value: 60, label: '1 hour or less' },
 ];
 
 type Row = RecipeSummary & { hit: string };
+type Filters = Pick<View, 'categories' | 'sources' | 'maxMinutes'>;
 
-function matching(recipes: RecipeSummary[], view: View, category: string, source: string, query: string): Row[] {
-  const rows: Row[] = [];
-  for (const r of recipes) {
-    if (category && r.category !== category) continue;
-    if (source && r.source !== source) continue;
-    if (view.maxMinutes && !(r.minutes && r.minutes <= view.maxMinutes)) continue;
-    let hit = '';
-    if (query && !r.title.toLowerCase().includes(query)) {
-      const ingredient = r.ingredients.find((i) => i.toLowerCase().includes(query));
-      if (ingredient) hit = ingredient.split(',')[0];
-      else if (r.source.toLowerCase().includes(query)) hit = r.source;
-      else continue;
-    }
-    rows.push({ ...r, hit });
-  }
+/** The recipes that fit. `hit` is the ingredient a search found, when the name doesn't say why it's there. */
+function matching(recipes: RecipeSummary[], { categories, sources, maxMinutes }: Filters, query: string): Row[] {
+  return recipes.flatMap((r) => {
+    if (categories.length && !categories.includes(r.category)) return [];
+    if (sources.length && !sources.includes(r.source)) return [];
+    if (maxMinutes && !(r.minutes && r.minutes <= maxMinutes)) return [];
+    if (!query || [r.title, r.source, r.category].some((text) => text.toLowerCase().includes(query))) return [{ ...r, hit: '' }];
+    const ingredient = r.ingredients.find((i) => i.toLowerCase().includes(query));
+    return ingredient ? [{ ...r, hit: ingredient.split(',')[0] }] : [];
+  });
+}
+
+function sorted(rows: Row[], { sort, direction }: View): Row[] {
   const compare = (a: Row, b: Row) => {
-    if (view.sort !== 'minutes') return view.direction * a[view.sort].localeCompare(b[view.sort]);
-    // Recipes without a time go last whichever way the column is sorted.
-    if (!a.minutes || !b.minutes) return Number(!a.minutes) - Number(!b.minutes);
-    return view.direction * (a.minutes - b.minutes);
+    // Recipes without a time or source go last whichever way the column is sorted.
+    if (!a[sort] || !b[sort]) return Number(!a[sort]) - Number(!b[sort]);
+    return direction * (sort === 'minutes' ? a.minutes - b.minutes : a[sort].localeCompare(b[sort]));
   };
   return rows.sort((a, b) => compare(a, b) || a.title.localeCompare(b.title));
 }
 
-function counted(values: string[]): { name: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
-  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name));
+/** Every category or source there is, with how many of the recipes that fit so far are in it. */
+function choicesOf(all: RecipeSummary[], fitting: RecipeSummary[], key: 'category' | 'source'): Choice[] {
+  const counts = new Map(all.filter((r) => r[key]).map((r) => [r[key], 0]));
+  for (const r of fitting) if (r[key]) counts.set(r[key], counts.get(r[key])! + 1);
+  return [...counts].map(([value, count]) => ({ value, label: value, count })).sort((a, b) => a.label.localeCompare(b.label));
 }
+
+const toggled = (list: string[], value: string) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
 
 export function RecipeList() {
   const router = useRouter();
@@ -54,15 +56,28 @@ export function RecipeList() {
   useEffect(() => {
     document.title = APP_NAME;
   }, []);
-  const categories = useMemo(() => counted((recipes ?? []).map((r) => r.category)), [recipes]);
-  const sources = useMemo(() => counted((recipes ?? []).map((r) => r.source)), [recipes]);
-  // A filter can outlive the last recipe in it; then it no longer applies.
-  const category = categories.some((c) => c.name === view.category) ? view.category : '';
-  const source = sources.some((s) => s.name === view.source) ? view.source : '';
 
   const link = looksLikeLink(view.query) ? view.query : '';
   const query = link ? '' : view.query.trim().toLowerCase();
-  const rows = useMemo(() => matching(recipes ?? [], view, category, source, query), [recipes, view, category, source, query]);
+  const { rows, filters, categories, times, sources } = useMemo(() => {
+    const every = recipes ?? [];
+    // A filter can outlive the last recipe in it; then it no longer applies.
+    const filters: Filters = {
+      categories: view.categories.filter((c) => every.some((r) => r.category === c)),
+      sources: view.sources.filter((s) => every.some((r) => r.source === s)),
+      maxMinutes: view.maxMinutes,
+    };
+    // Each menu counts what the other filters leave.
+    const anyTime = matching(every, { ...filters, maxMinutes: 0 }, query);
+    return {
+      filters,
+      rows: sorted(matching(every, filters, query), view),
+      categories: choicesOf(every, matching(every, { ...filters, categories: [] }, query), 'category'),
+      sources: choicesOf(every, matching(every, { ...filters, sources: [] }, query), 'source').sort((a, b) => b.count - a.count),
+      times: TIMES.map((t) => ({ value: String(t.value), label: t.label, count: anyTime.filter((r) => r.minutes && r.minutes <= t.value).length })),
+    };
+  }, [recipes, view, query]);
+  const narrowed = !!query || filters.categories.length > 0 || filters.sources.length > 0 || filters.maxMinutes > 0;
 
   const cooking = all.filter((r) => cooks[r.id]).map((r) => ({
     ...r,
@@ -72,7 +87,7 @@ export function RecipeList() {
 
   const heading = (key: SortKey, label: string) => (
     <button
-      className={`col-${key}`}
+      className={key === 'title' ? undefined : `col-${key}`}
       onClick={() => setView({ sort: key, direction: view.sort === key && view.direction === 1 ? -1 : 1 })}
       aria-label={`Sort by ${label.toLowerCase()}`}
     >
@@ -80,46 +95,11 @@ export function RecipeList() {
       {view.sort === key && (view.direction === 1 ? ' ↑' : ' ↓')}
     </button>
   );
-  const filter = (label: string, on: boolean, pick: Partial<View>, count?: number) => (
-    <button key={label} className="nav" aria-pressed={on} onClick={() => setView(pick)}>
-      <span>{label}</span>
-      {count !== undefined && <span className="count">{count}</span>}
-    </button>
-  );
 
   return (
-    <div className="home">
-      <nav className="side" aria-label="Filters">
+    <main className="page full">
+      <header className="top">
         <Brand />
-        {cooking.length > 0 && (
-          <div>
-            <div className="side-label">Cooking now</div>
-            {cooking.map((r) => (
-              <Link key={r.id} className="nav stacked" href={`/recipes/${r.id}`}>
-                <span>{r.title}</span>
-                <span className={r.up ? 'small timer' : 'small'}>{r.up ? 'Time’s up' : `${r.done} of ${r.stepCount} done`}</span>
-              </Link>
-            ))}
-          </div>
-        )}
-        <div>
-          {filter('All recipes', !category, { category: '' }, all.length)}
-          {categories.map((c) => filter(c.name, category === c.name, { category: c.name }, c.count))}
-        </div>
-        <div>
-          <div className="side-label">Time</div>
-          {TIMES.map((t) => filter(t.label, view.maxMinutes === t.value, { maxMinutes: t.value }))}
-        </div>
-        {sources.length > 0 && (
-          <div>
-            <div className="side-label">Source</div>
-            {filter('Any source', !source, { source: '' })}
-            {sources.map((s) => filter(s.name, source === s.name, { source: s.name }, s.count))}
-          </div>
-        )}
-      </nav>
-
-      <main className="page">
         <form
           className="find"
           onSubmit={(e) => {
@@ -150,84 +130,88 @@ export function RecipeList() {
               importLink(text.trim());
             }}
           />
-          <Link className="action" href="/recipes/new">New recipe</Link>
         </form>
-        {importing && (
-          <div className="importing">
-            <div className="importing-title">Adding a recipe from {importing.host}</div>
-            <div
-              className="progress"
-              role="progressbar"
-              aria-label="Adding the recipe"
-              aria-valuenow={Math.round(importing.fraction * 100)}
-            >
-              <div style={{ width: `${importing.fraction * 100}%` }} />
-            </div>
-            <div className="small" role="status">{importing.stage}</div>
-          </div>
-        )}
-        {importError && (
-          <div role="alert" className="notice">
-            <span className="error">{importError.message}</span>{' '}
-            <Link className="action" href={`/recipes/new?link=${encodeURIComponent(importError.link)}`}>Type it in instead</Link>
-          </div>
-        )}
-
-        <div className="narrow filters">
-          <select className="field" aria-label="Category" value={category} onChange={(e) => setView({ category: e.target.value })}>
-            <option value="">All recipes</option>
-            {categories.map((c) => <option key={c.name}>{c.name}</option>)}
-          </select>
-          <select className="field" aria-label="Time" value={view.maxMinutes} onChange={(e) => setView({ maxMinutes: Number(e.target.value) })}>
-            {TIMES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
-          {sources.length > 0 && (
-            <select className="field wide" aria-label="Source" value={source} onChange={(e) => setView({ source: e.target.value })}>
-              <option value="">Any source</option>
-              {sources.map((s) => <option key={s.name}>{s.name}</option>)}
-            </select>
-          )}
-        </div>
-        {cooking.length > 0 && (
-          <div className="narrow cooking">
-            {cooking.map((r) => (
-              <Link key={r.id} href={`/recipes/${r.id}`}>
-                <span>Cooking: {r.title}</span>
-                <span className={r.up ? 'small timer' : 'small'}>{r.up ? 'Time’s up' : `${r.done} of ${r.stepCount} done`}</span>
-              </Link>
-            ))}
-          </div>
-        )}
-
-        {link && !importing && !importError && (
-          <button className="row import" onClick={() => importLink(link)}>Import from {hostOf(link)}</button>
-        )}
-
-        {loadError && !recipes && (
-          <div className="blank" role="alert">{loadError} <button className="action" onClick={reload}>Try again</button></div>
-        )}
-        {recipes?.length === 0 && !link && (
-          <div className="blank">No recipes yet. Paste a link above to add your first one, or write your own.</div>
-        )}
-        {all.length > 0 && !link && (
-          <>
-            <div className="row headings">{heading('title', 'Name')}{heading('category', 'Category')}{heading('minutes', 'Time')}</div>
-            {rows.map((r) => (
-              <Link key={r.id} className="row" href={`/recipes/${r.id}`} prefetch={false}>
-                <span className="col-title">{r.title} {r.hit && <span className="small">{r.hit}</span>}</span>
-                <span className="col-category">{r.category}</span>
-                <span className="col-minutes">{duration(r.minutes)}</span>
-              </Link>
-            ))}
-            {rows.length === 0 && (
-              <div className="blank">
-                No recipes match.{' '}
-                <button className="action" onClick={() => setView({ ...EVERYTHING, sort: view.sort, direction: view.direction })}>Clear filters</button>
-              </div>
+        {all.length > 0 && (
+          <div className="filters">
+            {(categories.length > 1 || filters.categories.length > 0) && (
+              <FilterMenu label="Category" choices={categories} picked={filters.categories} onPick={(c) => setView({ categories: toggled(filters.categories, c) })} />
             )}
-          </>
+            <FilterMenu label="Time" choices={times} picked={filters.maxMinutes ? [String(filters.maxMinutes)] : []} onPick={(t) => setView({ maxMinutes: Number(t) === filters.maxMinutes ? 0 : Number(t) })} />
+            {(sources.length > 1 || filters.sources.length > 0) && (
+              <FilterMenu label="Source" choices={sources} picked={filters.sources} onPick={(s) => setView({ sources: toggled(filters.sources, s) })} />
+            )}
+          </div>
         )}
-      </main>
-    </div>
+        <Link className="action" href="/recipes/new">New recipe</Link>
+        <Link className="action settings-link" href="/settings" aria-label="Settings">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" />
+          </svg>
+        </Link>
+      </header>
+      {importing && (
+        <div className="importing">
+          <div className="importing-title">Adding a recipe from {importing.host}</div>
+          <div
+            className="progress"
+            role="progressbar"
+            aria-label="Adding the recipe"
+            aria-valuenow={Math.round(importing.fraction * 100)}
+          >
+            <div style={{ width: `${importing.fraction * 100}%` }} />
+          </div>
+          <div className="small" role="status">{importing.stage}</div>
+        </div>
+      )}
+      {importError && (
+        <div role="alert" className="notice">
+          <span className="error">{importError.message}</span>{' '}
+          <Link className="action" href={`/recipes/new?link=${encodeURIComponent(importError.link)}`}>Type it in instead</Link>
+        </div>
+      )}
+
+      {cooking.length > 0 && (
+        <div className="cooking">
+          {cooking.map((r) => (
+            <Link key={r.id} href={`/recipes/${r.id}`}>
+              <span><span className="small">Cooking now</span> {r.title}</span>
+              <span className={r.up ? 'small timer' : 'small'}>{r.up ? 'Time’s up' : `${r.done} of ${r.stepCount} done`}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {link && !importing && !importError && (
+        <button className="row import" onClick={() => importLink(link)}>Import from {hostOf(link)}</button>
+      )}
+
+      {loadError && !recipes && (
+        <div className="blank" role="alert">{loadError} <button className="action" onClick={reload}>Try again</button></div>
+      )}
+      {recipes?.length === 0 && !link && (
+        <div className="blank">No recipes yet. Paste a link above to add your first one, or write your own.</div>
+      )}
+      {all.length > 0 && !link && (
+        <>
+          <div className="row headings">
+            <span className="col-title">
+              {heading('title', 'Name')}
+              <span role="status">{narrowed ? `${rows.length} of ${all.length}` : `${all.length} ${all.length === 1 ? 'recipe' : 'recipes'}`}</span>
+              {narrowed && <button className="action" onClick={() => setView({ ...EVERYTHING, sort: view.sort, direction: view.direction })}>Clear filters</button>}
+            </span>
+            {heading('category', 'Category')}{heading('source', 'Source')}{heading('minutes', 'Time')}
+          </div>
+          {rows.map((r) => (
+            <Link key={r.id} className="row" href={`/recipes/${r.id}`} prefetch={false}>
+              <span className="col-title">{r.title} {r.hit && <span className="small">{r.hit}</span>}</span>
+              <span className="col-category">{r.category}</span>
+              <span className="col-source">{r.source}</span>
+              <span className="col-minutes">{duration(r.minutes)}</span>
+            </Link>
+          ))}
+          {rows.length === 0 && <div className="row none">No recipes match.</div>}
+        </>
+      )}
+    </main>
   );
 }

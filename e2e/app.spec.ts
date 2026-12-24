@@ -52,7 +52,8 @@ test.describe('signed in', () => {
     await expect(page.getByText('1½ cups')).toBeVisible();
     await page.getByRole('button', { name: 'More servings' }).click();
     await expect(page.getByText('Serves 5')).toBeVisible();
-    await expect(page.getByText('500 ml')).toBeVisible();
+    await expect(page.getByText('1¾ cups')).toBeVisible();
+    await expect(page.getByText('2 cups')).toBeVisible();
 
     await page.clock.install();
     await page.getByRole('button', { name: 'Start cooking' }).click();
@@ -205,9 +206,9 @@ test.describe('signed in', () => {
 
   test('filters, searches, sorts, and keeps the view after opening a recipe', async ({ page }) => {
     const base = { ingredients: [], steps: [] };
-    await add(page, { ...base, title: 'Pancakes', category: 'Breakfast', minutes: 25, source: 'Family', ingredients: [{ amount: '1', name: 'egg' }] });
+    await add(page, { ...base, title: 'Pancakes', category: 'Breakfast', minutes: 25, source: 'Family', ingredients: [{ amount: 1, unit: '', name: 'egg' }] });
     await add(page, { ...base, title: 'Chili', category: 'Dinner', minutes: 60, source: 'Family' });
-    await add(page, { ...base, title: 'Shakshuka', category: 'Breakfast', minutes: 35, source: 'Blog', ingredients: [{ amount: '4', name: 'eggs, large' }] });
+    await add(page, { ...base, title: 'Shakshuka', category: 'Breakfast', minutes: 35, source: 'Blog', ingredients: [{ amount: 4, unit: '', name: 'eggs, large' }] });
     await page.reload();
     const names = () => page.locator('main a.row .col-title').allInnerTexts();
     const list = page.locator('main a.row');
@@ -216,15 +217,54 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Sort by time' }).click();
     await page.getByRole('button', { name: 'Sort by time' }).click();
     expect(await names()).toEqual(['Chili', 'Shakshuka', 'Pancakes']);
-    await page.getByRole('button', { name: /^Breakfast/ }).click();
+    const category = page.getByRole('button', { name: 'Category', exact: true });
+    await category.click();
+    const menu = page.getByRole('group', { name: 'Category' });
+    await expect(menu.getByRole('button')).toHaveText(['Breakfast2', 'Dinner1']);
+    await menu.getByRole('button', { name: 'Breakfast' }).click();
+    await menu.getByRole('button', { name: 'Dinner' }).click();
+    await expect(page.getByText('Breakfast +1')).toBeVisible();
+    await menu.getByRole('button', { name: 'Dinner' }).click();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Category: Breakfast' })).toBeFocused();
+
+    await page.getByRole('button', { name: 'Source', exact: true }).click();
+    // The other filters decide the counts, and the most used come first.
+    await expect(page.getByRole('group', { name: 'Source' }).getByRole('button')).toHaveText(['Blog1', 'Family1']);
     await page.getByLabel('Search recipes or paste a link').fill('egg');
-    await expect(list).toHaveCount(2);
-    await page.getByRole('button', { name: /^Blog/ }).click();
+    await expect(page.getByRole('group', { name: 'Source' })).toHaveCount(0);
+    await expect(page.getByText('2 of 3')).toBeVisible();
+    await page.getByRole('button', { name: 'Time', exact: true }).click();
+    await page.getByRole('button', { name: '30 min or less' }).click();
     await expect(list).toHaveCount(1);
     await list.click();
-    await expect(page.getByRole('heading', { name: 'Shakshuka' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pancakes' })).toBeVisible();
     await page.getByRole('link', { name: 'All recipes' }).click();
     await expect(list).toHaveCount(1);
     await expect(page.getByLabel('Search recipes or paste a link')).toHaveValue('egg');
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(list).toHaveCount(3);
+  });
+
+  test('shows American measurements until the setting says otherwise @phone', async ({ page }) => {
+    const response = await add(page, { title: 'Stew', serves: 4, steps: [], ingredients: [{ amount: 200, unit: 'g', name: 'flour' }, { amount: 500, unit: 'g', name: 'beef' }] });
+    const { id } = (await response.json()) as { id: string };
+    await page.goto(`/recipes/${id}`);
+    await expect(page.getByText('1⅔ cups')).toBeVisible();
+    await expect(page.getByText('1⅛ lb')).toBeVisible();
+    await page.getByRole('link', { name: 'All recipes' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect(page.getByLabel('American')).toBeChecked();
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
+    await page.getByLabel('International').check();
+    await saved;
+    // Another device, which has nothing kept in its browser, gets the same setting.
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`/recipes/${id}`);
+    await expect(page.getByText('200 g')).toBeVisible();
+    await page.request.put('/api/settings', { data: { measurements: 'american' } });
+    // The recipe itself never changed.
+    expect((await (await page.request.get(`/api/recipes/${id}`)).json()).ingredients[0]).toEqual({ amount: 200, unit: 'g', name: 'flour' });
   });
 });

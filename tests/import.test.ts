@@ -50,7 +50,7 @@ it.each<[string, Ingredient]>([
   ['1 (14-ounce) can chickpeas', { amount: 1, unit: 'can', name: 'chickpeas (14-ounce)' }],
   ['2 x 400g tins tomatoes', { amount: 2, unit: 'tin', name: 'tomatoes (400g)' }],
   ['28-ounce can crushed tomatoes', { amount: 1, unit: 'can', name: 'crushed tomatoes (28-ounce)' }],
-  ['400 g can chopped tomatoes', { amount: 400, unit: 'g', name: 'can chopped tomatoes' }],
+  ['400 g can chopped tomatoes', { amount: 1, unit: 'can', name: 'chopped tomatoes (400 g)' }],
   ['2 to 3 tablespoons of olive oil', { amount: 2, max: 3, unit: 'tbsp', name: 'olive oil' }],
   ['2 large eggs', { amount: 2, unit: '', name: 'large eggs' }],
   ['500g/1lb 2oz plain flour', { amount: 500, unit: 'g', name: 'plain flour (1lb 2oz)' }],

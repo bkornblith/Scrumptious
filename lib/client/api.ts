@@ -1,4 +1,4 @@
-import type { ImportUpdate, Recipe, RecipeInput, RecipeSummary } from '../types';
+import type { ImportUpdate, Recipe, RecipeInput, RecipeSummary, Settings } from '../types';
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
@@ -59,6 +59,8 @@ export const api = {
   create: (recipe: RecipeInput) => call<Recipe>('/api/recipes', send('POST', recipe)),
   save: (id: string, recipe: RecipeInput) => call<Recipe>(`/api/recipes/${id}`, send('PUT', recipe)),
   remove: (id: string) => call<void>(`/api/recipes/${id}`, { method: 'DELETE' }),
+  settings: () => call<Settings>('/api/settings'),
+  saveSettings: (settings: Settings) => call<Settings>('/api/settings', send('PUT', settings)),
   import: importLink,
   addPicture: async (file: File) =>
     (await call<{ picture: string }>('/api/pictures', { method: 'POST', body: await shrink(file) })).picture,
