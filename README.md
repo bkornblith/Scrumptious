@@ -45,7 +45,7 @@ Next.js and TypeScript, with no database.
 - `pictures/<id>.webp` are the pictures, compressed and shrunk to 1200 pixels at most. They are deleted along with their recipe.
 - `users.json` holds everyone but Ben, with scrypt hashes of their passwords. Their files are laid out the same way under `users/<id>/`; Ben’s are at the top of the bucket. Deleting a user deletes their files.
 - `lib/plan.ts` turns steps into lanes that run at the same time.
-- `lib/server/import/` reads recipe pages: schema.org data first, then headings and lists. Instructions are split into one action or wait per step; tips, make-ahead and storage are kept as notes (`lines.ts`). Lines the rules are unsure of are labelled by Cloudflare's Workers AI (`label.ts`), which only labels and never rewrites. If it doesn't answer within 5 seconds, or the free daily allowance is used up, the rules decide. Pages rarely say which steps overlap, so it only guesses from clear signs such as "meanwhile".
+- `lib/server/import/` reads recipe pages: schema.org data first, then headings and lists. The recipe's own steps are kept (`steps.ts`), cut only where one holds two waits that each need a timer; tips, make-ahead and storage are kept as notes (`lines.ts`). Sentences the rules are unsure of are labelled by Cloudflare's Workers AI (`label.ts`), which only labels and never rewrites, splits or joins steps. Its prompt describes how steps are made, so change the two together. If it doesn't answer within 5 seconds, or the free daily allowance is used up, the rules decide. Pages rarely say which steps overlap, so it only guesses from clear signs such as "meanwhile".
 - Cooking progress lives in the browser.
 
 ## Test it

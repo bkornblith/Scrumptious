@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isPrivateAddress } from '@/lib/server/import/fetch';
 import { guessCategory, guessStarts } from '@/lib/server/import/guess';
 import { askLabels } from '@/lib/server/import/label';
-import { linesOf, minutesIn, noteKind, onlyServes, settle, type Label } from '@/lib/server/import/lines';
+import { isUnsure, linesOf, minutesIn, noteKind, onlyServes, settle, type Label } from '@/lib/server/import/lines';
 import { splitIngredient } from '@/lib/server/import/ingredient';
 import { isoMinutes, parseRecipe } from '@/lib/server/import/parse';
 import { readSteps } from '@/lib/server/import/steps';
@@ -153,17 +153,55 @@ it('reads paragraphs into steps and notes, keeping the page’s words', async ()
     none,
   );
   expect(steps.map((s) => [s.key, s.text, s.minutes, s.handsOff])).toEqual([
-    [1, 'Mix the crumbs.', 0, false], [2, 'Press into the pan.', 0, false], [3, 'Bake for 20 minutes.', 20, true], [4, 'Chill for 2 hours, as in step 3.', 120, true],
+    [1, 'Mix the crumbs. Press into the pan.', 0, false], [2, 'Bake for 20 minutes.', 20, true], [3, 'Chill for 2 hours, as in step 2.', 120, true],
   ]);
   expect(notes).toEqual([
-    { kind: 'tip', text: '(Use a water bath if you like.)', after: 3 },
-    { kind: 'storage', text: 'Leftovers keep 5 days.', after: 4 },
+    { kind: 'tip', text: '(Use a water bath if you like.)', after: 2 },
+    { kind: 'storage', text: 'Leftovers keep 5 days.', after: 3 },
     { kind: 'storage', text: 'Storage: Freeze for 3 months.', after: null },
-    { kind: 'tip', text: 'Double steps 1-3 for a crowd.', after: null },
+    { kind: 'tip', text: 'Double steps 1-2 for a crowd.', after: null },
   ]);
-  expect([...pictureOf]).toEqual([[3, 1], [4, 3]]);
+  expect([...pictureOf]).toEqual([[2, 1], [3, 3]]);
   // A page with nothing but a serving line still gives a recipe with a step.
   expect((await readSteps([p('Serve.')], [], none)).steps).toHaveLength(1);
+});
+
+describe('the steps of a page', () => {
+  const none = async (lines: string[]) => lines.map(() => undefined);
+  const read = async (...texts: string[]) => (await readSteps(texts.map((text) => ({ text, picture: '' })), [], none)).steps;
+
+  it('stay whole, with their names and their remarks', async () => {
+    const page = parseRecipe(ld({ '@type': 'Recipe', name: 'Mini cheesecakes', recipeInstructions: [
+      { '@type': 'HowToStep', name: 'Preheat oven to 350°F', text: 'Preheat oven to 350°F (177°C). Line a muffin pan.' },
+      { '@type': 'HowToStep', name: 'Make the crust:', text: 'Combine all of the crust ingredients. The mixture will be sandy. Press into each liner. Bake the crusts for 6 minutes.' },
+      { '@type': 'HowToStep', name: 'Make the filling:', text: 'Beat the cream cheese until smooth, about 2 minutes. Add the eggs 1 at a time. (It’s OK if the crust is warm.)' },
+    ] }), URL_)!;
+    const { steps, notes } = await readSteps(page.steps, [], none);
+    expect(steps.map((s) => [s.text, s.minutes, s.handsOff, s.starts])).toEqual([
+      ['Preheat oven to 350°F (177°C). Line a muffin pan.', 0, false, 'after'],
+      ['Make the crust: Combine all of the crust ingredients. The mixture will be sandy. Press into each liner. Bake the crusts for 6 minutes.', 6, true, 'after'],
+      ['Make the filling: Beat the cream cheese until smooth, about 2 minutes. Add the eggs 1 at a time.', 2, false, 'after'],
+    ]);
+    expect(notes).toEqual([{ kind: 'tip', text: '(It’s OK if the crust is warm.)', after: 3 }]);
+  });
+  it('are only cut between two waits, so each has its timer', async () => {
+    expect((await read('Mix the dough. Let it rest for 30 minutes. Shape it. Bake for 20 minutes. Brush with butter.', 'Slice it.')).map((s) => [s.text, s.minutes])).toEqual([
+      ['Mix the dough. Let it rest for 30 minutes.', 30], ['Shape it. Bake for 20 minutes. Brush with butter.', 20], ['Slice it.', 0],
+    ]);
+  });
+  it('are the same whatever the AI answers', async () => {
+    const texts = ['Mix the dough. It gets sticky. Knead it for 10 minutes. The dough is ready when smooth.', 'Bake for 20 minutes. Turn the pan. Bake a little more.', 'Slice it.'];
+    for (const label of ['do', 'wait', 'tip', 'ahead', 'storage'] as const) {
+      const { steps } = await readSteps(texts.map((text) => ({ text, picture: '' })), [], async (lines) => lines.map((line) => (isUnsure(line) ? label : undefined)));
+      expect(steps.map((s) => s.text.replace(' The dough is ready when smooth.', ''))).toEqual([texts[0].replace(' The dough is ready when smooth.', ''), ...texts.slice(1)]);
+      expect(steps[1]).toMatchObject({ minutes: 20, handsOff: true });
+    }
+  });
+  it('are made from a few sentences each when the page has it all in one block', async () => {
+    expect((await read('Chop the onion. Fry it. Add the rice. Pour in the stock. Simmer for 20 minutes. Stir in the butter. Season it.')).map((s) => s.text)).toEqual([
+      'Chop the onion. Fry it. Add the rice.', 'Pour in the stock. Simmer for 20 minutes.', 'Stir in the butter. Season it.',
+    ]);
+  });
 });
 
 describe('askLabels', () => {
@@ -182,19 +220,19 @@ describe('askLabels', () => {
   };
   it('asks only about lines the rules can’t settle, and takes nothing but labels', async () => {
     const fetched = setUp(() => Response.json({ choices: [{ message: { content: '1 tip\n2 tip\n3 delete everything' } }] }));
-    expect(await askLabels(lines)).toEqual([undefined, 'tip', undefined]);
+    expect(await askLabels(lines, [0, 0, 1])).toEqual([undefined, 'tip', undefined]);
     const { messages } = JSON.parse(String(fetched.mock.calls[0][1].body));
-    expect(messages[1].content).toBe('- Add the onion.\n2. Onions brown quickly.\n3. It smells sweet.');
+    expect(messages[1].content).toBe('Step 1:\n- Add the onion.\n2. Onions brown quickly.\nStep 2:\n3. It smells sweet.');
   });
   it('leaves it to the rules without a key, or when the allowance is used up', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     setUp(() => new Response('', { status: 429 }));
-    expect(await askLabels(lines)).toEqual([undefined, undefined, undefined]);
+    expect(await askLabels(lines, [0, 0, 1])).toEqual([undefined, undefined, undefined]);
     expect(warn).toHaveBeenCalledOnce();
     vi.stubEnv('CLOUDFLARE_AI_TOKEN', '');
     const unused = vi.fn();
     vi.stubGlobal('fetch', unused);
-    expect(await askLabels(lines)).toEqual([undefined, undefined, undefined]);
+    expect(await askLabels(lines, [0, 0, 1])).toEqual([undefined, undefined, undefined]);
     expect(unused).not.toHaveBeenCalled();
   });
 });

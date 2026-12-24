@@ -2,6 +2,7 @@ import type { Ingredient } from '../../types';
 import { attr, parsePage, plain, textOf, walk, type Element } from './html';
 import { splitIngredient } from './ingredient';
 import { findSections, isHeadingLine, sectionName } from './sections';
+import { labelled, type Paragraph } from './steps';
 
 export type FoundRecipe = {
   title: string;
@@ -11,7 +12,7 @@ export type FoundRecipe = {
   siteName: string;
   picture: string;
   ingredients: Ingredient[];
-  steps: { text: string; picture: string }[];
+  steps: Paragraph[];
   /** What the page keeps apart as notes. */
   notes: string[];
 };
@@ -45,6 +46,14 @@ function pictureIn(value: unknown, base: string): string {
 const NUMBERED = /^(?:step\s*)?\d+\s*[.):-]\s+/i;
 const lines = (value: unknown) => plain(value).split('\n').map((l) => l.replace(NUMBERED, '').trim()).filter((l) => l && !/^step\s*\d+:?$/i.test(l));
 
+/** The name of a step, such as "Make the crust". Often it only repeats how the text begins, and then it is left out. */
+function labelOf(name: string, text: string): string {
+  const label = name.replace(/\s*(:|\.{3}|…)$/, '');
+  const inText = new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu));
+  const says = (label.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).some((word) => !inText.has(word));
+  return says && label.length <= 100 && !/^(step )?\d+$/i.test(label) ? label : '';
+}
+
 function stepsFrom(value: unknown, base: string): FoundRecipe['steps'] {
   return list(value).flatMap((item): FoundRecipe['steps'] => {
     if (!isObject(item)) return lines(item).map((text) => ({ text, picture: '' }));
@@ -52,7 +61,8 @@ function stepsFrom(value: unknown, base: string): FoundRecipe['steps'] {
     const text = lines(item.text ?? item.description).join(' ');
     if (nested && !text) return stepsFrom(isObject(nested) && !nested['@type'] ? Object.values(nested) : nested, base);
     const words = text || lines(item.name).join(' ');
-    return words ? [{ text: words, picture: pictureIn(item.image, base) }] : [];
+    const label = text && labelOf(lines(item.name).join(' '), text);
+    return words ? [{ text: words, picture: pictureIn(item.image, base), ...(label && { label }) }] : [];
   });
 }
 
@@ -119,7 +129,7 @@ function fromData(r: Json, base: string, page: Element[]): Omit<FoundRecipe, 'si
     picture: pictureIn(r.image, base),
     ingredients: ingredientsFrom(r.recipeIngredient ?? r.ingredients, page),
     steps: stepsFrom(instructions.filter((i) => !isNotes(i)), base),
-    notes: stepsFrom(instructions.filter(isNotes), base).map((s) => s.text),
+    notes: stepsFrom(instructions.filter(isNotes), base).map((s) => labelled(s.label, s.text)),
   };
 }
 
