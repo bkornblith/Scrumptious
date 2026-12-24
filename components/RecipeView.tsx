@@ -8,6 +8,7 @@ import { APP_NAME, duration, hostOf, pictureUrl } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
 import type { Ingredient, Recipe } from '@/lib/types';
 import { BackLink } from './BackLink';
+import { ConfirmButton } from './ConfirmButton';
 import { useLibrary } from './Library';
 import { useRecipe } from './useRecipe';
 
@@ -23,7 +24,7 @@ export function RecipeView({ id }: { id: string }) {
 }
 
 function Loaded({ recipe }: { recipe: Recipe }) {
-  const { recipes, cooks, setCook, now, say } = useLibrary();
+  const { recipes, cooks, setCook, now, remove } = useLibrary();
   const [chosenServes, setServes] = useState(0);
   const [units, setUnits] = useState<UnitMode>('written');
   const serves = chosenServes || recipe.serves;
@@ -44,17 +45,14 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   const timers = cook ? recipe.steps.flatMap((s, i) => (cook.timers[s.key] ? [{ no: i + 1, end: cook.timers[s.key] }] : [])) : [];
   const elsewhere = recipes?.find((r) => r.id !== recipe.id && cooks[r.id] && hasTimerUp(cooks[r.id], now));
 
-  const stop = () => {
-    if (!cook) return;
-    setCook(recipe.id, null);
-    if (!allDone && (doneCount || timers.length)) say('Stopped cooking', async () => setCook(recipe.id, cook));
-  };
+  const stop = () => setCook(recipe.id, null);
 
   return (
-    <main className="page">
+    <main className="page recipe">
       <div className="bar">
         <BackLink />
         <div className="bar-actions">
+          {!cook && <ConfirmButton className="danger" label="Delete" question="Delete this recipe?" confirm="Delete" onConfirm={() => remove(recipe)} />}
           <Link className="action" href={`/recipes/${recipe.id}/edit`}>Edit</Link>
           {!cook && recipe.steps.length > 0 && (
             <button className="primary" onClick={() => setCook(recipe.id, { done: {}, timers: {} })}>Start cooking</button>
@@ -63,23 +61,25 @@ function Loaded({ recipe }: { recipe: Recipe }) {
       </div>
       {elsewhere && <Link className="elsewhere timer" href={`/recipes/${elsewhere.id}`}>{elsewhere.title}: time’s up</Link>}
 
-      <h1>{recipe.title}</h1>
-      <dl className="facts">
-        <div><dt>Category</dt><dd>{recipe.category}</dd></div>
-        <div><dt>Time</dt><dd>{duration(recipe.minutes) || 'Not set'}</dd></div>
-        <div>
-          <dt>Source</dt>
-          <dd>
-            {recipe.link
-              ? <a href={recipe.link} target="_blank" rel="noreferrer">{recipe.source || hostOf(recipe.link)}</a>
-              : recipe.source || 'Not set'}
-          </dd>
-        </div>
-      </dl>
-      {recipe.picture && <img className="main-picture" src={pictureUrl(recipe.picture)} alt={recipe.title} />}
+      <header className="recipe-head">
+        <h1>{recipe.title}</h1>
+        <dl className="facts">
+          <div><dt>Category</dt><dd>{recipe.category}</dd></div>
+          <div><dt>Time</dt><dd>{duration(recipe.minutes) || 'Not set'}</dd></div>
+          <div>
+            <dt>Source</dt>
+            <dd>
+              {recipe.link
+                ? <a href={recipe.link} target="_blank" rel="noreferrer">{recipe.source || hostOf(recipe.link)}</a>
+                : recipe.source || 'Not set'}
+            </dd>
+          </div>
+        </dl>
+      </header>
 
       <div className="columns">
         <section className="ingredients" aria-label="Ingredients">
+          {recipe.picture && <img className="main-picture" src={pictureUrl(recipe.picture)} alt={recipe.title} />}
           <div className="ingredients-bar">
             <div className="serves">
               <button aria-label="Fewer servings" onClick={() => setServes(Math.max(1, serves - 1))}>−</button>
@@ -98,33 +98,35 @@ function Loaded({ recipe }: { recipe: Recipe }) {
         </section>
 
         <section className="steps" aria-label="Steps">
-          {blocks.map((block) => (
-            <div key={block[0][0].step.key} className={block.length > 1 ? 'block together' : 'block'}>
-              {block.length > 1 && <div className="small together-label">At the same time</div>}
-              <div className="lanes">
-                {block.map((lane) => (
-                  <div key={lane[0].step.key} className="lane">
-                    {lane.map((placed) =>
-                      cook ? (
-                        <CookStep
-                          key={placed.step.key}
-                          placed={placed}
-                          waitingFor={(needs.get(placed.step.key) ?? []).filter((p) => !cook.done[p.step.key])}
-                          ingredients={ingredients}
-                          cook={cook}
-                          now={now}
-                          onChange={(next) => setCook(recipe.id, next)}
-                        />
-                      ) : (
-                        <ReadStep key={placed.step.key} placed={placed} />
-                      ),
-                    )}
-                  </div>
-                ))}
+          <div className="flow">
+            {blocks.map((block) => (
+              <div key={block[0][0].step.key} className={block.length > 1 ? 'block together' : 'block'}>
+                {block.length > 1 && <div className="small together-label">At the same time</div>}
+                <div className="lanes">
+                  {block.map((lane) => (
+                    <div key={lane[0].step.key} className="lane">
+                      {lane.map((placed) =>
+                        cook ? (
+                          <CookStep
+                            key={placed.step.key}
+                            placed={placed}
+                            waitingFor={(needs.get(placed.step.key) ?? []).filter((p) => !cook.done[p.step.key])}
+                            ingredients={ingredients}
+                            cook={cook}
+                            now={now}
+                            onChange={(change) => setCook(recipe.id, change)}
+                          />
+                        ) : (
+                          <ReadStep key={placed.step.key} placed={placed} />
+                        ),
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
-          {recipe.steps.length === 0 && <div className="muted">No steps yet.</div>}
+            ))}
+            {recipe.steps.length === 0 && <div className="muted">No steps yet.</div>}
+          </div>
         </section>
       </div>
 
@@ -136,7 +138,9 @@ function Loaded({ recipe }: { recipe: Recipe }) {
               <span key={t.no} className="timer">Step {t.no}: {t.end <= now ? 'time’s up' : `${minutesLeft(t.end, now)} min`}</span>
             ))}
           </div>
-          <button className={allDone ? 'primary' : 'action'} onClick={stop}>{allDone ? 'Finish' : 'Stop cooking'}</button>
+          {!allDone && (doneCount > 0 || timers.length > 0)
+            ? <ConfirmButton className="action" label="Stop cooking" question="Lose your progress?" confirm="Stop" onConfirm={stop} />
+            : <button className={allDone ? 'primary' : 'action'} onClick={stop}>{allDone ? 'Finish' : 'Stop cooking'}</button>}
         </div>
       )}
     </main>
@@ -153,8 +157,10 @@ function ReadStep({ placed }: { placed: Placed }) {
   const length = lengthOf(placed);
   return (
     <div className="step">
-      <div className="step-line"><span className="step-no">{placed.index + 1}</span><span className="step-text">{placed.step.text}</span></div>
-      {length && <div className="step-note">{length}</div>}
+      <div className="step-body">
+        <div className="step-line"><span className="step-no">{placed.index + 1}</span><span className="step-text">{placed.step.text}</span></div>
+        {length && <div className="step-note">{length}</div>}
+      </div>
       <StepPicture placed={placed} />
     </div>
   );
@@ -166,7 +172,7 @@ type CookStepProps = {
   ingredients: Ingredient[];
   cook: Cook;
   now: number;
-  onChange: (cook: Cook) => void;
+  onChange: (change: (cook: Cook) => Cook) => void;
 };
 
 function CookStep({ placed, waitingFor, ingredients, cook, now, onChange }: CookStepProps) {
@@ -191,25 +197,27 @@ function CookStep({ placed, waitingFor, ingredients, cook, now, onChange }: Cook
 
   return (
     <div className={`step cook ${state}`}>
-      <button className="step-line" aria-pressed={done} onClick={() => onChange(toggleStep(cook, step.key))}>
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none">
-          <circle cx="11" cy="11" r="9.5" strokeWidth="1.75" />
-          {done
-            ? <path d="M6.8 11.4l2.8 2.8 5.6-6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            : <text x="11" y="15" textAnchor="middle" fontSize="11.5" fontWeight="600">{index + 1}</text>}
-        </svg>
-        <span className="step-text">{step.text}</span>
-      </button>
-      {uses && <div className="step-note">{uses}</div>}
-      {note && <div className={end !== undefined && !done ? 'step-note timer' : 'step-note'}>{note}</div>}
-      {canTime && (
-        <button
-          className="action start-timer"
-          onClick={() => onChange({ ...cook, timers: { ...cook.timers, [step.key]: Date.now() + step.minutes * 60_000 } })}
-        >
-          Start {duration(step.minutes)} timer
+      <div className="step-body">
+        <button className="step-line" aria-pressed={done} onClick={() => onChange((c) => toggleStep(c, step.key))}>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none">
+            <circle cx="11" cy="11" r="9.5" strokeWidth="1.75" />
+            {done
+              ? <path d="M6.8 11.4l2.8 2.8 5.6-6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              : <text x="11" y="15" textAnchor="middle" fontSize="11.5" fontWeight="600">{index + 1}</text>}
+          </svg>
+          <span className="step-text">{step.text}</span>
         </button>
-      )}
+        {uses && <div className="step-note">{uses}</div>}
+        {note && <div className={end !== undefined && !done ? 'step-note timer' : 'step-note'}>{note}</div>}
+        {canTime && (
+          <button
+            className="action start-timer"
+            onClick={() => onChange((c) => ({ ...c, timers: { ...c.timers, [step.key]: Date.now() + step.minutes * 60_000 } }))}
+          >
+            Start {duration(step.minutes)} timer
+          </button>
+        )}
+      </div>
       <StepPicture placed={placed} />
     </div>
   );

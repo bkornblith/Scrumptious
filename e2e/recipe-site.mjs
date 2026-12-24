@@ -10,7 +10,8 @@ const recipe = {
 };
 
 createServer((req, res) => {
-  if (req.url === '/photo.jpg') return res.writeHead(200, { 'content-type': 'image/jpeg' }).end(photo);
+  // Slow enough for a test to see the import's progress.
+  if (req.url === '/photo.jpg') return setTimeout(() => res.writeHead(200, { 'content-type': 'image/jpeg' }).end(photo), 700);
   if (req.url === '/blocked') return res.writeHead(403).end();
   if (req.url === '/moved') return res.writeHead(302, { location: '/curry' }).end();
   const data = req.url === '/curry' ? `<script type="application/ld+json">${JSON.stringify(recipe)}</script>` : '';

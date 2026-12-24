@@ -1,11 +1,33 @@
 import { UserError } from '@/lib/server/errors';
 import { importRecipe } from '@/lib/server/import';
-import { readJson, route } from '@/lib/server/route';
+import { messageFor, readJson, route } from '@/lib/server/route';
+import type { ImportUpdate } from '@/lib/types';
 
 export const maxDuration = 60;
 
+/** Answers with one JSON object per line, so the app can show how far the import is. */
 export const POST = route(async (request) => {
   const body = (await readJson(request)) as { link?: unknown } | null;
-  if (typeof body?.link !== 'string') throw new UserError('That doesn’t look like a link.');
-  return Response.json(await importRecipe(body.link));
+  const link = body?.link;
+  if (typeof link !== 'string') throw new UserError('That doesn’t look like a link.');
+
+  const encoder = new TextEncoder();
+  let open = true;
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (update: ImportUpdate) => {
+        if (open) controller.enqueue(encoder.encode(`${JSON.stringify(update)}\n`));
+      };
+      try {
+        send(await importRecipe(link, (stage, fraction) => send({ stage, fraction })));
+      } catch (error) {
+        send({ error: messageFor(error) });
+      }
+      if (open) controller.close();
+    },
+    cancel() {
+      open = false; // The page was closed; the import still finishes.
+    },
+  });
+  return new Response(stream, { headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store, no-transform' } });
 });

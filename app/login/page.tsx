@@ -1,4 +1,4 @@
-import { APP_NAME } from '@/lib/format';
+import { Brand } from '@/components/Brand';
 import { missingSettings } from '@/lib/server/storage';
 import { LoginForm } from './LoginForm';
 
@@ -8,7 +8,7 @@ export default function LoginPage() {
   const missing = missingSettings();
   return (
     <main className="login">
-      <div className="brand">{APP_NAME}</div>
+      <Brand />
       {missing.length > 0 ? (
         <p>
           Almost there. Add these settings to the Vercel project, then redeploy: {missing.join(', ')}.

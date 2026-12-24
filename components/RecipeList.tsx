@@ -6,6 +6,7 @@ import { useEffect, useMemo } from 'react';
 import { hasTimerUp } from '@/lib/client/cooking';
 import { APP_NAME, duration, hostOf, looksLikeLink } from '@/lib/format';
 import type { RecipeSummary } from '@/lib/types';
+import { Brand } from './Brand';
 import { EVERYTHING, useLibrary, type SortKey, type View } from './Library';
 
 const TIMES = [
@@ -89,7 +90,7 @@ export function RecipeList() {
   return (
     <div className="home">
       <nav className="side" aria-label="Filters">
-        <div className="brand">{APP_NAME}</div>
+        <Brand />
         {cooking.length > 0 && (
           <div>
             <div className="side-label">Cooking now</div>
@@ -136,7 +137,7 @@ export function RecipeList() {
             autoCapitalize="none"
             placeholder="Search, or paste a link to add"
             value={view.query}
-            disabled={importing !== ''}
+            disabled={importing !== null}
             onChange={(e) => {
               setView({ query: e.target.value });
               if (importError) clearImportError();
@@ -151,7 +152,20 @@ export function RecipeList() {
           />
           <Link className="action" href="/recipes/new">New recipe</Link>
         </form>
-        <div role="status" className="small">{importing && `Importing from ${importing}…`}</div>
+        {importing && (
+          <div className="importing">
+            <div className="importing-title">Adding a recipe from {importing.host}</div>
+            <div
+              className="progress"
+              role="progressbar"
+              aria-label="Adding the recipe"
+              aria-valuenow={Math.round(importing.fraction * 100)}
+            >
+              <div style={{ width: `${importing.fraction * 100}%` }} />
+            </div>
+            <div className="small" role="status">{importing.stage}</div>
+          </div>
+        )}
         {importError && (
           <div role="alert" className="notice">
             <span className="error">{importError.message}</span>{' '}

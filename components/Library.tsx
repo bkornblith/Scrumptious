@@ -6,13 +6,12 @@ import { api } from '@/lib/client/api';
 import { loadCooks, pruneCook, storeCooks, type Cook, type Cooks } from '@/lib/client/cooking';
 import { hostOf } from '@/lib/format';
 import type { Recipe, RecipeInput, RecipeSummary } from '@/lib/types';
-import { Toast } from './Toast';
 
 export type SortKey = 'title' | 'category' | 'minutes';
 export type View = { query: string; category: string; maxMinutes: number; source: string; sort: SortKey; direction: 1 | -1 };
 export const EVERYTHING: View = { query: '', category: '', maxMinutes: 0, source: '', sort: 'title', direction: 1 };
 
-type ToastState = { message: string; undo?: () => Promise<void> };
+export type Progress = { host: string; stage: string; fraction: number };
 
 type Library = {
   recipes: RecipeSummary[] | null;
@@ -25,14 +24,14 @@ type Library = {
   opened: (id: string) => Recipe | undefined;
   save: (input: RecipeInput, id?: string) => Promise<Recipe>;
   remove: (recipe: Recipe) => Promise<void>;
-  importing: string;
+  importing: Progress | null;
   importError: { message: string; link: string } | null;
   importLink: (link: string) => Promise<void>;
   clearImportError: () => void;
   cooks: Cooks;
-  setCook: (id: string, cook: Cook | null) => void;
+  /** Pass a function to change the latest progress, however quickly taps follow each other. */
+  setCook: (id: string, change: Cook | null | ((cook: Cook) => Cook)) => void;
   now: number;
-  say: (message: string, undo?: () => Promise<void>) => void;
 };
 
 const Context = createContext<Library | null>(null);
@@ -54,11 +53,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState('');
   const [view, changeView] = useState(EVERYTHING);
   const [cache, setCache] = useState<Record<string, Recipe>>({});
-  const [importing, setImporting] = useState('');
+  const [importing, setImporting] = useState<Progress | null>(null);
   const [importError, setImportError] = useState<Library['importError']>(null);
   const [cooks, setCooks] = useState<Cooks>({});
   const [now, setNow] = useState(0);
-  const [toast, setToast] = useState<ToastState | null>(null);
+  const [toast, setToast] = useState('');
   const busy = useRef(false);
 
   const reload = useCallback(() => {
@@ -84,17 +83,17 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast) return;
-    const hide = setTimeout(() => setToast(null), 8000);
+    const hide = setTimeout(() => setToast(''), 5000);
     return () => clearTimeout(hide);
   }, [toast]);
 
-  const say = useCallback((message: string, undo?: () => Promise<void>) => setToast({ message, undo }), []);
   const setView = useCallback((change: Partial<View>) => changeView((v) => ({ ...v, ...change })), []);
 
-  const setCook = useCallback((id: string, cook: Cook | null) => {
+  const setCook = useCallback<Library['setCook']>((id, change) => {
     setNow(Date.now());
     // Start from storage, so another tab's progress isn't overwritten.
-    const { [id]: _, ...others } = loadCooks();
+    const { [id]: current = { done: {}, timers: {} }, ...others } = loadCooks();
+    const cook = typeof change === 'function' ? change(current) : change;
     const next = cook ? { ...others, [id]: cook } : others;
     storeCooks(next);
     setCooks(next);
@@ -103,10 +102,6 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const remember = useCallback((recipe: Recipe) => {
     setCache((c) => ({ ...c, [recipe.id]: recipe }));
     setRecipes((all) => all && [summary(recipe), ...all.filter((r) => r.id !== recipe.id)]);
-  }, []);
-  const forget = useCallback((id: string) => {
-    setCache(({ [id]: _, ...rest }) => rest);
-    setRecipes((all) => all && all.filter((r) => r.id !== id));
   }, []);
 
   const open = useCallback(async (id: string) => {
@@ -125,61 +120,40 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const remove = useCallback(async (recipe: Recipe) => {
     await api.remove(recipe.id);
-    const cook = loadCooks()[recipe.id];
     setCook(recipe.id, null);
     router.push('/');
-    forget(recipe.id);
-    say(`Deleted ${recipe.title}`, async () => {
-      remember(await api.save(recipe.id, recipe));
-      if (cook) setCook(recipe.id, cook);
-    });
-  }, [forget, remember, router, say, setCook]);
+    setRecipes((all) => all && all.filter((r) => r.id !== recipe.id));
+  }, [router, setCook]);
 
   const importLink = useCallback(async (link: string) => {
     if (busy.current) return;
     busy.current = true;
     const host = hostOf(link);
-    setImporting(host);
+    setImporting({ host, stage: 'Opening the page', fraction: 0 });
     setImportError(null);
     try {
-      const { recipe, existed } = await api.import(link);
+      const { recipe, existed } = await api.import(link, (stage, fraction) => setImporting({ host, stage, fraction }));
       remember(recipe);
       setView({ query: '' });
       router.push(`/recipes/${recipe.id}`);
-      if (existed) say('You already have this one');
-      else {
-        say(`Added from ${host}`, async () => {
-          await api.remove(recipe.id);
-          router.push('/');
-          forget(recipe.id);
-        });
-      }
+      if (existed) setToast('You already have this one');
     } catch (error) {
       setImportError({ message: (error as Error).message, link });
     } finally {
       busy.current = false;
-      setImporting('');
+      setImporting(null);
     }
-  }, [forget, remember, router, say, setView]);
+  }, [remember, router, setView]);
 
-  const undo = toast?.undo;
   const library = useMemo<Library>(() => ({
     recipes, loadError, reload, view, setView, open, opened: (id) => cache[id], save, remove,
-    importing, importError, importLink, clearImportError: () => setImportError(null), cooks, setCook, now, say,
-  }), [recipes, loadError, reload, view, setView, open, cache, save, remove, importing, importError, importLink, cooks, setCook, now, say]);
+    importing, importError, importLink, clearImportError: () => setImportError(null), cooks, setCook, now,
+  }), [recipes, loadError, reload, view, setView, open, cache, save, remove, importing, importError, importLink, cooks, setCook, now]);
 
   return (
     <Context.Provider value={library}>
       {children}
-      {toast && (
-        <Toast
-          message={toast.message}
-          onUndo={undo && (() => {
-            setToast(null);
-            undo().catch((e: Error) => say(e.message));
-          })}
-        />
-      )}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </Context.Provider>
   );
 }

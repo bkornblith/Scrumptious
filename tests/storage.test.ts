@@ -1,43 +1,12 @@
-import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fakeR2 } from '../e2e/fake-r2.mjs';
 import { cleanRecipe, RecipeBook } from '@/lib/server/recipes';
 import { FileStorage, R2Storage, type Storage } from '@/lib/server/storage';
-
-/** Just enough of R2's S3 API: conditional writes, reads, deletes and paged lists. */
-function fakeR2(objects: Map<string, { body: Buffer; type: string }>): Server {
-  const etag = (body: Buffer) => `"${createHash('md5').update(body).digest('hex')}"`;
-  return createServer(async (req, res) => {
-    const url = new URL(req.url!, 'http://r2');
-    const key = url.pathname.split('/').slice(2).join('/');
-    const chunks: Buffer[] = [];
-    for await (const c of req) chunks.push(c as Buffer);
-    const found = objects.get(key);
-    if (!req.headers.authorization?.startsWith('AWS4-HMAC-SHA256')) return res.writeHead(403).end('<Code>AccessDenied</Code>');
-    if (!key) {
-      const keys = [...objects.keys()].filter((k) => k.startsWith(url.searchParams.get('prefix')!)).sort();
-      const from = Number(url.searchParams.get('continuation-token') ?? 0);
-      const more = from + 2 < keys.length ? `<NextContinuationToken>${from + 2}</NextContinuationToken>` : '';
-      return res.end(`<R>${keys.slice(from, from + 2).map((k) => `<Key>${k}</Key>`).join('')}${more}</R>`);
-    }
-    if (req.method === 'PUT') {
-      const match = req.headers['if-match'];
-      if ((match && (!found || etag(found.body) !== match)) || (req.headers['if-none-match'] === '*' && found)) return res.writeHead(412).end();
-      objects.set(key, { body: Buffer.concat(chunks), type: req.headers['content-type']! });
-      return res.end();
-    }
-    if (req.method === 'DELETE') {
-      objects.delete(key);
-      return res.writeHead(204).end();
-    }
-    if (!found) return res.writeHead(404).end('<Code>NoSuchKey</Code>');
-    res.writeHead(200, { etag: etag(found.body), 'content-type': found.type }).end(found.body);
-  });
-}
 
 const recipe = (title: string) => cleanRecipe({ title, ingredients: [{ amount: '1', name: 'egg' }], steps: [{ key: 1, text: 'Cook.' }] });
 let server: Server;
@@ -46,7 +15,7 @@ let r2: Storage;
 
 beforeAll(async () => {
   folder = await mkdtemp(path.join(tmpdir(), 'scrumptious-'));
-  server = fakeR2(new Map());
+  server = fakeR2();
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   r2 = new R2Storage({ endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, bucket: 'b', accessKeyId: 'id', secretAccessKey: 'secret' });
 });
@@ -68,6 +37,18 @@ describe.each([['R2', () => r2], ['files', () => new FileStorage(folder)]])('rec
     await expect(book.get(a.id)).rejects.toThrow('isn’t here');
     await expect(book.get('../../index')).rejects.toThrow('isn’t here');
   });
+  it('deletes pictures that are no longer used', async () => {
+    const store = make();
+    const book = new RecipeBook(store);
+    const [a, b] = ['aaaaaaaa.webp', 'bbbbbbbb.webp'];
+    for (const name of [a, b]) await store.put(`pictures/${name}`, 'x', 'image/webp');
+    const exists = async () => Promise.all([a, b].map(async (name) => (await store.get(`pictures/${name}`)) !== null));
+    const saved = await book.save(cleanRecipe({ title: 'X', picture: a, steps: [{ key: 1, text: 'Go.', picture: b }] }));
+    await book.save({ ...saved, picture: '' }, saved.id);
+    expect(await exists()).toEqual([false, true]);
+    await book.remove(saved.id);
+    expect(await exists()).toEqual([false, false]);
+  });
   it('keeps every recipe when several are saved at once', async () => {
     const store = make();
     const book = new RecipeBook(store);
@@ -76,6 +57,14 @@ describe.each([['R2', () => r2], ['files', () => new FileStorage(folder)]])('rec
     await store.delete('index.json');
     expect(await book.list()).toHaveLength(saved.length);
   });
+});
+
+it('explains a key that R2 refuses', async () => {
+  const denied = createServer((_, res) => res.writeHead(403).end('<Code>AccessDenied</Code>'));
+  await new Promise<void>((done) => denied.listen(0, '127.0.0.1', done));
+  const store = new R2Storage({ endpoint: `http://127.0.0.1:${(denied.address() as AddressInfo).port}`, bucket: 'b', accessKeyId: 'id', secretAccessKey: 'no' });
+  await expect(new RecipeBook(store).list()).rejects.toThrow('refused the app’s key');
+  denied.close();
 });
 
 it('cleans what it is sent', () => {

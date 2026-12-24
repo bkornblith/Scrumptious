@@ -24,6 +24,8 @@ for (const [unit, names] of Object.entries({
 })) {
   for (const name of names.split(' ')) UNITS[name] = unit;
 }
+UNITS['fl oz'] = UNITS['fl. oz'] = 'fl oz';
+
 export const unitOf = (word: string): string | undefined => {
   const plain = word.replace(/\.$/, '');
   return plain === 'T' ? 'tbsp' : UNITS[plain.toLowerCase()];
@@ -79,49 +81,89 @@ function write({ low, high, unit, rest }: Quantity): string {
   return label.startsWith('-') ? count + label : `${count} ${label}`.trim();
 }
 
-// Grams in one US cup; the first match wins. LIQUID is measured in ml instead.
+// Grams in one US cup, for the ways things are usually prepared. The first match
+// wins, so narrower names come before wider ones. LIQUID is measured in ml.
 const LIQUID = 'liquid';
 const DENSITY: [RegExp, number | typeof LIQUID][] = [
-  [/buttermilk/, LIQUID], [/(coconut|almond|rice|oat) milk/, LIQUID], [/(rice|wine|cider) vinegar/, LIQUID],
-  [/powdered sugar|icing sugar|confectioners/, 120], [/brown sugar/, 213], [/sugar/, 200],
-  [/almond flour|ground almond/, 96], [/flour/, 125], [/cocoa/, 85], [/corn ?starch|cornflour/, 128],
-  [/peanut butter|almond butter/, 256], [/butter/, 227], [/honey|syrup|molasses/, 340],
-  [/chocolate/, 170], [/chickpea/, 165], [/beans/, 180], [/lentil/, 192], [/rice/, 185], [/quinoa/, 170],
-  [/oats/, 90], [/breadcrumbs|panko/, 60], [/parmesan/, 100], [/cheddar|mozzarella|cheese/, 113],
-  [/walnut|pecan|almond|cashew|peanut/, 120], [/berries/, 140], [/parsley|cilantro|basil/, 40], [/yogh?urt/, 245],
-  [/milk|water|stock|broth|oil|juice|cream|vinegar|wine|crushed tomatoes|canned tomatoes/, LIQUID],
+  [/sugar snap/, 100], [/cream of tartar/, 170], [/milk powder|powdered milk/, 120], [/milk chocolate/, 170], [/condensed milk/, 305],
+  [/\b(stock|broth|bouillon|buttermilk|vinegar|extract|passata)\b/, LIQUID], [/(coconut|almond|rice|oat|soy|soya) (milk|cream|water|oil)/, LIQUID],
+  [/powdered sugar|icing sugar|confectioners/, 120], [/brown sugar|muscovado/, 213], [/sugar/, 200],
+  [/almond flour|ground almond|almond meal/, 96], [/coconut flour/, 112], [/flour/, 125], [/cocoa|cacao powder/, 85],
+  [/corn ?starch|cornflour|potato starch|tapioca/, 128], [/corn ?meal|polenta/, 145], [/semolina/, 167],
+  [/(peanut|almond|cashew|nut) butter|tahini/, 250], [/\bbutter\b|margarine|shortening|\bghee\b|\blard\b/, 227],
+  [/honey|syrup|molasses|treacle|\bjams?\b|marmalade/, 330], [/nutella|hazelnut spread/, 300],
+  [/chocolate/, 170],
+  [/cream cheese/, 230], [/mascarpone|ricotta|cottage cheese|sour cream|cr[eè]me fra[iî]che|yogh?urt|quark/, 240],
+  [/parmesan|parmigiano|pecorino|romano|gr[aá]na/, 100], [/feta|goat cheese|blue cheese|paneer/, 140], [/cheese|cheddar|mozzarella|gruy[eè]re|gouda|provolone/, 113],
+  [/mayo|mustard|ketchup|\bpesto\b|salsa|hummus|miso/, 240], [/tomato (paste|pur[eé]e)|gochujang|curry paste/, 260],
+  [/(crushed|canned|tinned|chopped|diced|plum) tomato/, 240], [/tomato/, 165],
+  [/baking (powder|soda)|bicarbonate/, 220], [/yeast/, 150], [/salt/, 290],
+  [/powder|cumin|paprika|cinnamon|turmeric|nutmeg|oregano|chil[il]i? flakes|(black|white|ground) pepper|ground (coriander|ginger|cloves|cardamom|allspice)/, 110],
+  [/chickpea|garbanzo/, 165], [/green beans|french beans/, 110], [/\bbeans?\b/, 180], [/lentil|split pea/, 192], [/\bpeas\b|edamame/, 145],
+  [/cauliflower rice/, 110], [/\brice\b(?! noodle)/, 185], [/quinoa|couscous|bulgur|barley|farro/, 175], [/\boats?\b|oatmeal/, 90],
+  [/breadcrumb|bread crumb|panko/, 60], [/macaroni|penne|fusilli|orzo|small pasta/, 110],
+  [/desiccated|(shredded|flaked) coconut|coconut flakes/, 85], [/(sesame|chia|poppy|flax|sunflower|pumpkin) seed|pine nut/, 140],
+  [/walnut|pecan|almond|cashew|peanut|hazelnut|pistachio|macadamia|\bnuts\b/, 120],
+  [/raisin|sultana|currant|cranberr|\bdates\b|dried (apricot|fig|fruit|cherr)/, 145], [/berr(y|ies)|cherries|grapes/, 145],
+  [/banana|pumpkin|applesauce|apple sauce/, 230], [/apple|\bpears?\b|peach|mango|pineapple|melon/, 150],
+  [/spinach|arugula|rocket|lettuce|salad leaves|mixed greens/, 30], [/kale|chard/, 50], [/parsley|cilantro|coriander|basil|\bmint\b|\bdill\b|chives|herbs/, 40],
+  [/mushroom/, 80], [/broccoli|cauliflower|cabbage|bean sprouts/, 90], [/leek|celery|scallion|spring onion|green onion|fennel/, 100],
+  [/onion|shallot/, 150], [/garlic/, 136], [/ginger/, 96], [/potato|squash|parsnip|beet/, 140], [/carrot|cucumber|zucchini|courgette|aubergine|eggplant/, 125],
+  [/(bell|red|green|yellow) pepper|capsicum/, 150], [/\bcorn\b|sweetcorn/, 165], [/olives|capers/, 135],
+  [/\b(milk|water|oil|juice|cream|wine|beer|sauce|coffee|tea|eggs?|egg whites?)\b/, LIQUID],
 ];
-const densityOf = (name: string) => DENSITY.find(([re]) => re.test(name.toLowerCase()))?.[1];
+/** Things people buy and use by weight, where cups would mean nothing. */
+const BY_WEIGHT = /\b(beef|pork|chicken|turkey|lamb|veal|duck|bacon|ham|sausages?|mince|steaks?|prosciutto|pancetta|chorizo|salami|fish|salmon|tuna|cod|haddock|prawns?|shrimps?|scallops?|mussels|squid|tofu|tempeh|spaghetti|linguine|tagliatelle|fettuccine|noodles?|lasagn[ea]|pasta|dough|pastry)\b/;
+const USUAL = 150; // Close enough for most chopped things that aren't listed.
+
+function densityOf(name: string): { grams: number | typeof LIQUID; sure: boolean; byWeight: boolean } {
+  const plain = name.toLowerCase();
+  const isLiquid = /\b(stock|broth|bouillon|sauce)\b/.test(plain);
+  if (!isLiquid && BY_WEIGHT.test(plain)) return { grams: 140, sure: false, byWeight: true };
+  const grams = DENSITY.find(([re]) => re.test(plain))?.[1];
+  return { grams: grams ?? USUAL, sure: grams !== undefined, byWeight: false };
+}
 
 const times = (q: Quantity, factor: number, unit = q.unit): Quantity => ({
   ...q, unit, low: q.low * factor, high: q.high === undefined ? undefined : q.high * factor,
 });
 
 const METRIC = /^(g|kg|ml|l)$/;
+const IN_GRAMS: Record<string, number> = { g: 1, kg: 1000, oz: 28.35, lb: 453.6 };
+const IN_ML: Record<string, number> = { ml: 1, l: 1000, 'fl oz': 29.57, pint: 480, quart: 960 };
 
-function toMetric(q: Quantity, name: string): Quantity {
-  const density = densityOf(name);
-  switch (q.unit) {
-    case 'cup':
-      return !density ? q : density === LIQUID ? times(q, 240, 'ml') : times(q, density, 'g');
-    case 'oz': return times(q, 28.35, 'g');
-    case 'lb': return times(q, 453.6, 'g');
-    case 'pint': return times(q, 473, 'ml');
-    case 'quart': return times(q, 946, 'ml');
-    default: return q;
-  }
+/** Amounts worked out from a typical weight, not one known for this ingredient, are marked with "~". */
+const show = (q: Quantity, sure: boolean) => (sure ? '' : '~') + write(q);
+
+function inMetric(q: Quantity, name: string): string {
+  if (METRIC.test(q.unit)) return write(q);
+  if (IN_GRAMS[q.unit]) return write(times(q, IN_GRAMS[q.unit], 'g'));
+  if (IN_ML[q.unit]) return write(times(q, IN_ML[q.unit], 'ml'));
+  if (q.unit !== 'cup') return write(q);
+  const { grams, sure } = densityOf(name);
+  return grams === LIQUID ? write(times(q, 240, 'ml')) : show(times(q, grams, 'g'), sure);
 }
 
-function toCups(q: Quantity, name: string): Quantity {
-  if (!METRIC.test(q.unit)) return q;
-  const base = q.unit === 'kg' ? times(q, 1000, 'g') : q.unit === 'l' ? times(q, 1000, 'ml') : q;
-  const density = densityOf(name);
-  if (base.unit === 'g' && !density) return base.low / 28.35 >= 16 ? times(base, 1 / 453.6, 'lb') : times(base, 1 / 28.35, 'oz');
-  const perCup = base.unit === 'ml' || density === LIQUID || !density ? 240 : density;
-  const cups = base.low / perCup;
-  const tidy = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4].some((f) => Math.abs(cups / f - 1) < 0.06);
-  if (cups >= 0.95 || tidy) return times(base, 1 / perCup, 'cup');
-  return cups * 16 >= 1 ? times(base, 16 / perCup, 'tbsp') : times(base, 48 / perCup, 'tsp');
+const roundTo = (q: Quantity, part: number): Quantity => {
+  const near = (n: number) => Math.max(part, Math.round(n / part) * part);
+  return { ...q, low: near(q.low), high: q.high === undefined ? undefined : near(q.high) };
+};
+
+function inCups(q: Quantity, name: string): string {
+  const { grams, sure, byWeight } = densityOf(name);
+  const weight = IN_GRAMS[q.unit];
+  const volume = IN_ML[q.unit];
+  if (!weight && !volume) return write(q);
+  if (weight && byWeight) {
+    if (!METRIC.test(q.unit)) return write(q);
+    const ounces = times(q, weight / 28.35, 'oz');
+    return write(ounces.low >= 15.5 ? times(ounces, 1 / 16, 'lb') : roundTo(ounces, 0.5));
+  }
+  const cups = times(q, volume ? volume / 240 : weight / (grams === LIQUID ? 240 : grams), 'cup');
+  const known = sure || !!volume;
+  if (cups.low >= 0.22) return show(cups, known);
+  if (cups.low * 16 >= 0.9) return show(roundTo(times(cups, 16, 'tbsp'), 0.5), known);
+  return show(roundTo(times(cups, 48, 'tsp'), 0.25), known);
 }
 
 /**
@@ -148,13 +190,13 @@ export function amountFor({ amount, name }: Ingredient, scale: number, mode: Uni
     if (mode === 'written') return `${write(scaled(first))} (${write(scaled(both.second))})`;
     const wantMetric = mode === 'grams';
     const pick = [first, both.second].find((q) => METRIC.test(q.unit) === wantMetric) ?? first;
-    return write(wantMetric ? toMetric(scaled(pick), name) : toCups(scaled(pick), name));
+    return wantMetric ? inMetric(scaled(pick), name) : inCups(scaled(pick), name);
   }
 
   const q = read(text);
   if (!q) return amount;
   const result = scaled(q);
-  return write(mode === 'grams' ? toMetric(result, name) : mode === 'cups' ? toCups(result, name) : result);
+  return mode === 'grams' ? inMetric(result, name) : mode === 'cups' ? inCups(result, name) : write(result);
 }
 
 const mainName = (i: Ingredient) =>

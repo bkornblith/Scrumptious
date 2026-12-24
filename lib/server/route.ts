@@ -4,6 +4,13 @@ import { UserError } from './errors';
 
 type Handler<P> = (request: Request, params: P) => Promise<Response>;
 
+/** What to tell the person. Anything unexpected is logged and kept vague. */
+export function messageFor(error: unknown): string {
+  if (error instanceof UserError) return error.message;
+  console.error(error);
+  return 'Something went wrong. Please try again.';
+}
+
 /** Wraps an API handler with the sign-in check and readable errors. */
 export function route<P = Record<string, never>>(handler: Handler<P>) {
   return async (request: Request, context: { params: Promise<P> }): Promise<Response> => {
@@ -11,9 +18,7 @@ export function route<P = Record<string, never>>(handler: Handler<P>) {
     try {
       return await handler(request, await context.params);
     } catch (error) {
-      if (error instanceof UserError) return Response.json({ error: error.message }, { status: error.status });
-      console.error(error);
-      return Response.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
+      return Response.json({ error: messageFor(error) }, { status: error instanceof UserError ? error.status : 500 });
     }
   };
 }

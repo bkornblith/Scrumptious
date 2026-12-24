@@ -39,7 +39,7 @@ In production the app stays closed until all of these are set. Preview deploymen
 Next.js and TypeScript, with no database.
 
 - `recipes/<id>.json` in the bucket is one recipe. `index.json` is a summary of all of them, so the list loads in one read. It is updated with conditional writes, and rebuilt from the recipes if it goes missing.
-- `pictures/<id>.webp` are the pictures, compressed and shrunk to 1200 pixels at most. Deleting a recipe leaves its pictures in the bucket, so that undo works.
+- `pictures/<id>.webp` are the pictures, compressed and shrunk to 1200 pixels at most. They are deleted along with their recipe.
 - `lib/plan.ts` turns steps into lanes that run at the same time.
 - `lib/server/import/` reads recipe pages: schema.org data first, then headings and lists. Pages rarely say which steps overlap, so it only guesses from clear signs such as "meanwhile".
 - Cooking progress lives in the browser.

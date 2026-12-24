@@ -33,6 +33,12 @@ export type RecipeInput = {
 
 export type Recipe = RecipeInput & { id: string };
 
+/** One line of the import's answer: how far it is, then how it ended. */
+export type ImportUpdate =
+  | { stage: string; fraction: number }
+  | { recipe: Recipe; existed: boolean }
+  | { error: string };
+
 /** What the list needs to show, filter and search, without the full recipe. */
 export type RecipeSummary = {
   id: string;
