@@ -1,0 +1,164 @@
+import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
+
+// Resolves to this machine, and has the dot that a real site's address has.
+const SITE = 'http://127.0.0.1:3101';
+
+async function clear(page: Page) {
+  const all = (await (await page.request.get('/api/recipes')).json()) as { id: string }[];
+  for (const r of all) await page.request.delete(`/api/recipes/${r.id}`);
+}
+const add = (page: Page, data: object) => page.request.post('/api/recipes', { data });
+const importing = async (page: Page, path: string) => {
+  await page.getByLabel('Search recipes or paste a link').fill(SITE + path);
+  await page.keyboard.press('Enter');
+};
+
+test('needs the password', async ({ page, request }) => {
+  expect((await request.get('/api/recipes')).status()).toBe(401);
+  expect((await request.post('/api/import', { data: { link: SITE } })).status()).toBe(401);
+  await page.goto('/recipes/new');
+  await expect(page).toHaveURL('/login?next=%2Frecipes%2Fnew');
+  await page.getByLabel('Password').fill('wrong');
+  await page.getByRole('button', { name: 'Open' }).click();
+  await expect(page.getByText('not the password')).toBeVisible();
+  await page.getByLabel('Password').fill('correct horse');
+  await page.getByRole('button', { name: 'Open' }).click();
+  await expect(page).toHaveURL('/recipes/new');
+});
+
+test.describe('signed in', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.request.post('/api/login', { data: { password: 'correct horse' } });
+    await clear(page);
+    await page.goto('/');
+    await expect(page.getByText('No recipes yet')).toBeVisible();
+  });
+
+  test('imports, cooks and finishes a recipe @phone', async ({ page }) => {
+    await importing(page, '/moved');
+    await expect(page.getByRole('heading', { name: 'Coconut chickpea curry' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'One Pan Plenty' })).toHaveAttribute('href', `${SITE}/moved`);
+    await expect(page.getByRole('img', { name: 'Coconut chickpea curry' })).toHaveJSProperty('naturalWidth', 800);
+    await expect(page.getByText('At the same time')).toBeVisible();
+    // Nothing but the recipe on this page.
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.getByLabel('Search recipes or paste a link')).toHaveCount(0);
+
+    await page.getByLabel('Units').selectOption('grams');
+    await expect(page.getByText('280 g')).toBeVisible();
+    await page.getByRole('button', { name: 'More servings' }).click();
+    await expect(page.getByText('Serves 5')).toBeVisible();
+
+    await page.clock.install();
+    await page.getByRole('button', { name: 'Start cooking' }).click();
+    await expect(page.getByText('After steps 1 and 2')).toBeVisible();
+    await page.getByRole('button', { name: 'Start 18 min timer' }).click();
+    await expect(page.getByText('18 min left')).toBeVisible();
+    await page.getByRole('button', { name: /fry the onion/ }).click();
+    await page.clock.fastForward('10:00');
+    await expect(page.getByText('8 min left')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('1 of 4 done')).toBeVisible();
+    await page.clock.fastForward('09:00');
+    await expect(page.getByText('Time’s up. Check it')).toBeVisible();
+
+    await page.getByRole('link', { name: 'All recipes' }).click();
+    await expect(page.getByText('Time’s up', { exact: true }).filter({ visible: true })).toBeVisible();
+    await page.getByRole('link', { name: /Coconut chickpea curry/ }).filter({ visible: true }).first().click();
+    for (const step of [/Cover the rice/, /Stir in the curry/, /Squeeze/]) await page.getByRole('button', { name: step }).click();
+    await expect(page.getByText('All steps done')).toBeVisible();
+    await page.getByRole('button', { name: 'Finish' }).click();
+    await expect(page.getByRole('button', { name: 'Start cooking' })).toBeVisible();
+  });
+
+  test('imports a pasted link at once, and can undo it', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.evaluate((text) => navigator.clipboard.writeText(text), `${SITE}/curry`);
+    await page.getByLabel('Search recipes or paste a link').focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(page.getByText('Added from 127.0.0.1')).toBeVisible();
+    await page.goto('/');
+    await importing(page, '/curry');
+    await expect(page.getByText('You already have this one')).toBeVisible();
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: /Coconut/ })).toHaveCount(1);
+    await clear(page);
+    await page.reload();
+    await importing(page, '/curry');
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('No recipes yet')).toBeVisible();
+  });
+
+  test('says why an import failed and offers to type it in', async ({ page }) => {
+    await importing(page, '/blocked');
+    await expect(page.getByText('doesn’t let apps read its pages')).toBeVisible();
+    await importing(page, '/news');
+    await expect(page.getByText('Couldn’t find a recipe')).toBeVisible();
+    await page.getByRole('link', { name: 'Type it in instead' }).click();
+    await expect(page.getByLabel('Link (optional)')).toHaveValue(`${SITE}/news`);
+  });
+
+  test('writes, edits, deletes and restores a recipe @phone', async ({ page }) => {
+    await page.getByRole('link', { name: 'New recipe' }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Give it a name first.')).toBeVisible();
+    await page.getByLabel('Name').fill('Rice and beans');
+    await page.getByLabel('Category').fill('Lunch');
+    await page.getByLabel('Source').fill('Grandma');
+    await page.getByLabel('Amount').first().fill('2 cups');
+    await page.getByLabel('Ingredient', { exact: true }).first().fill('rice');
+    await page.getByLabel('Step 1', { exact: true }).fill('Cook the rice.');
+    await page.getByRole('button', { name: 'Add step' }).click();
+    await page.getByLabel('Step 2', { exact: true }).fill('Warm the beans.');
+    await page.getByLabel('When step 2 starts').selectOption({ label: 'Same time as step 1' });
+    const photo = await sharp({ create: { width: 3000, height: 1500, channels: 3, background: '#446' } }).png().toBuffer();
+    await page.locator('input[type=file]').nth(2).setInputFiles({ name: 'beans.png', mimeType: 'image/png', buffer: photo });
+    await expect(page.locator('.step-fields img')).toBeVisible();
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Rice and beans' })).toBeVisible();
+    await expect(page.getByText('At the same time')).toBeVisible();
+    await expect(page.getByText('Grandma')).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Step 2' })).toHaveJSProperty('naturalWidth', 1200);
+
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await page.getByLabel('Source').fill('Family');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Family')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Family')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'Delete recipe' }).click();
+    await expect(page.getByText('No recipes yet')).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('link', { name: /Rice and beans/ }).click();
+    await expect(page.getByRole('img', { name: 'Step 2' })).toBeVisible();
+  });
+
+  test('filters, searches, sorts, and keeps the view after opening a recipe', async ({ page }) => {
+    const base = { ingredients: [], steps: [] };
+    await add(page, { ...base, title: 'Pancakes', category: 'Breakfast', minutes: 25, source: 'Family', ingredients: [{ amount: '1', name: 'egg' }] });
+    await add(page, { ...base, title: 'Chili', category: 'Dinner', minutes: 60, source: 'Family' });
+    await add(page, { ...base, title: 'Shakshuka', category: 'Breakfast', minutes: 35, source: 'Blog', ingredients: [{ amount: '4', name: 'eggs, large' }] });
+    await page.reload();
+    const names = () => page.locator('main a.row .col-title').allInnerTexts();
+    const list = page.locator('main a.row');
+    await expect(list).toHaveCount(3);
+    expect(await names()).toEqual(['Chili', 'Pancakes', 'Shakshuka']);
+    await page.getByRole('button', { name: 'Sort by time' }).click();
+    await page.getByRole('button', { name: 'Sort by time' }).click();
+    expect(await names()).toEqual(['Chili', 'Shakshuka', 'Pancakes']);
+    await page.getByRole('button', { name: /^Breakfast/ }).click();
+    await page.getByLabel('Search recipes or paste a link').fill('egg');
+    await expect(list).toHaveCount(2);
+    await page.getByRole('button', { name: /^Blog/ }).click();
+    await expect(list).toHaveCount(1);
+    await list.click();
+    await expect(page.getByRole('heading', { name: 'Shakshuka' })).toBeVisible();
+    await page.getByRole('link', { name: 'All recipes' }).click();
+    await expect(list).toHaveCount(1);
+    await expect(page.getByLabel('Search recipes or paste a link')).toHaveValue('egg');
+  });
+});

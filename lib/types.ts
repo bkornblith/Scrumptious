@@ -1,0 +1,46 @@
+export type Ingredient = { amount: string; name: string };
+
+/**
+ * When a step can begin:
+ * - 'after': once everything above it is done
+ * - 'with': at the same time as the group of steps above it
+ * - a step key: straight after that one step, without waiting for the rest
+ */
+export type Starts = 'after' | 'with' | number;
+
+export type Step = {
+  key: number;
+  text: string;
+  minutes: number;
+  /** Runs by itself (simmering, baking), so it gets a timer. */
+  handsOff: boolean;
+  starts: Starts;
+  picture: string;
+};
+
+export type RecipeInput = {
+  title: string;
+  category: string;
+  serves: number;
+  minutes: number;
+  source: string;
+  link: string;
+  /** File name of a stored picture, or empty. */
+  picture: string;
+  ingredients: Ingredient[];
+  steps: Step[];
+};
+
+export type Recipe = RecipeInput & { id: string };
+
+/** What the list needs to show, filter and search, without the full recipe. */
+export type RecipeSummary = {
+  id: string;
+  title: string;
+  category: string;
+  minutes: number;
+  source: string;
+  link: string;
+  ingredients: string[];
+  stepCount: number;
+};

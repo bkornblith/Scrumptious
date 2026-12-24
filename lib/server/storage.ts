@@ -1,0 +1,157 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { AwsClient } from 'aws4fetch';
+
+export type StoredObject = { body: Uint8Array<ArrayBuffer>; etag: string; type: string };
+
+/** Write only if the object still has this etag, or only if it doesn't exist yet. */
+export type Condition = { ifMatch: string } | { ifAbsent: true };
+
+export interface Storage {
+  get(key: string): Promise<StoredObject | null>;
+  /** Resolves to false when the condition no longer holds. */
+  put(key: string, body: Uint8Array | string, type: string, condition?: Condition): Promise<boolean>;
+  delete(key: string): Promise<void>;
+  list(prefix: string): Promise<string[]>;
+}
+
+type R2Options = { endpoint: string; bucket: string; accessKeyId: string; secretAccessKey: string };
+
+export class R2Storage implements Storage {
+  private client: AwsClient;
+  private base: string;
+
+  constructor({ endpoint, bucket, accessKeyId, secretAccessKey }: R2Options) {
+    this.client = new AwsClient({ accessKeyId, secretAccessKey, service: 's3', region: 'auto', retries: 3 });
+    this.base = `${endpoint}/${bucket}`;
+  }
+
+  private async send(url: string, init: RequestInit = {}, accept: number[] = []) {
+    // Compressed responses come back with weakened etags, which can't be used in If-Match.
+    const headers = { 'accept-encoding': 'identity', ...(init.headers as Record<string, string>) };
+    const response = await this.client.fetch(url, { ...init, headers, cache: 'no-store' });
+    if (!response.ok && !accept.includes(response.status)) {
+      const code = (await response.text()).match(/<Code>([^<]+)/)?.[1] ?? '';
+      throw new Error(`R2 answered ${response.status} ${code} to ${init.method ?? 'GET'} ${new URL(url).pathname}`);
+    }
+    return response;
+  }
+
+  async get(key: string) {
+    const response = await this.send(`${this.base}/${key}`, {}, [404]);
+    if (response.status === 404) {
+      // A missing bucket is also a 404, and must not pass for an empty library.
+      if ((await response.text()).includes('NoSuchBucket')) throw new Error('The R2 bucket does not exist');
+      return null;
+    }
+    return {
+      body: new Uint8Array(await response.arrayBuffer()),
+      etag: (response.headers.get('etag') ?? '').replace(/^W\//, ''),
+      type: response.headers.get('content-type') ?? 'application/octet-stream',
+    };
+  }
+
+  async put(key: string, body: Uint8Array | string, type: string, condition?: Condition) {
+    const headers: Record<string, string> = { 'content-type': type };
+    if (condition && 'ifMatch' in condition) headers['if-match'] = condition.ifMatch;
+    if (condition && 'ifAbsent' in condition) headers['if-none-match'] = '*';
+    const init = { method: 'PUT', headers, body: body as BodyInit };
+    // 409 means another conditional write to this key was in flight.
+    const response = await this.send(`${this.base}/${key}`, init, condition ? [409, 412] : []);
+    return response.ok;
+  }
+
+  async delete(key: string) {
+    await this.send(`${this.base}/${key}`, { method: 'DELETE' }, [404]);
+  }
+
+  async list(prefix: string) {
+    const keys: string[] = [];
+    let token = '';
+    do {
+      const query = new URLSearchParams({ 'list-type': '2', prefix, ...(token && { 'continuation-token': token }) });
+      const xml = await (await this.send(`${this.base}?${query}`)).text();
+      keys.push(...[...xml.matchAll(/<Key>([^<]+)<\/Key>/g)].map((m) => m[1]));
+      token = xml.match(/<NextContinuationToken>([^<]+)</)?.[1] ?? '';
+    } while (token);
+    return keys;
+  }
+}
+
+/** Keeps everything in a local folder, for development and tests. */
+export class FileStorage implements Storage {
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(private root: string) {}
+
+  async get(key: string) {
+    try {
+      const body = new Uint8Array(await readFile(path.join(this.root, key)));
+      const type = key.endsWith('.json') ? 'application/json' : 'image/webp';
+      return { body, etag: `"${createHash('md5').update(body).digest('hex')}"`, type };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+
+  put(key: string, body: Uint8Array | string, _type: string, condition?: Condition) {
+    const write = async () => {
+      if (condition) {
+        const current = await this.get(key);
+        if ('ifMatch' in condition ? current?.etag !== condition.ifMatch : current) return false;
+      }
+      const file = path.join(this.root, key);
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(`${file}.tmp`, body);
+      await rename(`${file}.tmp`, file);
+      return true;
+    };
+    const result = this.queue.then(write);
+    this.queue = result.catch(() => {});
+    return result;
+  }
+
+  async delete(key: string) {
+    await rm(path.join(this.root, key), { force: true });
+  }
+
+  async list(prefix: string) {
+    try {
+      return (await readdir(path.join(this.root, prefix))).filter((f) => !f.endsWith('.tmp')).map((f) => prefix + f);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
+    }
+  }
+}
+
+const R2_SETTINGS = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'] as const;
+const setting = (name: string) => process.env[name]?.trim() ?? '';
+
+/** Settings the app can't run without in production. */
+export function missingSettings(): string[] {
+  if (process.env.NODE_ENV !== 'production') return [];
+  const storage = setting('DATA_DIR') ? [] : R2_SETTINGS.filter((name) => !setting(name));
+  return [...(setting('APP_PASSWORD') ? [] : ['APP_PASSWORD']), ...storage];
+}
+
+let instance: Storage | undefined;
+
+export function storage(): Storage {
+  if (instance) return instance;
+  if (!setting('DATA_DIR') && R2_SETTINGS.every(setting)) {
+    instance = new R2Storage({
+      endpoint: `https://${setting('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`,
+      bucket: setting('R2_BUCKET'),
+      accessKeyId: setting('R2_ACCESS_KEY_ID'),
+      secretAccessKey: setting('R2_SECRET_ACCESS_KEY'),
+    });
+  } else if (setting('DATA_DIR') || process.env.NODE_ENV !== 'production') {
+    instance = new FileStorage(path.resolve(/* turbopackIgnore: true */ setting('DATA_DIR') || '.data'));
+  } else {
+    throw new Error(`Storage is not set up: ${missingSettings().join(', ')}`);
+  }
+  return instance;
+}
