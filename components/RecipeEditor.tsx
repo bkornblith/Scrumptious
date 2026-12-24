@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/lib/client/api';
+import { amountText, plainFractions, quantity, readQuantity, UNIT_NAMES } from '@/lib/amounts';
 import { APP_NAME, hostOf, pictureUrl, webAddress } from '@/lib/format';
 import { repairStarts, startOptions } from '@/lib/plan';
 import type { Ingredient, Recipe, Starts, Step } from '@/lib/types';
@@ -11,15 +12,24 @@ import { useLibrary } from './Library';
 import { useRecipe } from './useRecipe';
 
 type Keyed<T> = T & { row: number };
+type IngredientDraft = { amount: string; unit: string; name: string };
 type StepDraft = Omit<Step, 'minutes'> & { minutes: string };
 type Draft = {
   title: string; category: string; serves: string; minutes: string; source: string; link: string; picture: string;
-  ingredients: Keyed<Ingredient>[];
+  ingredients: Keyed<IngredientDraft>[];
   steps: StepDraft[];
 };
 
 let lastRow = 0;
-const row = (i: Ingredient = { amount: '', name: '' }): Keyed<Ingredient> => ({ ...i, row: (lastRow += 1) });
+const row = (i: IngredientDraft = { amount: '', unit: '', name: '' }): Keyed<IngredientDraft> => ({ ...i, row: (lastRow += 1) });
+/** Null when the amount isn't one. "2 cups" typed into the amount alone still works. */
+function ingredientOf({ amount, unit, name }: IngredientDraft): Ingredient | null {
+  const typed = plainFractions(amount);
+  const found = readQuantity(typed);
+  const extra = found ? found.rest : typed.replace(/^an? /i, '');
+  if (extra && unit.trim()) return null;
+  return { ...quantity(found?.amount, found?.max), unit: unit || extra, name };
+}
 const emptyStep = (key: number): StepDraft => ({ key, text: '', minutes: '', handsOff: false, starts: 'after', picture: '' });
 const numeral = (n: number) => (n ? String(n) : '');
 const numbered = (steps: StepDraft[]): Step[] => steps.map((s) => ({ ...s, minutes: Number(s.minutes) || 0 }));
@@ -28,7 +38,7 @@ const draftOf = (r: Recipe): Draft => ({
   ...r,
   serves: String(r.serves),
   minutes: numeral(r.minutes),
-  ingredients: r.ingredients.map(row),
+  ingredients: r.ingredients.map(({ unit, name, ...q }) => row({ amount: amountText(q, unit), unit, name })),
   steps: r.steps.map((s) => ({ ...s, minutes: numeral(s.minutes) })),
 });
 
@@ -57,7 +67,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
       ingredients: [row(), row(), row()], steps: [emptyStep(1)],
     },
   );
-  const [errors, setErrors] = useState<{ title?: string; link?: string; other?: string }>({});
+  const [errors, setErrors] = useState<{ title?: string; link?: string; ingredients?: string; other?: string }>({});
   const [saving, setSaving] = useState(false);
   const [uploads, setUploads] = useState(0);
   const dirty = useRef(false);
@@ -80,7 +90,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
     setDraft(update);
   };
   const set = (part: Partial<Draft>) => change((draft) => ({ ...draft, ...part }));
-  const setIngredient = (at: number, part: Partial<Ingredient>) =>
+  const setIngredient = (at: number, part: Partial<IngredientDraft>) =>
     change((draft) => ({ ...draft, ingredients: draft.ingredients.map((x) => (x.row === at ? { ...x, ...part } : x)) }));
   const setStep = (key: number, part: Partial<StepDraft>) =>
     change((draft) => ({ ...draft, steps: draft.steps.map((x) => (x.key === key ? { ...x, ...part } : x)) }));
@@ -106,13 +116,16 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (saving || uploads) return;
+    const ingredients = d.ingredients.map(ingredientOf);
+    const unread = ingredients.indexOf(null);
     const problems = {
       title: d.title.trim() ? undefined : 'Give it a name first.',
       link: !d.link.trim() || webAddress(d.link) ? undefined : 'That doesn’t look like a web address.',
+      ingredients: unread < 0 ? undefined : 'Write each amount as a number, like 2, 1 1/2 or 2-3.',
     };
     setErrors(problems);
-    if (problems.title || problems.link) {
-      document.getElementById(problems.title ? 'title' : 'link')?.focus();
+    if (problems.title || problems.link || problems.ingredients) {
+      document.getElementById(problems.title ? 'title' : problems.link ? 'link' : `amount-${d.ingredients[unread].row}`)?.focus();
       return;
     }
     setSaving(true);
@@ -122,7 +135,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
           ...d,
           serves: Number(d.serves) || 1,
           minutes: Number(d.minutes) || 0,
-          ingredients: d.ingredients.map(({ amount, name }) => ({ amount, name })),
+          ingredients: ingredients.filter((i) => i !== null),
           steps: repairStarts(numbered(d.steps).filter((s) => s.text.trim() || s.picture)),
         },
         recipe?.id,
@@ -193,11 +206,14 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
             <h2>Ingredients</h2>
             {d.ingredients.map((i) => (
               <div key={i.row} className="ingredient-row">
-                <input className="field amount" type="text" aria-label="Amount" placeholder="Amount" value={i.amount} onChange={(e) => setIngredient(i.row, { amount: e.target.value })} />
-                <input className="field" type="text" aria-label="Ingredient" placeholder="Ingredient" value={i.name} onChange={(e) => setIngredient(i.row, { name: e.target.value })} />
+                <input id={`amount-${i.row}`} className="field amount" type="text" aria-label="Amount" placeholder="Amount" value={i.amount} onChange={(e) => setIngredient(i.row, { amount: e.target.value })} />
+                <input className="field unit" type="text" aria-label="Unit" placeholder="Unit" list="units" autoCapitalize="none" value={i.unit} onChange={(e) => setIngredient(i.row, { unit: e.target.value })} />
+                <input className="field name-field" type="text" aria-label="Ingredient" placeholder="Ingredient" value={i.name} onChange={(e) => setIngredient(i.row, { name: e.target.value })} />
                 <button type="button" className="quiet" aria-label="Remove ingredient" onClick={() => change((x) => ({ ...x, ingredients: x.ingredients.filter((y) => y.row !== i.row) }))}>×</button>
               </div>
             ))}
+            <datalist id="units">{UNIT_NAMES.map((u) => <option key={u} value={u} />)}</datalist>
+            <span role="alert" className="error">{errors.ingredients}</span>
             <button type="button" className="action" onClick={() => change((x) => ({ ...x, ingredients: [...x.ingredients, row()] }))}>Add ingredient</button>
           </section>
           <section>

@@ -1,50 +1,53 @@
-import { NUMBER, plainFractions, RANGE, unitOf } from '../../amounts';
+import { measureOf, NUMBER, plainFractions, readQuantity, unitOf } from '../../amounts';
 import type { Ingredient } from '../../types';
 
-const COUNTED = /^(cloves?|slices?|sprigs?|sticks?|stalks?|heads?|bunch(es)?|pinch(es)?|dash(es)?|handfuls?|cans?|tins?|jars?|packages?|packets?|pieces?)$/i;
-const measured = new RegExp(`^${RANGE}\\s*([a-zA-Z]+)\\.?$`);
-const isMeasure = (text: string) => {
-  const m = text.match(measured);
-  return !!m && !!unitOf(m[3]);
+const hasMeasure = (text: string) => [...text.matchAll(new RegExp(`${NUMBER}[\\s-]*(fl\\.? oz|[a-zA-Z]+)`, 'g'))].some((m) => measureOf(m[1]));
+
+/** Puts a second measure or a size after what it describes: "flour (125 g), sifted". */
+const withNote = (name: string, note: string) => {
+  const [, main, rest] = name.match(/^([^,]*)(.*)$/)!;
+  return `${main.trim()} (${note.trim()})${rest}`;
 };
 
-/** Splits "1 ½ cups flour, sifted" into the amount and what it is. */
+/** Splits "1 ½ cups flour, sifted" into an amount, a unit and what it is. Nothing the line says is dropped. */
 export function splitIngredient(line: string): Ingredient {
   const text = plainFractions(line.replace(/\s+/g, ' ').replace(/^[\s•▢□*·-]+/, ''))
     .replace(/\(\s*\(/g, '(').replace(/\)\s*\)/g, ')').replace(/\s+,/g, ',');
+  const whole: Ingredient = { amount: null, unit: '', name: text };
 
   const vague = text.match(/^(?:an? )?(pinch|dash|handful|splash|drizzle|knob)(?: of)? (.+)$/i);
-  if (vague) return { amount: vague[1].toLowerCase(), name: vague[2] };
+  if (vague) return { amount: null, unit: vague[1].toLowerCase(), name: vague[2] };
 
-  const start = text.match(new RegExp(`^${RANGE}\\s*`));
-  if (!start || /^[,.\d/%°-]/.test(text.slice(start[0].length))) return { amount: '', name: text };
-  let amount = start[0].trim();
-  let rest = text.slice(start[0].length);
+  // "2 x 400g tins tomatoes", "1 (14-ounce) can chickpeas", "28-ounce can tomatoes"
+  const sized = text.match(new RegExp(`^(?:(${NUMBER})\\s*(?:x|×)?\\s+)?(\\()?(${NUMBER}[\\s-]?(?:fl\\.? oz|[a-zA-Z]+)\\.?)\\)?[\\s-]+(cans?|tins?|jars?|packages?|packets?)\\b\\s*(?:of\\s+)?(.+)$`, 'i'));
+  if (sized && hasMeasure(sized[3]) && (sized[1] || sized[3].includes('-'))) {
+    return { amount: readQuantity(sized[1] ?? '1')?.amount ?? 1, unit: unitOf(sized[4]) ?? '', name: withNote(sized[5], sized[3]) };
+  }
 
+  const start = readQuantity(text);
+  if (!start) return whole;
+  let { rest } = start;
   const word = rest.match(/^(fl\.? oz|[a-zA-Z]+)\b\.?\s*/i);
-  const unit = word && unitOf(word[1]);
-  if (word && (unit || COUNTED.test(word[1])) && rest.length > word[0].length) {
-    amount += ` ${word[1]}`;
+  const unit = word && rest.length > word[0].length ? unitOf(word[1]) : undefined;
+  const notes: string[] = [];
+  if (word && unit) {
     rest = rest.slice(word[0].length);
-  }
-
-  if (unit) {
-    // Many sites give a second measure: "1 cup (125 g) flour" or "500g/1lb 2oz flour".
-    const inParens = rest.match(/^\(([^()]*)\)\s*/);
-    const second = inParens?.[1].split(/[;,/|]/).map((s) => s.replace(/^(about|or|approx\.?)\s+/i, '').trim()).find(isMeasure);
-    const slash = rest.match(new RegExp(`^/\\s*((?:${NUMBER}\\s*[a-zA-Z]+\\s*)+?)(?=\\s[a-zA-Z(])\\s*`));
-    if (inParens && second) {
-      amount += ` (${second})`;
-      rest = rest.slice(inParens[0].length);
-    } else if (slash) {
-      if (isMeasure(slash[1].trim())) amount += ` (${slash[1].trim()})`;
-      rest = rest.slice(slash[0].length);
-    }
-    const plus = rest.match(new RegExp(`^(?:plus|\\+|and)\\s+(${NUMBER}\\s*([a-zA-Z]+))\\.?\\s+`, 'i'));
-    if (plus && unitOf(plus[2])) {
-      amount += ` + ${plus[1]}`;
-      rest = rest.slice(plus[0].length);
+    if (measureOf(unit)) {
+      // Many sites give a second measure: "1 cup (125 g) flour" or "500g/1lb 2oz flour".
+      const second = rest.match(/^\(([^()]*)\)\s*/) ?? rest.match(new RegExp(`^/\\s*((?:${NUMBER}\\s*[a-zA-Z]+\\s*)+?)(?=\\s[a-zA-Z(])\\s*`));
+      if (second && hasMeasure(second[1])) {
+        notes.push(second[1].trim());
+        rest = rest.slice(second[0].length);
+      }
+      const plus = rest.match(new RegExp(`^(?:plus|\\+|and)\\s+(${NUMBER}\\s*([a-zA-Z]+))\\.?\\s+`, 'i'));
+      if (plus && measureOf(plus[2])) {
+        notes.push(`plus ${plus[1]}`);
+        rest = rest.slice(plus[0].length);
+      }
     }
   }
-  return { amount, name: rest.replace(/^of\s+/i, '').trim() || text };
+  const name = rest.replace(/^of\s+/i, '').trim();
+  if (!name) return whole;
+  const { amount, max } = start;
+  return { amount, ...(max && { max }), unit: unit ?? '', name: notes.length ? withNote(name, notes.join(', ')) : name };
 }

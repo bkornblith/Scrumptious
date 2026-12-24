@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { amountFor, ingredientsIn, type UnitMode } from '@/lib/amounts';
+import { forServings, ingredientsIn } from '@/lib/amounts';
 import { hasTimerUp, minutesLeft, toggleStep, type Cook } from '@/lib/client/cooking';
 import { APP_NAME, duration, hostOf, pictureUrl } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
@@ -26,14 +26,13 @@ export function RecipeView({ id }: { id: string }) {
 function Loaded({ recipe }: { recipe: Recipe }) {
   const { recipes, cooks, setCook, now, remove } = useLibrary();
   const [chosenServes, setServes] = useState(0);
-  const [units, setUnits] = useState<UnitMode>('written');
   const serves = chosenServes || recipe.serves;
   const cook = cooks[recipe.id] as Cook | undefined;
   const blocks = useMemo(() => plan(recipe.steps), [recipe]);
   const needs = useMemo(() => requirements(blocks), [blocks]);
   const ingredients = useMemo(
-    () => recipe.ingredients.map((i) => ({ name: i.name, amount: amountFor(i, serves / recipe.serves, units) })),
-    [recipe, serves, units],
+    () => recipe.ingredients.map((i) => forServings(i, serves / recipe.serves)),
+    [recipe, serves],
   );
 
   useEffect(() => {
@@ -86,11 +85,6 @@ function Loaded({ recipe }: { recipe: Recipe }) {
               <span aria-live="polite">Serves {serves}</span>
               <button aria-label="More servings" onClick={() => setServes(serves + 1)}>+</button>
             </div>
-            <select aria-label="Units" value={units} onChange={(e) => setUnits(e.target.value as UnitMode)}>
-              <option value="written">As written</option>
-              <option value="cups">Cups</option>
-              <option value="grams">Grams</option>
-            </select>
           </div>
           {ingredients.map((i, n) => (
             <div key={n} className="ingredient"><span>{i.amount}</span><span>{i.name}</span></div>
@@ -167,7 +161,7 @@ function ReadStep({ placed }: { placed: Placed }) {
 type CookStepProps = {
   placed: Placed;
   needs: Placed[];
-  ingredients: Ingredient[];
+  ingredients: ReturnType<typeof forServings>[];
   cook: Cook;
   now: number;
   onChange: (change: (cook: Cook) => Cook) => void;

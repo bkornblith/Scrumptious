@@ -105,7 +105,6 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .columns { flex: 1; display: grid; grid-template-columns: clamp(250px, 24vw, 380px) minmax(0, 1fr); gap: 16px; padding: 16px 0 24px; }
 .ingredients { align-self: start; overflow: hidden; }
 .ingredients-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 2px 16px; border-bottom: 1px solid var(--line); background: var(--head); }
-.ingredients-bar select { height: 36px; border: 0; background: transparent; color: var(--act); }
 .serves { display: flex; align-items: center; white-space: nowrap; }
 .serves button { width: 32px; height: 40px; color: var(--act); font-size: 20px; line-height: 1; }
 .serves button:last-child { text-align: right; }
@@ -174,8 +173,9 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .picture-row { display: flex; align-items: center; align-self: flex-end; gap: 18px; }
 .picture-row img { width: 60px; height: 45px; object-fit: cover; border-radius: 6px; }
 .ingredient-row { display: flex; gap: 6px; margin-bottom: 6px; }
-.ingredient-row .amount { flex: 0 0 104px; }
-.ingredient-row .quiet { flex: 0 0 36px; min-height: 38px; text-align: center; font-size: 18px; line-height: 1; }
+.ingredient-row .amount { flex: 0 0 82px; }
+.ingredient-row .unit { flex: 0 0 88px; }
+.ingredient-row .quiet { flex: 0 0 28px; min-height: 38px; text-align: center; font-size: 18px; line-height: 1; }
 .step-row { display: flex; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
 .step-row > .step-no { flex: 0 0 20px; padding-top: 9px; }
 .step-fields { flex: 1; display: flex; flex-direction: column; gap: 8px; }
@@ -213,4 +213,8 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 @media (max-width: 600px) {
   .field, .step-fields textarea { font-size: 16px; }
   .field { height: 44px; }
+  /* The ingredient's name gets a line of its own. */
+  .ingredient-row { flex-wrap: wrap; margin-bottom: 14px; }
+  .ingredient-row .unit { flex: 1; }
+  .ingredient-row .name-field { order: 1; flex: 1 1 100%; }
 }

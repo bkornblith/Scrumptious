@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { quantity, unitOf } from '../amounts';
 import { webAddress } from '../format';
 import { repairStarts } from '../plan';
-import type { Recipe, RecipeInput, RecipeSummary, Starts } from '../types';
+import type { Ingredient, Recipe, RecipeInput, RecipeSummary, Starts } from '../types';
 import { UserError } from './errors';
+import { splitIngredient } from './import/ingredient';
 import { storage as defaultStorage, type Storage } from './storage';
 
 // Each recipe is its own object, and index.json holds a summary of all of them
@@ -22,6 +24,14 @@ const whole = (value: unknown, min: number, max: number) => {
 const items = (value: unknown, max: number) =>
   (Array.isArray(value) ? value.slice(0, max) : []).filter((x) => x && typeof x === 'object') as Record<string, unknown>[];
 const picture = (value: unknown) => (typeof value === 'string' && PICTURE_NAME.test(value) ? value : '');
+
+/** Recipes saved before amounts were numbers hold them as text, such as "1 1/2 cups". */
+function cleanIngredient(i: Record<string, unknown>): Ingredient {
+  const name = text(i.name, 500);
+  if (typeof i.amount === 'string') return name ? splitIngredient(`${text(i.amount, 80)} ${name}`) : { amount: null, unit: '', name };
+  const unit = text(i.unit, 40);
+  return { ...quantity(i.amount, i.max), unit: unitOf(unit) ?? unit, name };
+}
 
 /** Turns whatever was sent into a well-formed recipe. */
 export function cleanRecipe(value: unknown): RecipeInput {
@@ -49,7 +59,7 @@ export function cleanRecipe(value: unknown): RecipeInput {
     link: webAddress(text(raw.link, 2000)),
     picture: picture(raw.picture),
     ingredients: items(raw.ingredients, 300)
-      .map((i) => ({ amount: text(i.amount, 80), name: text(i.name, 300) }))
+      .map(cleanIngredient)
       .filter((i) => i.name),
     steps: repairStarts(steps),
   };
@@ -63,6 +73,10 @@ export const summarize = (r: Recipe): RecipeSummary => ({
 const picturesOf = (r: Recipe) => [r.picture, ...r.steps.map((s) => s.picture)].filter(Boolean);
 
 const decode = <T>(body: Uint8Array): T => JSON.parse(new TextDecoder().decode(body));
+const decodeRecipe = (body: Uint8Array): Recipe => {
+  const recipe = decode<Recipe>(body);
+  return { ...recipe, ingredients: recipe.ingredients.map(cleanIngredient) };
+};
 const keyFor = (id: string) => {
   if (!ID.test(id)) throw new UserError('That recipe isn’t here any more.', 404);
   return `${FOLDER}${id}.json`;
@@ -80,7 +94,7 @@ export class RecipeBook {
   async get(id: string): Promise<Recipe> {
     const found = await this.store.get(keyFor(id));
     if (!found) throw new UserError('That recipe isn’t here any more.', 404);
-    return decode(found.body);
+    return decodeRecipe(found.body);
   }
 
   async save(input: RecipeInput, id: string = randomUUID()): Promise<Recipe> {
@@ -125,7 +139,7 @@ export class RecipeBook {
     const all: RecipeSummary[] = [];
     for (let i = 0; i < keys.length; i += 20) {
       const batch = await Promise.all(keys.slice(i, i + 20).map((key) => this.store.get(key)));
-      all.push(...batch.filter((r) => r !== null).map((r) => summarize(decode<Recipe>(r.body))));
+      all.push(...batch.filter((r) => r !== null).map((r) => summarize(decodeRecipe(r.body))));
     }
     return all;
   }
