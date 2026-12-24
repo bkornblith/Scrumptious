@@ -62,7 +62,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [cooks, setCooks] = useState<Cooks>({});
   const [now, setNow] = useState(0);
   const [toast, setToast] = useState('');
-  const [settings, showSettings] = useState<Settings>({ measurements: 'american', pictures: false, layout: 'traditional' });
+  const [settings, showSettings] = useState<Settings>({ measurements: 'american', pictures: false });
   const busy = useRef(false);
 
   const reload = useCallback(() => {

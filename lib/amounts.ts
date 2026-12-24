@@ -243,7 +243,7 @@ export function forServings({ amount, max, unit, name }: Ingredient, scale: numb
   return { amount: write(convert(main, name, to)), name: name.replace(whole, ` (${rewritten})`) };
 }
 
-export const mainName = (i: { name: string }) =>
+const mainName = (i: { name: string }) =>
   i.name.split(',')[0].toLowerCase().replace(/\([^)]*\)/g, '').replace(/ (cloves|leaves|sprigs|extract)$/, '').trim();
 
 /** The ingredients a step mentions, so cooking can show them beside it. */
@@ -300,7 +300,7 @@ function sectionUse(step: string, section: string): { starts: boolean; all: bool
  * filling, so a step takes it from the section it is working on: the one it
  * names, or the one the rest of its ingredients are from, or that of the step before.
  */
-export function mentions<T extends Listed>(steps: string[], list: T[]): T[][] {
+function mentions<T extends Listed>(steps: string[], list: T[]): T[][] {
   const sections = [...new Set(list.map((i) => i.section ?? ''))];
   if (sections.length < 2) return steps.map((s) => ingredientsIn(s, list));
   const twice = (i: T) => list.some((other) => other.section !== i.section && mainName(other) === mainName(i));

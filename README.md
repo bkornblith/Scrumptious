@@ -29,12 +29,9 @@ Scrumptious is a recipe app for people who like to cook. Paste a link and it sav
 - **Cook for more or fewer people.** Change the servings and the amounts follow.
 - **Use the measurements you know.** Choose American (cups, spoons and pounds) or International (grams and milliliters). Converted amounts that are estimates are marked with ~.
 - **Keep the page simple, or add pictures.** Recipes show only ingredients and steps until you turn pictures on in Settings. Pictures are saved either way.
-- **See the whole recipe as a table.** Choose the table layout in Settings to get a row for each ingredient, with boxes that join up where things are combined. Tap a box to read the full step, start its timer or tick it off. Recipes are laid out the traditional way until you change this.
 - **Get tips where they help.** Tips sit under the step they belong to, make-ahead notes come before the first step, and storage notes come after the last. Imports leave out tips for other versions of the recipe.
 
 ![Cooking a curry: one step ticked off, a timer running, and two steps side by side](docs/cooking.png)
-
-![Brownies as a table: butter is melted, sugar, vanilla and espresso are mixed in, then the eggs, then the dry ingredients, and it all goes in the oven](docs/table.png)
 
 ### Share the app
 
@@ -45,7 +42,6 @@ Scrumptious is a recipe app for people who like to cook. Paste a link and it sav
 
 - Some websites block apps from reading their pages. When that happens, Scrumptious says so and lets you type the recipe in instead.
 - Recipe pages rarely say which steps overlap, so Scrumptious only puts steps side by side when the wording is clear, such as "meanwhile". You can set this yourself when you edit a recipe.
-- The table is worked out from the wording of the steps. When the wording leaves too much open, that recipe is shown the traditional way instead.
 
 ## For developers
 
@@ -65,7 +61,6 @@ The code that does the most work:
 - `lib/server/import/` reads recipe pages: schema.org data first, then headings and lists. Rules sort the text into steps and notes. If `CLOUDFLARE_AI_TOKEN` is set, Workers AI labels the sentences the rules are unsure of. It never rewrites them, and the rules decide if it doesn't answer within 5 seconds.
 - The AI prompt in `label.ts` describes how `steps.ts` makes steps, so change the two together.
 - `lib/plan.ts` works out which steps run at the same time.
-- `lib/table.ts` works out the table layout from the steps, with rules only. It returns nothing when it can't trust the result.
 - `lib/amounts.ts` scales and converts amounts.
 
 Run the checks:
