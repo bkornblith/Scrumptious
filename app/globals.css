@@ -162,17 +162,18 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .lane + .lane { border-left: 1px solid var(--line); padding-left: 22px; }
 .step { display: flex; align-items: flex-start; gap: 16px; }
 .step-body { flex: 0 1 720px; display: flex; flex-direction: column; gap: 4px; }
-.step-line { display: flex; gap: 12px; width: 100%; }
+.step-line { position: relative; display: flex; gap: 12px; width: 100%; }
 .step-no { flex: 0 0 22px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* Keeps a step clear of the bar at the bottom when it is scrolled to. */
 .cook .step-line { scroll-margin-bottom: 90px; }
 .step-text { flex: 1; overflow-wrap: anywhere; }
+.step-text strong { font-weight: 600; }
 .step-note { padding-left: 34px; font-size: 14px; color: var(--muted); }
-.step-note.timer { color: var(--timer); }
 /* One line of fixed height, whatever it says, so steps stay put. */
 .step-status { height: 21px; line-height: 21px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step-status.timed { height: 40px; line-height: 40px; }
 .step-status .action { min-height: 40px; font-size: 16px; }
+.step-status .timer { color: var(--timer); }
 /* Make-ahead comes before the first step, storage after the last. */
 .notes { max-width: 754px; padding-left: 34px; overflow-wrap: anywhere; }
 .notes p { margin: 0; }
@@ -189,6 +190,18 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .tip .note-label { margin-right: 4px; }
 .cook.done .tip, .cook.waiting .tip { color: var(--muted); }
 .step-picture { flex: 0 0 clamp(104px, 32%, 200px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
+
+/* The whole line ticks a step, apart from a time in it that starts a timer. */
+.step-check { flex: 0 0 22px; align-self: flex-start; }
+.step-check::after { content: ''; position: absolute; inset: 0; }
+.step-check:focus-visible { outline: none; }
+.step-check:focus-visible::after { outline: 2px solid var(--act); outline-offset: 1px; border-radius: 3px; }
+.inline-timer { position: relative; z-index: 1; display: inline-block; color: var(--act); text-decoration: underline dotted; text-underline-offset: 3px; }
+/* Room for a finger, without moving anything. */
+.inline-timer::after { content: ''; position: absolute; inset: -9px -6px; }
+.inline-timer .kept { visibility: hidden; }
+.inline-timer.timer { color: var(--timer); text-decoration: none; }
+.inline-timer .left { position: absolute; inset: 0; border-bottom: 1px dotted; white-space: nowrap; }
 
 /* Cooking: --mark is the color of the step's circle */
 .cook { --mark: #aeb4bb; }
@@ -259,7 +272,7 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .login .primary { margin-top: 6px; }
 
 @media (max-width: 819px) {
-  .columns, .editor .columns { grid-template-columns: minmax(0, 1fr); }
+  .columns, .editor .columns { grid-template: auto 1fr / minmax(0, 1fr); }
   .recipe-head { gap: 14px; }
   /* Filters get a row of their own, and a menu opens across it. */
   .top { position: relative; flex-wrap: wrap; padding-bottom: 12px; }

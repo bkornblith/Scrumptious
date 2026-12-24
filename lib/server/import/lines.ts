@@ -1,58 +1,19 @@
-import { plainFractions } from '../../amounts';
+import { lengthsIn, OVERNIGHT, OVERNIGHT_RE } from '../../times';
 import type { NoteKind } from '../../types';
 
 /** What a line of a recipe is: something to do, a wait that needs nobody, or a note. */
 export type Label = 'do' | 'wait' | NoteKind;
-
-type Length = { minutes: number; upTo: boolean; at: number; end: number };
-
-const NUMBER = String.raw`(?:\d+\s+)?\d+\/\d+|\d*\.?\d+|an?(?:other)?|one|two|three`;
-const LENGTH = new RegExp(
-  String.raw`(?:(at least|about|around|up to|another|an additional)\s+)?\b(${NUMBER})(?:\s*(?:-|–|—|to|or)\s*(?:${NUMBER}))?[\s-]*(?:more |additional |full )?(hours?|hrs?|minutes?|mins?|days?|weeks?|months?)\b`,
-  'gi',
-);
-const MINUTES: Record<string, number> = { h: 60, m: 1, d: 1440, w: 10080, mo: 43200 };
-const WORDS: Record<string, number> = { a: 1, an: 1, another: 1, one: 1, two: 2, three: 3 };
-
-function toNumber(text: string): number {
-  return WORDS[text.toLowerCase()] ?? text.split(/\s+/).reduce((sum, part) => {
-    const [top, bottom] = part.split('/').map(Number);
-    return sum + (bottom ? top / bottom : top);
-  }, 0);
-}
-
-/** The lengths of time a line mentions. Of "15 to 20 minutes" it takes 15, so you check early. */
-function lengthsIn(text: string): Length[] {
-  const found: Length[] = [];
-  for (const m of text.matchAll(LENGTH)) {
-    const unit = m[3].toLowerCase();
-    // "a minute" is a figure of speech; "an hour" and "a day" are not.
-    if (/^an?(other)?$/i.test(m[2]) && /^m/.test(unit)) continue;
-    const minutes = Math.round(toNumber(m[2]) * MINUTES[unit.startsWith('mo') ? 'mo' : unit[0]]);
-    const before = found.at(-1);
-    // "1 hour 30 minutes" is one length.
-    if (before && before.minutes >= 60 && /^m/.test(unit) && /^,?\s*(and\s+)?$/i.test(text.slice(before.end, m.index))) {
-      before.minutes += minutes;
-      before.end = m.index + m[0].length;
-    } else {
-      found.push({ minutes, upTo: /^up to$/i.test(m[1] ?? ''), at: m.index, end: m.index + m[0].length });
-    }
-  }
-  return found;
-}
 
 const PASSIVE = /\b(simmer|bake|baking|roast|chill|refrigerat\w*|freeze|rest|resting|rise|proof|marinat\w*|soak|cool|stand(?! mix)|sit|steep|braise|ferment\w*|pressure cook|high pressure|low pressure|slow cook|manual|set time|vent\w*|program|(?:in|into|to) the (?:oven|fridge|refrigerator|freezer))\b/gi;
 const ACTIVE = /\b(stir|whisk|knead|mix|beat|saut[eé]|toss|turn|flip|cream|swirl|fry|sear|brown|cook|boil|broil|grill|blend|process|pulse|preheat|heat|microwave|toast|reduce|steam|blanch|poach)\b/gi;
 const NOT_A_WAIT = /^\s*(before|ahead|in advance|per side|on each side|each side|a side)/i;
 const OCCASIONALLY = /\b\w+ing (occasionally|halfway|once|from time to time|now and then)[^,.;]*/gi;
 const BUSY = /\b(stirring|whisking|tossing|beating|turning|basting) (often|constantly|frequently|continuously|regularly)|\b(constantly|continuously) (stir|whisk)|\bknead\b/i;
-const OVERNIGHT = 8 * 60;
 
 const lastOf = (re: RegExp, text: string) => [...text.matchAll(re)].at(-1)?.index ?? -1;
 
 /** How long a line has you wait with nothing to do, or 0. The verb nearest before a time decides whose time it is. */
-function waitIn(line: string): number {
-  const text = plainFractions(line);
+function waitIn(text: string): number {
   if (BUSY.test(text)) return 0;
   const plain = text.replace(OCCASIONALLY, (m) => ' '.repeat(m.length));
   for (const t of lengthsIn(plain)) {
@@ -64,12 +25,12 @@ function waitIn(line: string): number {
     if (passive < 0 && active < 0 && /\b(let|cover|leave|set aside)\b/i.test(before)) return t.minutes;
     if (active >= 0 && /^(cook|boil|steam|poach)/i.test(before.slice(active)) && t.minutes >= 15) return t.minutes;
   }
-  return /\bovernight\b/i.test(plain) && lastOf(PASSIVE, plain) >= 0 ? OVERNIGHT : 0;
+  return OVERNIGHT_RE.test(plain) && lastOf(PASSIVE, plain) >= 0 ? OVERNIGHT : 0;
 }
 
 /** The first length of time in a line, leaving out limits such as "up to 5 days". */
 export function minutesIn(line: string): number {
-  return lengthsIn(plainFractions(line)).find((t) => !t.upTo)?.minutes ?? 0;
+  return lengthsIn(line).find((t) => !t.upTo)?.minutes ?? 0;
 }
 
 const AHEAD = /\b(do ahead|make[- ]ahead|ahead of time|in advance|days? ahead|can be (made|prepared|assembled))\b/i;

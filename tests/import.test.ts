@@ -6,6 +6,7 @@ import { linesOf, minutesIn, noteKind, onlyServes, settle, type Label } from '@/
 import { splitIngredient } from '@/lib/server/import/ingredient';
 import { isoMinutes, parseRecipe } from '@/lib/server/import/parse';
 import { readSteps } from '@/lib/server/import/steps';
+import { aroundTime } from '@/lib/times';
 import type { Ingredient } from '@/lib/types';
 
 const URL_ = 'https://food.example/salmon';
@@ -75,6 +76,16 @@ it.each<[string, Ingredient]>([
 it('reads times', () => {
   expect([isoMinutes('PT1H30M'), isoMinutes('P0DT45M'), isoMinutes('PT90M'), isoMinutes('soon')]).toEqual([90, 45, 90, 0]);
   expect(['Bake for 15 to 20 minutes.', 'Rest 1 hour 30 minutes', 'Chill 1½ hours', 'a 10-minute rest', 'Stir.', 'Keeps up to 5 days'].map(minutesIn)).toEqual([15, 90, 90, 10, 0, 0]);
+});
+
+it('finds the time a step takes in its sentence', () => {
+  expect(aroundTime('Bake the crusts for 6 minutes.', 6)).toEqual(['Bake the crusts for ', '6 minutes', '.']);
+  expect(aroundTime('Beat until creamy, about 2 minutes.', 2)).toEqual(['Beat until creamy, about ', '2 minutes', '.']);
+  expect(aroundTime('Chill 1½ to 2 hours', 90)).toEqual(['Chill ', '1½ to 2 hours', '']);
+  expect(aroundTime('Rest ½ hour, then bake 1 hour and 10 minutes.', 70)).toEqual(['Rest ½ hour, then bake ', '1 hour and 10 minutes', '.']);
+  expect(aroundTime('Chill overnight.', 480)).toEqual(['Chill ', 'overnight', '.']);
+  expect(aroundTime('Bake until golden.', 20)).toBeNull();
+  expect(aroundTime('Bake for 25 minutes.', 20)).toBeNull();
 });
 
 it('guesses categories, preferring ones already in use', () => {
