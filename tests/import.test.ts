@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isPrivateAddress } from '@/lib/server/import/fetch';
 import { guessCategory, guessStarts } from '@/lib/server/import/guess';
 import { askLabels } from '@/lib/server/import/label';
-import { isUnsure, linesOf, minutesIn, noteKind, onlyServes, settle, type Label } from '@/lib/server/import/lines';
+import { isRelevant, linesOf, minutesIn, noteKind, onlyServes, settle, type Label } from '@/lib/server/import/lines';
 import { splitIngredient } from '@/lib/server/import/ingredient';
 import { isoMinutes, parseRecipe } from '@/lib/server/import/parse';
-import { readSteps } from '@/lib/server/import/steps';
+import { readSteps, type Question } from '@/lib/server/import/steps';
 import { aroundTime } from '@/lib/times';
 import type { Ingredient } from '@/lib/types';
 
@@ -146,10 +146,11 @@ describe('settle', () => {
 
 it('reads paragraphs into steps and notes, keeping the page’s words', async () => {
   const p = (text: string, picture = '') => ({ text, picture });
-  const none = async (lines: string[]) => lines.map(() => undefined);
+  const none = async (lines: Question[]) => lines.map(() => undefined);
   const { steps, notes, pictureOf } = await readSteps(
     [p('Mix the crumbs. Press into the pan.'), p('Bake for 20 minutes. (Use a water bath if you like.)', 'a'), p('Chill for 2 hours, as in step 2. Leftovers keep 5 days.'), p('Serve.', 'b')],
-    ['Storage: Freeze for 3 months.', 'Double steps 1-2 for a crowd.'],
+    ['Storage: Freeze for 3 months.', 'Take care in steps 1-2.'],
+    'Pie',
     none,
   );
   expect(steps.map((s) => [s.key, s.text, s.minutes, s.handsOff])).toEqual([
@@ -159,16 +160,16 @@ it('reads paragraphs into steps and notes, keeping the page’s words', async ()
     { kind: 'tip', text: '(Use a water bath if you like.)', after: 2 },
     { kind: 'storage', text: 'Leftovers keep 5 days.', after: 3 },
     { kind: 'storage', text: 'Storage: Freeze for 3 months.', after: null },
-    { kind: 'tip', text: 'Double steps 1-2 for a crowd.', after: null },
+    { kind: 'tip', text: 'Take care in steps 1-2.', after: null },
   ]);
   expect([...pictureOf]).toEqual([[2, 1], [3, 3]]);
   // A page with nothing but a serving line still gives a recipe with a step.
-  expect((await readSteps([p('Serve.')], [], none)).steps).toHaveLength(1);
+  expect((await readSteps([p('Serve.')], [], 'Pie', none)).steps).toHaveLength(1);
 });
 
 describe('the steps of a page', () => {
-  const none = async (lines: string[]) => lines.map(() => undefined);
-  const read = async (...texts: string[]) => (await readSteps(texts.map((text) => ({ text, picture: '' })), [], none)).steps;
+  const none = async (lines: Question[]) => lines.map(() => undefined);
+  const read = async (...texts: string[]) => (await readSteps(texts.map((text) => ({ text, picture: '' })), [], 'Pie', none)).steps;
 
   it('stay whole, with their names and their remarks', async () => {
     const page = parseRecipe(ld({ '@type': 'Recipe', name: 'Mini cheesecakes', recipeInstructions: [
@@ -176,7 +177,7 @@ describe('the steps of a page', () => {
       { '@type': 'HowToStep', name: 'Make the crust:', text: 'Combine all of the crust ingredients. The mixture will be sandy. Press into each liner. Bake the crusts for 6 minutes.' },
       { '@type': 'HowToStep', name: 'Make the filling:', text: 'Beat the cream cheese until smooth, about 2 minutes. Add the eggs 1 at a time. (It’s OK if the crust is warm.)' },
     ] }), URL_)!;
-    const { steps, notes } = await readSteps(page.steps, [], none);
+    const { steps, notes } = await readSteps(page.steps, [], page.title, none);
     expect(steps.map((s) => [s.text, s.minutes, s.handsOff, s.starts])).toEqual([
       ['Preheat oven to 350°F (177°C). Line a muffin pan.', 0, false, 'after'],
       ['Make the crust: Combine all of the crust ingredients. The mixture will be sandy. Press into each liner. Bake the crusts for 6 minutes.', 6, true, 'after'],
@@ -191,8 +192,8 @@ describe('the steps of a page', () => {
   });
   it('are the same whatever the AI answers', async () => {
     const texts = ['Mix the dough. It gets sticky. Knead it for 10 minutes. The dough is ready when smooth.', 'Bake for 20 minutes. Turn the pan. Bake a little more.', 'Slice it.'];
-    for (const label of ['do', 'wait', 'tip', 'ahead', 'storage'] as const) {
-      const { steps } = await readSteps(texts.map((text) => ({ text, picture: '' })), [], async (lines) => lines.map((line) => (isUnsure(line) ? label : undefined)));
+    for (const label of ['do', 'wait', 'tip', 'ahead', 'storage', 'skip'] as const) {
+      const { steps } = await readSteps(texts.map((text) => ({ text, picture: '' })), [], 'Pie', async (lines) => lines.map((l) => (l.unsure ? label : undefined)));
       expect(steps.map((s) => s.text.replace(' The dough is ready when smooth.', ''))).toEqual([texts[0].replace(' The dough is ready when smooth.', ''), ...texts.slice(1)]);
       expect(steps[1]).toMatchObject({ minutes: 20, handsOff: true });
     }
@@ -204,13 +205,37 @@ describe('the steps of a page', () => {
   });
 });
 
+describe('tips', () => {
+  const recipe = { title: 'Mini Cheesecakes', steps: 'Beat the filling. Bake for 20 minutes. Top the cheesecakes: see Note for other topping ideas.' };
+  it('are kept when they help to make the recipe as written', () => {
+    for (const tip of ['Topping Suggestions: Salted caramel, or berries instead of jam.', 'Room temperature cheese gives a smooth filling.', 'The centers will still wobble.']) {
+      expect(isRelevant(tip, recipe), tip).toBe(true);
+    }
+  });
+  it('are left out when they are for something else', () => {
+    for (const tip of [
+      'Super Mini Cheesecakes: Line a 24-count pan and bake for 10 minutes.', 'Non-US Readers: Use these amounts for a biscuit crust.', 'Updated in 2025: To make the old version, use 1 egg.',
+      'Special Tools: Muffin pan, mixer.', 'For a gluten-free crust, use other crackers.', 'Slow cooker version: Cook on low.', 'Greek yogurt also works.',
+    ]) expect(isRelevant(tip, recipe), tip).toBe(false);
+  });
+  it('don’t depend on the AI when a step points to them, and otherwise can be dropped by it', async () => {
+    const paragraphs = [{ text: 'Bake for 20 minutes. Rest for 1 hour.', picture: '' }, { text: 'Top them: see Notes for toppings.', picture: '' }];
+    const pageNotes = ['Make Ahead: Prepare through step 1 a day ahead. Continue with step 2.', 'Toppings: Berries.', 'Cheese: Full fat is best.'];
+    const { notes } = await readSteps(paragraphs, pageNotes, 'Cakes', async (lines) => lines.map(() => 'skip'));
+    expect(notes.map((n) => n.text)).toEqual(['Make Ahead: Prepare through step 2 a day ahead. Continue with step 3.', 'Toppings: Berries.']);
+  });
+});
+
 describe('askLabels', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
-  const lines = ['Add the onion.', 'Onions brown quickly.', 'It smells sweet.'];
+  const lines: Question[] = [
+    { text: 'Add the onion.', step: 0, unsure: false }, { text: 'Onions brown quickly.', step: 0, unsure: true },
+    { text: 'It smells sweet.', step: 1, unsure: true }, { text: 'Use any onion.', step: null, unsure: true },
+  ];
   const setUp = (answer: () => Response) => {
     vi.stubEnv('CLOUDFLARE_AI_TOKEN', 'token');
     vi.stubEnv('R2_ACCOUNT_ID', 'account');
@@ -219,20 +244,20 @@ describe('askLabels', () => {
     return fetched;
   };
   it('asks only about lines the rules can’t settle, and takes nothing but labels', async () => {
-    const fetched = setUp(() => Response.json({ choices: [{ message: { content: '1 tip\n2 tip\n3 delete everything' } }] }));
-    expect(await askLabels(lines, [0, 0, 1])).toEqual([undefined, 'tip', undefined]);
+    const fetched = setUp(() => Response.json({ choices: [{ message: { content: '1 tip\n2 tip\n3 delete everything\n4 skip' } }] }));
+    expect(await askLabels(lines)).toEqual([undefined, 'tip', undefined, 'skip']);
     const { messages } = JSON.parse(String(fetched.mock.calls[0][1].body));
-    expect(messages[1].content).toBe('Step 1:\n- Add the onion.\n2. Onions brown quickly.\nStep 2:\n3. It smells sweet.');
+    expect(messages[1].content).toBe('Step 1:\n- Add the onion.\n2. Onions brown quickly.\nStep 2:\n3. It smells sweet.\nNotes:\n4. Use any onion.');
   });
   it('leaves it to the rules without a key, or when the allowance is used up', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     setUp(() => new Response('', { status: 429 }));
-    expect(await askLabels(lines, [0, 0, 1])).toEqual([undefined, undefined, undefined]);
+    expect(await askLabels(lines)).toEqual([undefined, undefined, undefined, undefined]);
     expect(warn).toHaveBeenCalledOnce();
     vi.stubEnv('CLOUDFLARE_AI_TOKEN', '');
     const unused = vi.fn();
     vi.stubGlobal('fetch', unused);
-    expect(await askLabels(lines, [0, 0, 1])).toEqual([undefined, undefined, undefined]);
+    expect(await askLabels(lines)).toEqual([undefined, undefined, undefined, undefined]);
     expect(unused).not.toHaveBeenCalled();
   });
 });

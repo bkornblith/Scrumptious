@@ -67,7 +67,7 @@ export async function importRecipe(store: Storage, link: string, report: Report)
   if (!found) throw new UserError(`Couldn’t find a recipe on that ${host} page.`, 422);
 
   // The AI reads the steps while the pictures are copied.
-  const reading = readSteps(found.steps, found.notes, askLabels);
+  const reading = readSteps(found.steps, found.notes, found.title, askLabels);
 
   // Steps often repeat the main picture, so each address is only copied once.
   const copies = new Map<string, Promise<string>>();
@@ -104,7 +104,8 @@ export async function importRecipe(store: Storage, link: string, report: Report)
     ingredients: found.ingredients,
     steps: steps.map((s) => ({ ...s, picture: rest[pictureOf.get(s.key) ?? -1] ?? '' })),
     notes,
-    original: found.steps.map((s) => labelled(s.label, s.text)),
+    // Notes that were left out can still be read here.
+    original: [...found.steps.map((s) => labelled(s.label, s.text)), ...found.notes.map((n) => `Note: ${n}`)],
   };
   return { recipe: await book.save(cleanRecipe(input)), existed: false };
 }
