@@ -337,7 +337,7 @@ test.describe('signed in', () => {
     await expect(page.getByLabel('No pictures')).toBeChecked();
     const savedToo = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
     await page.getByLabel('Show pictures').check();
-    expect(await (await savedToo).json()).toEqual({ measurements: 'international', pictures: true });
+    expect(await (await savedToo).json()).toEqual({ measurements: 'international', pictures: true, layout: 'traditional' });
     // Another device, which has nothing kept in its browser, gets the same setting.
     await page.evaluate(() => localStorage.clear());
     await page.goto(`/recipes/${id}`);
@@ -345,6 +345,57 @@ test.describe('signed in', () => {
     await page.request.put('/api/settings', { data: { measurements: 'american' } });
     // The recipe itself never changed.
     expect((await (await page.request.get(`/api/recipes/${id}`)).json()).ingredients[0]).toEqual({ amount: 200, unit: 'g', name: 'flour' });
+  });
+
+  test('lays recipes out as a table for those who choose it, and cooks from it @phone', async ({ page }) => {
+    const step = (key: number, text: string, more: object = {}) => ({ key, text, minutes: 0, handsOff: false, starts: 'after', picture: '', ...more });
+    const item = (amount: number, unit: string, name: string) => ({ amount, unit, name });
+    const make = async (data: object) => ((await (await add(page, data)).json()) as { id: string }).id;
+    const id = await make({
+      title: 'Brownies', serves: 4, ingredients: [item(4, 'oz', 'butter'), item(1, 'cup', 'sugar'), item(2, '', 'eggs'), item(0.5, 'cup', 'flour')],
+      steps: [step(1, 'Preheat the oven to 350°F.'), step(2, 'Melt the butter. Mix in the sugar.'), step(3, 'Mix in the eggs.'), step(4, 'Fold in the flour.'), step(5, 'Bake for 30 minutes.', { minutes: 30, handsOff: true })],
+      notes: [{ kind: 'tip', text: 'They set as they cool.', after: 5 }],
+    });
+    const odd = await make({ title: 'Riddle', serves: 4, ingredients: [item(1, 'cup', 'flour'), item(1, 'cup', 'milk'), item(1, '', 'egg')], steps: [step(1, 'Do what you always do.')] });
+    await page.goto(`/recipes/${id}`);
+    await expect(page.getByRole('region', { name: 'Steps' })).toBeVisible();
+    await expect(page.getByRole('table')).toHaveCount(0);
+    await page.goto('/settings');
+    await expect(page.getByLabel('Traditional')).toBeChecked();
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
+    await page.getByLabel('Table').check();
+    await saved;
+
+    await page.goto(`/recipes/${id}`);
+    const box = (name: string | RegExp) => page.getByRole('button', { name });
+    await expect(page.getByRole('rowheader')).toHaveText(['4 oz butter', '1 cup sugar', '2 eggs', '½ cup flour']);
+    await expect(page.getByRole('cell').filter({ has: box('Step 4: fold in') })).toHaveAttribute('rowspan', '4');
+    await box('More servings').click();
+    await expect(page.getByRole('rowheader').first()).toHaveText('5 oz butter');
+    // The table may scroll sideways, but the page never does.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const dialog = page.getByRole('dialog');
+    await box(/^Step 5/).click();
+    await expect(dialog.getByText('They set as they cool.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    await box('Start cooking').click();
+    const places = () => page.locator('.recipe-table td, .recipe-table th').evaluateAll((all) => all.map((el) => { const { y, height } = el.getBoundingClientRect(); return [y + scrollY, height].map(Math.round); }));
+    const before = await places();
+    await box(/^Step 1/).click();
+    await dialog.getByRole('button', { name: /Preheat the oven/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('1 of 5 done')).toBeVisible();
+    await box(/^Step 5/).click();
+    await dialog.getByRole('button', { name: 'Start timer' }).click();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByText('Step 5: 30 min')).toBeVisible();
+    expect(await places()).toEqual(before);
+
+    await page.goto(`/recipes/${odd}`);
+    await expect(page.getByText('don’t fit a table')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Steps' })).toBeVisible();
   });
 
   test('gives each user their own recipes, which go when the user is deleted @phone', async ({ page, playwright, baseURL }) => {
@@ -381,7 +432,7 @@ test.describe('signed in', () => {
     expect((await device.get('/api/users')).status()).toBe(403);
     expect((await device.post('/api/users', { data: { name: 'Eve', password: 'long enough' } })).status()).toBe(403);
     await device.put('/api/settings', { data: { measurements: 'international' } });
-    expect(await (await page.request.get('/api/settings')).json()).toEqual({ measurements: 'american', pictures: false });
+    expect(await (await page.request.get('/api/settings')).json()).toEqual({ measurements: 'american', pictures: false, layout: 'traditional' });
 
     // A new password from Ben signs her out.
     await anna.getByRole('button', { name: 'Set password' }).click();

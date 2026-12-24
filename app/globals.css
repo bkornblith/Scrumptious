@@ -226,6 +226,43 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .cook-bar button { flex: none; }
 .cook-status { display: flex; flex-wrap: wrap; gap: 0 18px; }
 
+/* The recipe as a table. Boxes that say nothing only show what is still waiting. */
+.no-table { margin: 14px 0 0; }
+.table-view { margin: 16px 0 24px; border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; container-type: inline-size; }
+.table-view .main-picture { max-width: 380px; }
+.table-view .notes { margin-inline: 16px; padding-left: 0; }
+.table-view .notes::after { left: -16px; }
+.table-view .notes.before { margin-block: 14px 0; padding-bottom: 14px; }
+.table-view .notes.before::after { bottom: 0; }
+.table-view .notes.after::after { top: -1px; }
+/* Wide tables scroll sideways by themselves, with the ingredients in view. */
+.table-scroll { overflow-x: auto; }
+.table-scroll:last-child { margin-bottom: -1px; }
+.recipe-table .note-label { display: block; }
+.recipe-table { min-width: 100%; border-collapse: separate; border-spacing: 0; line-height: 1.35; }
+.recipe-table th, .recipe-table td { padding: 8px 12px; border: solid var(--edge); border-width: 0 1px 1px 0; font-weight: 400; text-align: left; overflow-wrap: anywhere; }
+.recipe-table th { position: sticky; left: 0; z-index: 1; width: clamp(200px, 24vw, 340px); min-width: clamp(200px, 24vw, 340px); background: #fff; }
+.recipe-table th .amount { font-weight: 600; font-variant-numeric: tabular-nums; }
+.recipe-table .section { display: block; margin-bottom: 2px; font-size: 13px; color: var(--muted); }
+.recipe-table td.work { position: relative; min-width: 96px; text-align: center; overflow-wrap: break-word; }
+.recipe-table td.before { text-align: left; }
+.recipe-table .gap { background: var(--head); }
+.recipe-table .work button { text-align: inherit; }
+.recipe-table .work button::after { content: ''; position: absolute; inset: 0; }
+.recipe-table .work:hover { background: var(--hover); }
+.recipe-table .work button:focus-visible { outline: none; }
+.recipe-table .work button:focus-visible::after { outline: 2px solid var(--act); outline-offset: -3px; }
+.recipe-table .step-no { display: block; font-size: 12px; }
+.recipe-table .before .step-no { display: inline-block; min-width: 18px; }
+.recipe-table .waiting { color: var(--muted); }
+.recipe-table .done, .recipe-table .done .step-no { color: var(--done); }
+.recipe-table .done { background: #edf7f0; }
+.recipe-table .running, .recipe-table .up, .recipe-table .running .step-no, .recipe-table .up .step-no { color: var(--timer); }
+.recipe-table .up { font-weight: 600; }
+.step-dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 18px 20px 8px; border: 1px solid var(--edge); border-radius: 12px; color: inherit; font-size: 16px; box-shadow: 0 8px 24px rgb(31 53 84 / .16); }
+.step-dialog::backdrop { background: rgb(31 53 84 / .35); }
+.step-dialog-foot { margin-top: 8px; display: flex; justify-content: flex-end; }
+
 /* Editor */
 .editor { flex: 1; display: flex; flex-direction: column; gap: 14px; }
 .editor .columns { grid-template-columns: clamp(300px, 32%, 520px) minmax(0, 1fr); padding: 0 0 24px; }
@@ -281,6 +318,11 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .login .primary { margin-top: 6px; }
 
 @media (max-width: 819px) {
+  .recipe-table th { width: 128px; min-width: 128px; }
+  .recipe-table th, .recipe-table td { padding: 8px; }
+  .recipe-table { font-size: 14px; }
+  .recipe-table td.work { min-width: 64px; }
+  .recipe-table .work:not(.before) button { max-width: 96px; }
   .columns, .editor .columns { grid-template: auto 1fr / minmax(0, 1fr); }
   .recipe-head { gap: 14px; }
   /* Filters get a row of their own, and a menu opens across it. */
