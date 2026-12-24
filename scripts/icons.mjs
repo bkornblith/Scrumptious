@@ -3,7 +3,7 @@
 import { writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
-const BACKGROUND = '#1f2328';
+const BACKGROUND = '#0f4a99';
 const POT = '#ffffff';
 
 // A pot with a recipe written on it, on a 64 by 64 grid.
