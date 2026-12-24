@@ -11,13 +11,10 @@ export type Ingredient = {
 };
 
 export type Measurements = 'american' | 'international';
-/** How a recipe is laid out: a list beside its steps, or one table of both. */
-export type Layout = 'traditional' | 'table';
 export type Settings = {
   measurements: Measurements;
   /** Whether recipes show their pictures. They are kept either way. */
   pictures: boolean;
-  layout: Layout;
 };
 
 /**
