@@ -2,9 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/client/api';
-import { APP_NAME } from '@/lib/format';
 import type { UserSummary } from '@/lib/types';
-import { BackLink } from './BackLink';
 import { ConfirmButton } from './ConfirmButton';
 
 const recipes = (n: number) => `${n} ${n === 1 ? 'recipe' : 'recipes'}`;
@@ -13,14 +11,11 @@ export function UserList() {
   const [users, setUsers] = useState<UserSummary[] | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    document.title = `Users · ${APP_NAME}`;
     api.users().then(setUsers, (e: Error) => setError(e.message));
   }, []);
 
   return (
-    <main className="page">
-      <div className="bar"><BackLink /></div>
-      <h1 className="settings-title">Users</h1>
+    <>
       {error && <p role="alert" className="error">{error}</p>}
       {!users && !error && <p className="blank">Loading</p>}
       {users && (
@@ -33,7 +28,7 @@ export function UserList() {
           </div>
         </>
       )}
-    </main>
+    </>
   );
 }
 
@@ -72,7 +67,7 @@ function AddUser({ onAdded }: { onAdded: (user: UserSummary) => void }) {
         <button className="primary" disabled={busy || !name.trim() || !password}>Add user</button>
       </div>
       <span role="alert" className="error">{error}</span>
-      <span className="small">Passwords need at least 8 characters. Pass it on to them; they can change it in Settings.</span>
+      <span className="small">Passwords need at least 8 characters. Pass it on to them; they can change it in Settings, under Account.</span>
     </form>
   );
 }

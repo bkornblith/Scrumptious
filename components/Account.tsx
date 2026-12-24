@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/client/api';
 
@@ -17,10 +16,7 @@ export function Account({ name, admin }: { name: string; admin: boolean }) {
       <section className="panel" aria-label="Account">
         <div className="account">
           <span>Signed in as <strong>{name}</strong></span>
-          <span className="bar-actions">
-            {admin && <Link className="action" href="/users">Manage users</Link>}
-            <button type="button" className="action" onClick={signOut}>Sign out</button>
-          </span>
+          <button type="button" className="action" onClick={signOut}>Sign out</button>
         </div>
         <span role="alert" className="error">{error}</span>
       </section>
