@@ -74,6 +74,20 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', sync);
   }, []);
 
+  // Browsers outline a menu even when it was clicked. The styles use this mark to
+  // keep that outline for people moving around with the Tab key.
+  useEffect(() => {
+    const root = document.documentElement;
+    const clicked = () => { root.dataset.pointer = ''; };
+    const typed = (e: KeyboardEvent) => { if (e.key === 'Tab') delete root.dataset.pointer; };
+    document.addEventListener('pointerdown', clicked, true);
+    document.addEventListener('keydown', typed, true);
+    return () => {
+      document.removeEventListener('pointerdown', clicked, true);
+      document.removeEventListener('keydown', typed, true);
+    };
+  }, []);
+
   const waiting = Object.values(cooks).some((c) => Object.values(c.timers).some((end) => end > now));
   useEffect(() => {
     if (!waiting) return;

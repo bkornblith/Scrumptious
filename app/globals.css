@@ -31,6 +31,7 @@ button:disabled { cursor: default; opacity: .55; }
 a { color: var(--act); text-decoration: none; }
 a:hover { color: #124a96; }
 :focus-visible { outline: 2px solid var(--act); outline-offset: 1px; }
+[data-pointer] select:focus-visible { outline: none; }
 
 .small, .side-label, .labelled label, dt { font-size: 13px; color: var(--muted); }
 .muted { color: var(--muted); }

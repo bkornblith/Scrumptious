@@ -49,6 +49,16 @@ test.describe('signed in', () => {
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByLabel('Search recipes or paste a link')).toHaveCount(0);
 
+    // Clicking a menu and then away leaves no outline; reaching it by keyboard shows one.
+    const units = page.getByLabel('Units');
+    await units.click();
+    await page.keyboard.press('Escape');
+    await expect(units).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(units).toBeFocused();
+    await expect(units).toHaveCSS('outline-style', 'solid');
+
     await page.getByLabel('Units').selectOption('grams');
     await expect(page.getByText('280 g')).toBeVisible();
     await page.getByRole('button', { name: 'More servings' }).click();
