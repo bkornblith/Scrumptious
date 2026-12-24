@@ -1,8 +1,8 @@
 import { lengthsIn, OVERNIGHT, OVERNIGHT_RE } from '../../times';
 import type { NoteKind } from '../../types';
 
-/** What a line of a recipe is: something to do, a wait that needs nobody, or a note. */
-export type Label = 'do' | 'wait' | NoteKind;
+/** What a line of a recipe is: something to do, a wait that needs nobody, a note, or something to leave out. */
+export type Label = 'do' | 'wait' | NoteKind | 'skip';
 
 const PASSIVE = /\b(simmer|bake|baking|roast|chill|refrigerat\w*|freeze|rest|resting|rise|proof|marinat\w*|soak|cool|stand(?! mix)|sit|steep|braise|ferment\w*|pressure cook|high pressure|low pressure|slow cook|manual|set time|vent\w*|program|(?:in|into|to) the (?:oven|fridge|refrigerator|freezer))\b/gi;
 const ACTIVE = /\b(stir|whisk|knead|mix|beat|saut[eé]|toss|turn|flip|cream|swirl|fry|sear|brown|cook|boil|broil|grill|blend|process|pulse|preheat|heat|microwave|toast|reduce|steam|blanch|poach)\b/gi;
@@ -36,7 +36,7 @@ export function minutesIn(line: string): number {
 const AHEAD = /\b(do ahead|make[- ]ahead|ahead of time|in advance|days? ahead|can be (made|prepared|assembled))\b/i;
 const STORAGE = /\b(leftovers|stays? fresh|will keep (for|well|in|up)|keeps? (well|best|for)|stor(e|ed|ing)\b|for up to \w+ (days?|weeks?|months?))/i;
 const REMARK = /^\(|\b(I|I[’']m|we[’']re|my)\b|^(it[’']s|this|these|there[’']s|the (centers?|\w+ will)|even if|don[’']t|do not worry|for (crispier|easy)|note|tip|if you)\b/i;
-const COMMAND = /^(then |next,? |now |finally,? |meanwhile,? |carefully |gently |lightly )?(add|bake|stir|pour|place|remove|heat|preheat|serve|combine|mix|whisk|fold|cook|simmer|transfer|sprinkle|season|spread|roll|rinse|tip|cover|drain|reduce|return|melt|brush|divide|let|refrigerate|chill|cut|slice|top|garnish|spoon|line|grease|roast|bring|set|knead|beat|toss|press|dip|fry|sear|saut[eé]|warm|whip|blend|cream|put|shape|scrape|sift|squeeze|drizzle|scatter|arrange|scoop|mash|pat|dust|flip|turn|brown|boil|steam|peel|soak|rub|grate|wrap|chop|mince|dice) (?!:)/i;
+const COMMAND = /^(then |next,? |now |finally,? |meanwhile,? |carefully |gently |lightly )?(add|bake|stir|pour|place|remove|heat|preheat|serve|combine|mix|whisk|fold|cook|simmer|transfer|sprinkle|season|spread|roll|rinse|tip|cover|drain|reduce|return|melt|brush|divide|let|refrigerate|chill|cut|slice|top|garnish|spoon|line|grease|roast|bring|set|knead|beat|toss|press|dip|fry|sear|saut[eé]|warm|whip|blend|cream|put|shape|scrape|sift|squeeze|drizzle|scatter|arrange|scoop|mash|pat|dust|flip|turn|brown|boil|steam|peel|soak|rub|grate|wrap|chop|mince|dice|rest|marinate|proof|cool|freeze|braise|broil|grill|microwave|toast|strain|discard|taste|adjust|prepare|dissolve|repeat) (?!:)/i;
 const OPTIONAL = /\b(if (you|desired|using)|optional|instead)\b/i;
 /** Lines that only talk about time: how long something may take, or what to do with leftovers. */
 const ABOUT_TIME = /^depending on\b|\b(can|may|might|could) (also )?take\b|^(the )?(cook|cooking|baking|total|prep|chill|chilling|setting|rising) times? (is|are|will|may|can|depends?|varies)\b/i;
@@ -53,7 +53,7 @@ export const onlyServes = (line: string) => SERVING.test(line) && !ALSO_DOES.tes
 /** "Serve." or "Enjoy!", as opposed to a suggestion such as "Serve with lime wedges". */
 export const saysNothing = (line: string) => NOTHING_TO_SAY.test(line);
 
-function guessLabel(line: string): Label {
+function guessLabel(line: string): Exclude<Label, 'skip'> {
   if (AHEAD.test(line)) return 'ahead';
   if (STORAGE.test(line) && !/^let /i.test(line)) return 'storage';
   if (REMARK.test(line) && (line.startsWith('(') || !COMMAND.test(line))) return 'tip';
@@ -68,12 +68,54 @@ export function noteKind(text: string): NoteKind {
   return label === 'ahead' || label === 'storage' ? label : 'tip';
 }
 
+const APPLIANCE = String.raw`(?:slow cooker|crock-?pot|instant pot|pressure cooker|air fryer|stove ?top|oven|microwave|grill|bread machine)`;
+const OTHER_APPLIANCE = new RegExp(String.raw`\b(${APPLIANCE})(?: \w+)? (?:version|method|instructions|option|directions)\b|^\W*(?:for|in|using|to use) (?:the |an? )?(${APPLIANCE})\b`, 'i');
+const ELSEWHERE = /\b(non-?u\.?s\b|outside (of )?the (u\.?s|united states|states)|where you live|(uk|british|australian|european|canadian|international) (readers?|bakers?|cooks?)|other countries)/i;
+const HISTORY = /^\W*updated?\b|\b(recipe|post) (was|has been) (\w+ )?(updated|adapted|retested|published|posted|improved)|\b(old|older|previous|original) (version|recipe)|originally (published|posted)/i;
+const OTHER_VERSION = /\b(gluten|dairy|egg|nut|sugar)[- ]free\b|\bnon-?alcoholic\b|\bvegan\b|\bvegetarian (version|option)|\b(halve|double|triple) (the|this) (recipe|batch)|\b(smaller|larger|bigger|half|double) batch|\b(smaller|larger|different|other) (pans?|sizes?|tins?)\b|\bvariations?\b/i;
+const SWAP = /\bsubstitut\w*|\bswap\b|\binstead of\b|\bin a pinch\b|\balso works?\b|\bworks? (too|as well|just as well|fine|great)\b/i;
+const CHAT = /^\W*(special |recommended )?(tools|equipment)\b|\b(affiliate|nutrition(al)?|calories|sponsored|instagram|pinterest|newsletter|subscribe|cookbook|comments? (below|section)|leave a (comment|review)|my (family|husband|wife|kids|mom|grandma\w*))\b/i;
+
+const stem = (word: string) => word.toLowerCase().replace(/(ies|es|s)$/, '');
+const wordsIn = (text: string) => (text.match(/\p{L}{3,}/gu) ?? []).map(stem);
+
+/** Whether a note's heading names another dish than the title: "Super Mini Cheesecakes" beside "Mini Cheesecakes". */
+function namesAnother(note: string, title: string): boolean {
+  const heading = wordsIn(note.match(/^([^:.]{3,50}):/)?.[1] ?? '');
+  const dish = wordsIn(title);
+  return heading.length > 1 && heading.at(-1) === dish.at(-1) && heading.some((w) => !dish.includes(w)) && !heading.some((w) => /ing$/.test(w));
+}
+
+/** What a tip is judged against. */
+export type Recipe = { title: string; steps: string };
+
+/**
+ * Whether a tip helps someone make this recipe as it is written. Other versions,
+ * sizes, equipment and countries don't, and neither does the recipe's history.
+ */
+export function isRelevant(tip: string, { title, steps }: Recipe): boolean {
+  if (stepPointsTo(tip, { title, steps })) return true;
+  const appliance = tip.match(OTHER_APPLIANCE);
+  const other = appliance?.[1] ?? appliance?.[2];
+  if (other && !`${title} ${steps}`.toLowerCase().includes(other.toLowerCase())) return false;
+  return ![ELSEWHERE, HISTORY, OTHER_VERSION, SWAP, CHAT].some((re) => re.test(tip)) && !namesAnother(tip, title);
+}
+
+/** Whether a step sends the reader to this note: "see Note for topping ideas" and "Topping suggestions: …". */
+export function stepPointsTo(note: string, { title, steps }: Recipe): boolean {
+  const dish = wordsIn(title);
+  const heading = wordsIn(note.match(/^([^:.]{3,50}):/)?.[1] ?? '').filter((w) => !dish.includes(w));
+  return (steps.match(/[^.!?]*\bnotes?\b[^.!?]*/gi) ?? []).some((sentence) => wordsIn(sentence).some((w) => heading.includes(w)));
+}
+
 /**
  * Whether the AI's answer could matter. A line that starts with a command stays
  * a step whatever the AI says, so it is only asked when a time in it may be a wait.
  */
 export function isUnsure(line: string): boolean {
-  if (onlyServes(line) || guessLabel(line) !== 'do') return false;
+  const guess = guessLabel(line);
+  if (guess === 'tip') return true; // It may not be worth keeping.
+  if (onlyServes(line) || guess !== 'do') return false;
   if (!COMMAND.test(line) || OPTIONAL.test(line)) return true;
   return minutesIn(line) >= 5 && !waitIn(line) && !BUSY.test(line);
 }
@@ -87,8 +129,9 @@ export function settle(lines: string[], answers: (Label | undefined)[]): { label
   lines.forEach((line, i) => {
     const guess = guessLabel(line);
     let label = answers[i] ?? guess;
+    if (guess === 'tip' && label !== 'skip' && label !== 'do') label = 'tip';
     if (label !== 'do' && label !== 'wait' && guess === 'do' && COMMAND.test(line) && !OPTIONAL.test(line)) label = 'do';
-    if (onlyServes(line) && (label === 'do' || label === 'wait')) label = 'tip';
+    if (onlyServes(line)) label = 'tip';
     else if ((REHEAT.test(line) && FROM_COLD.test(line)) || (THAW.test(line) && settled.at(-1)?.label === 'storage')) label = 'storage';
     else if (ABOUT_TIME.test(line) && (label === 'do' || label === 'wait')) label = 'tip';
 
