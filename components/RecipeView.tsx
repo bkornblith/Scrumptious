@@ -6,11 +6,13 @@ import { forServings, ingredientsByStep } from '@/lib/amounts';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
 import { APP_NAME, duration, hostOf, pictureUrl } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
+import { recipeTable } from '@/lib/table';
 import { aroundTime } from '@/lib/times';
 import type { Ingredient, Note, NoteKind, Recipe } from '@/lib/types';
 import { BackLink } from './BackLink';
 import { ConfirmButton } from './ConfirmButton';
 import { useLibrary } from './Library';
+import { RecipeTable } from './RecipeTable';
 import { useRecipe } from './useRecipe';
 
 export function RecipeView({ id }: { id: string }) {
@@ -54,12 +56,21 @@ function Loaded({ recipe }: { recipe: Recipe }) {
     };
   }, [recipe]);
 
+  const table = useMemo(() => (settings.layout === 'table' ? recipeTable(recipe.steps, recipe.ingredients) : null), [recipe, settings.layout]);
+
   const doneCount = cook ? recipe.steps.filter((s) => cook.done[s.key]).length : 0;
   const allDone = doneCount === recipe.steps.length;
   const timers = cook ? recipe.steps.flatMap((s, i) => (cook.timers[s.key] ? [{ no: i + 1, end: cook.timers[s.key] }] : [])) : [];
   const elsewhere = recipes?.find((r) => r.id !== recipe.id && cooks[r.id] && hasTimerUp(cooks[r.id], now));
 
   const stop = () => setCook(recipe.id, null);
+  const servings = (
+    <div className="serves">
+      <button aria-label="Fewer servings" onClick={() => setServes(Math.max(1, serves - 1))}>−</button>
+      <span aria-live="polite">Serves {serves}</span>
+      <button aria-label="More servings" onClick={() => setServes(serves + 1)}>+</button>
+    </div>
+  );
 
   return (
     <main className="page full">
@@ -91,58 +102,93 @@ function Loaded({ recipe }: { recipe: Recipe }) {
         </dl>
       </header>
 
-      <div className="columns">
-        <section className="ingredients" aria-label="Ingredients">
+      {settings.layout === 'table' && !table && recipe.steps.length > 0 && (
+        <p className="small no-table">This recipe’s steps don’t fit a table, so it’s shown the traditional way.</p>
+      )}
+      {table ? (
+        <section className="table-view" aria-label="Recipe">
           {settings.pictures && recipe.picture && <img className="main-picture" src={pictureUrl(recipe.picture)} alt={recipe.title} />}
-          <div className="ingredients-bar">
-            <div className="serves">
-              <button aria-label="Fewer servings" onClick={() => setServes(Math.max(1, serves - 1))}>−</button>
-              <span aria-live="polite">Serves {serves}</span>
-              <button aria-label="More servings" onClick={() => setServes(serves + 1)}>+</button>
-            </div>
-          </div>
-          {ingredients.map((i, n) => (
-            <Fragment key={n}>
-              {i.section && i.section !== ingredients[n - 1]?.section && <h2 className="ingredient-section">{i.section}</h2>}
-              <div className="ingredient"><span>{i.amount}</span><span>{i.name}</span></div>
-            </Fragment>
-          ))}
-        </section>
-
-        <section className="steps" aria-label="Steps">
+          <div className="ingredients-bar">{servings}</div>
           <NoteGroup label="Make ahead" notes={ahead} place="before" />
-          {blocks.map((block) => (
-            <div key={block[0][0].step.key} className={block.length > 1 ? 'block together' : 'block'}>
-              {block.length > 1 && <div className="small together-label">At the same time</div>}
-              <div className="lanes">
-                {block.map((lane) => (
-                  <div key={lane[0].step.key} className="lane">
-                    {lane.map((placed) =>
-                      cook ? (
-                        <CookStep
-                          key={placed.step.key}
-                          placed={placed}
-                          tips={tipsOf(placed.step.key)}
-                          needs={needs.get(placed.step.key) ?? []}
-                          uses={uses[placed.index]}
-                          cook={cook}
-                          now={now}
-                          onChange={(change) => setCook(recipe.id, change)}
-                        />
-                      ) : (
-                        <ReadStep key={placed.step.key} placed={placed} tips={tipsOf(placed.step.key)} />
-                      ),
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-          {recipe.steps.length === 0 && <div className="muted">No steps yet.</div>}
+          <RecipeTable
+            table={table}
+            ingredients={ingredients}
+            stateOf={(index) => (cook ? cookState(cook, recipe.steps[index].key, needs.get(recipe.steps[index].key) ?? [], now) : '')}
+            hasTip={(index) => tipsOf(recipe.steps[index].key).length > 0}
+            step={(index, close) => {
+              const placed = { step: recipe.steps[index], index };
+              const { key } = placed.step;
+              if (!cook) return <ReadStep placed={placed} tips={tipsOf(key)} />;
+              return (
+                <CookStep
+                  placed={placed}
+                  tips={tipsOf(key)}
+                  needs={needs.get(key) ?? []}
+                  uses={uses[index]}
+                  cook={cook}
+                  now={now}
+                  onChange={(change) => {
+                    setCook(recipe.id, change);
+                    // Ticked off, so back to the table.
+                    if (!cook.done[key] && change(cook).done[key]) close();
+                  }}
+                />
+              );
+            }}
+          />
           <NoteGroup label="Tips" notes={tips} place="after" />
           <NoteGroup label="Storage" notes={storage} place="after" />
         </section>
-      </div>
+      ) : (
+        <div className="columns">
+          <section className="ingredients" aria-label="Ingredients">
+            {settings.pictures && recipe.picture && <img className="main-picture" src={pictureUrl(recipe.picture)} alt={recipe.title} />}
+            <div className="ingredients-bar">
+              {servings}
+            </div>
+            {ingredients.map((i, n) => (
+              <Fragment key={n}>
+                {i.section && i.section !== ingredients[n - 1]?.section && <h2 className="ingredient-section">{i.section}</h2>}
+                <div className="ingredient"><span>{i.amount}</span><span>{i.name}</span></div>
+              </Fragment>
+            ))}
+          </section>
+
+          <section className="steps" aria-label="Steps">
+            <NoteGroup label="Make ahead" notes={ahead} place="before" />
+            {blocks.map((block) => (
+              <div key={block[0][0].step.key} className={block.length > 1 ? 'block together' : 'block'}>
+                {block.length > 1 && <div className="small together-label">At the same time</div>}
+                <div className="lanes">
+                  {block.map((lane) => (
+                    <div key={lane[0].step.key} className="lane">
+                      {lane.map((placed) =>
+                        cook ? (
+                          <CookStep
+                            key={placed.step.key}
+                            placed={placed}
+                            tips={tipsOf(placed.step.key)}
+                            needs={needs.get(placed.step.key) ?? []}
+                            uses={uses[placed.index]}
+                            cook={cook}
+                            now={now}
+                            onChange={(change) => setCook(recipe.id, change)}
+                          />
+                        ) : (
+                          <ReadStep key={placed.step.key} placed={placed} tips={tipsOf(placed.step.key)} />
+                        ),
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {recipe.steps.length === 0 && <div className="muted">No steps yet.</div>}
+            <NoteGroup label="Tips" notes={tips} place="after" />
+            <NoteGroup label="Storage" notes={storage} place="after" />
+          </section>
+        </div>
+      )}
 
       {cook && (
         <div className="cook-bar">
@@ -198,6 +244,14 @@ function ReadStep({ placed: { step, index }, tips }: { placed: Placed; tips: Not
   );
 }
 
+/** Where a step stands while cooking. */
+function cookState(cook: Cook, key: number, needs: Placed[], now: number) {
+  const end = cook.timers[key] as number | undefined;
+  if (cook.done[key]) return 'done';
+  if (end !== undefined) return end <= now ? 'up' : 'running';
+  return needs.every((p) => cook.done[p.step.key]) ? 'ready' : 'waiting';
+}
+
 type CookStepProps = {
   placed: Placed;
   tips: Note[];
@@ -213,9 +267,8 @@ function CookStep({ placed, tips, needs, uses, cook, now, onChange }: CookStepPr
   const { step, index } = placed;
   const done = !!cook.done[step.key];
   const end = cook.timers[step.key] as number | undefined;
-  const ready = needs.every((p) => cook.done[p.step.key]);
   const up = end !== undefined && end <= now;
-  const state = done ? 'done' : up ? 'up' : end !== undefined ? 'running' : ready ? 'ready' : 'waiting';
+  const state = cookState(cook, step.key, needs, now);
   const amounts = uses.map((i) => `${i.amount} ${i.name.split(',')[0]}`.trim()).join(', ');
   const parts = aroundTime(step.text, step.minutes);
   const wait = step.handsOff && step.minutes > 0;
