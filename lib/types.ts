@@ -1,4 +1,15 @@
-export type Ingredient = { amount: string; name: string };
+export type Ingredient = {
+  /** Null when the recipe gives no number, as in "a pinch of salt". */
+  amount: number | null;
+  /** The upper end of a range such as "2 to 3". */
+  max?: number;
+  /** As the recipe gives it, in one spelling: "cup", "g", "clove". Empty for things simply counted. */
+  unit: string;
+  name: string;
+};
+
+export type Measurements = 'american' | 'international';
+export type Settings = { measurements: Measurements };
 
 /**
  * When a step can begin:

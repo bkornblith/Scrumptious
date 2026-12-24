@@ -5,11 +5,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api } from '@/lib/client/api';
 import { loadCooks, pruneCook, storeCooks, type Cook, type Cooks } from '@/lib/client/cooking';
 import { hostOf } from '@/lib/format';
-import type { Recipe, RecipeInput, RecipeSummary } from '@/lib/types';
+import type { Recipe, RecipeInput, RecipeSummary, Settings } from '@/lib/types';
 
-export type SortKey = 'title' | 'category' | 'minutes';
-export type View = { query: string; category: string; maxMinutes: number; source: string; sort: SortKey; direction: 1 | -1 };
-export const EVERYTHING: View = { query: '', category: '', maxMinutes: 0, source: '', sort: 'title', direction: 1 };
+export type SortKey = 'title' | 'category' | 'source' | 'minutes';
+export type View = { query: string; categories: string[]; maxMinutes: number; sources: string[]; sort: SortKey; direction: 1 | -1 };
+export const EVERYTHING: View = { query: '', categories: [], maxMinutes: 0, sources: [], sort: 'title', direction: 1 };
 
 export type Progress = { host: string; stage: string; fraction: number };
 
@@ -32,6 +32,8 @@ type Library = {
   /** Pass a function to change the latest progress, however quickly taps follow each other. */
   setCook: (id: string, change: Cook | null | ((cook: Cook) => Cook)) => void;
   now: number;
+  settings: Settings;
+  setSettings: (settings: Settings) => void;
 };
 
 const Context = createContext<Library | null>(null);
@@ -41,6 +43,8 @@ export function useLibrary(): Library {
   if (!library) throw new Error('useLibrary needs a LibraryProvider above it');
   return library;
 }
+
+const SETTINGS = 'scrumptious.settings';
 
 const summary = (r: Recipe): RecipeSummary => ({
   id: r.id, title: r.title, category: r.category, minutes: r.minutes, source: r.source, link: r.link,
@@ -58,6 +62,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [cooks, setCooks] = useState<Cooks>({});
   const [now, setNow] = useState(0);
   const [toast, setToast] = useState('');
+  const [settings, showSettings] = useState<Settings>({ measurements: 'american' });
   const busy = useRef(false);
 
   const reload = useCallback(() => {
@@ -65,6 +70,33 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     api.list().then(setRecipes, (e: Error) => setLoadError(e.message));
   }, []);
   useEffect(reload, [reload]);
+
+  // The last known settings show at once, then the saved ones, which every device shares.
+  const keepSettings = useCallback((next: Settings) => {
+    showSettings(next);
+    try {
+      localStorage.setItem(SETTINGS, JSON.stringify(next));
+    } catch {
+      // Private windows can refuse storage.
+    }
+  }, []);
+  useEffect(() => {
+    try {
+      const last = JSON.parse(localStorage.getItem(SETTINGS) ?? 'null') as Settings | null;
+      if (last?.measurements) showSettings(last);
+    } catch {
+      // Nothing usable was kept.
+    }
+    api.settings().then(keepSettings, () => {}); // The last known ones will do.
+  }, [keepSettings]);
+  const setSettings = useCallback((next: Settings) => {
+    const before = settings;
+    keepSettings(next);
+    api.saveSettings(next).catch((e: Error) => {
+      keepSettings(before);
+      setToast(e.message);
+    });
+  }, [settings, keepSettings]);
 
   useEffect(() => {
     setNow(Date.now());
@@ -161,8 +193,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const library = useMemo<Library>(() => ({
     recipes, loadError, reload, view, setView, open, opened: (id) => cache[id], save, remove,
-    importing, importError, importLink, clearImportError: () => setImportError(null), cooks, setCook, now,
-  }), [recipes, loadError, reload, view, setView, open, cache, save, remove, importing, importError, importLink, cooks, setCook, now]);
+    importing, importError, importLink, clearImportError: () => setImportError(null), cooks, setCook, now, settings, setSettings,
+  }), [recipes, loadError, reload, view, setView, open, cache, save, remove, importing, importError, importLink, cooks, setCook, now, settings, setSettings]);
 
   return (
     <Context.Provider value={library}>

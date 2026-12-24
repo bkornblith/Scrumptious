@@ -8,7 +8,7 @@ import { fakeR2 } from '../e2e/fake-r2.mjs';
 import { cleanRecipe, RecipeBook } from '@/lib/server/recipes';
 import { FileStorage, R2Storage, type Storage } from '@/lib/server/storage';
 
-const recipe = (title: string) => cleanRecipe({ title, ingredients: [{ amount: '1', name: 'egg' }], steps: [{ key: 1, text: 'Cook.' }] });
+const recipe = (title: string) => cleanRecipe({ title, ingredients: [{ amount: 1, unit: '', name: 'egg' }], steps: [{ key: 1, text: 'Cook.' }] });
 let server: Server;
 let folder: string;
 let r2: Storage;
@@ -36,6 +36,17 @@ describe.each([['R2', () => r2], ['files', () => new FileStorage(folder)]])('rec
     expect(await book.list()).toEqual([]);
     await expect(book.get(a.id)).rejects.toThrow('isn’t here');
     await expect(book.get('../../index')).rejects.toThrow('isn’t here');
+  });
+  it('reads recipes saved when amounts were text', async () => {
+    const store = make();
+    const old = { ...recipe('Old'), id: 'old-recipe', ingredients: [{ amount: '1 1/2 cups', name: 'flour, sifted' }, { amount: 'a pinch', name: 'salt' }, { amount: '', name: 'Pepper to taste' }] };
+    await store.put('recipes/old-recipe.json', JSON.stringify(old), 'application/json');
+    const book = new RecipeBook(store);
+    const read = await book.get('old-recipe');
+    expect(read.ingredients).toEqual([{ amount: 1.5, unit: 'cup', name: 'flour, sifted' }, { amount: null, unit: 'pinch', name: 'salt' }, { amount: null, unit: '', name: 'Pepper to taste' }]);
+    await book.save(cleanRecipe(read), read.id);
+    expect(await book.get('old-recipe')).toEqual(read);
+    await book.remove(read.id);
   });
   it('deletes pictures that are no longer used', async () => {
     const store = make();

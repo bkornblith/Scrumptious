@@ -10,7 +10,7 @@ Scrumptious is for people who like to cook and are tired of hunting for recipes 
 - Imports a recipe when you paste its link: ingredients, steps, pictures and times
 - Shows steps that happen at the same time side by side
 - Cooking mode: confirm each step as you finish it, with timers for the hands-off ones
-- Scales servings and switches between cups and grams
+- Scales servings, and shows amounts in American or International measurements
 
 ## Run it
 

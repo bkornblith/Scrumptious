@@ -1,35 +1,41 @@
-import type { Ingredient } from './types';
-
-export type UnitMode = 'written' | 'cups' | 'grams';
+import type { Ingredient, Measurements } from './types';
 
 const GLYPHS: Record<string, string> = {
   '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8', '⅕': '1/5', '⅖': '2/5', '⅗': '3/5', '⅘': '4/5', '⅙': '1/6', '⅚': '5/6',
 };
 const GLYPH_RE = new RegExp(`[${Object.keys(GLYPHS).join('')}]`, 'g');
-const TO_GLYPH = Object.fromEntries(Object.entries(GLYPHS).map(([glyph, plain]) => [plain, glyph]));
 
-const UNITS: Record<string, string> = {};
-for (const [unit, names] of Object.entries({
-  cup: 'cup cups c',
-  tbsp: 'tbsp tbsps tbs tablespoon tablespoons',
-  tsp: 'tsp tsps teaspoon teaspoons',
-  g: 'g gr gram grams gramme grammes',
-  kg: 'kg kgs kilogram kilograms kilo kilos',
-  ml: 'ml mls milliliter milliliters millilitre millilitres',
-  l: 'l liter liters litre litres',
-  oz: 'oz ounce ounces',
-  lb: 'lb lbs pound pounds',
-  pint: 'pint pints pt',
-  quart: 'quart quarts qt',
-})) {
-  for (const name of names.split(' ')) UNITS[name] = unit;
-}
-UNITS['fl oz'] = UNITS['fl. oz'] = 'fl oz';
+const METRIC = /^(g|kg|ml|cl|dl|l)$/;
+const spellings = (units: Record<string, string>) =>
+  Object.fromEntries(Object.entries(units).flatMap(([unit, others]) => [unit, ...others.split(' ')].map((name) => [name, unit])));
 
-export const unitOf = (word: string): string | undefined => {
-  const plain = word.replace(/\.$/, '');
-  return plain === 'T' ? 'tbsp' : UNITS[plain.toLowerCase()];
+/** Units that measure, by every spelling recipes use. */
+const MEASURES: Record<string, string> = {
+  ...spellings({
+    cup: 'cups c', tbsp: 'tbsps tbs tablespoon tablespoons', tsp: 'tsps teaspoon teaspoons',
+    g: 'gr gram grams gramme grammes', kg: 'kgs kilogram kilograms kilo kilos',
+    ml: 'mls milliliter milliliters millilitre millilitres', cl: 'centiliter centiliters centilitre centilitres', dl: 'deciliter deciliters decilitre decilitres', l: 'liter liters litre litres',
+    oz: 'ounce ounces', lb: 'lbs pound pounds', pint: 'pints pt', quart: 'quarts qt',
+  }),
+  'fl oz': 'fl oz', 'fl. oz': 'fl oz',
 };
+/** Units that count: cloves of garlic, cans of tomatoes. */
+const COUNTS = spellings({
+  clove: 'cloves', slice: 'slices', sprig: 'sprigs', stick: 'sticks', stalk: 'stalks', head: 'heads', bunch: 'bunches', pinch: 'pinches', dash: 'dashes', handful: 'handfuls',
+  can: 'cans', tin: 'tins', jar: 'jars', package: 'packages', packet: 'packets', piece: 'pieces',
+});
+const PLURALS = Object.fromEntries(
+  [...Object.entries(COUNTS), ['cups', 'cup'], ['pints', 'pint'], ['quarts', 'quart']].filter(([name, unit]) => name !== unit).map(([name, unit]) => [unit, name]),
+);
+/** What the recipe form suggests. */
+export const UNIT_NAMES = [...new Set([...Object.values(MEASURES), ...Object.values(COUNTS)])];
+
+const known = (word: string, units: Record<string, string>): string | undefined => {
+  const plain = word.trim().replace(/\.$/, '');
+  return units === MEASURES && plain === 'T' ? 'tbsp' : units[plain.toLowerCase()];
+};
+export const measureOf = (word: string) => known(word, MEASURES);
+export const unitOf = (word: string) => measureOf(word) ?? known(word, COUNTS);
 
 export const NUMBER = String.raw`(?:\d+\s+\d+\/\d+|\d+\/\d+|\d*\.?\d+)`;
 export const RANGE = String.raw`(${NUMBER})(?:\s*(?:-|–|—|to|or)\s*(${NUMBER}))?`;
@@ -44,41 +50,51 @@ const toNumber = (text: string) =>
     return sum + (bottom === undefined ? top : top / bottom);
   }, 0);
 
-type Quantity = { low: number; high?: number; unit: string; rest: string };
+export type Quantity = Pick<Ingredient, 'amount' | 'max'>;
 
-function read(text: string): Quantity | null {
+export function quantity(low: unknown, high?: unknown): Quantity {
+  const valid = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
+  if (!valid(low)) return { amount: null };
+  return valid(high) && high > low ? { amount: low, max: high } : { amount: low };
+}
+
+/** Reads the number, or range, that a text starts with, and what follows it. */
+export function readQuantity(text: string): (Quantity & { rest: string }) | null {
   const m = text.match(new RegExp(`^${RANGE}\\s*(.*)$`));
-  if (!m || /^[,.\d/]/.test(m[3])) return null;
-  const low = toNumber(m[1]);
-  const high = m[2] ? toNumber(m[2]) : undefined;
-  if (!Number.isFinite(low) || (high !== undefined && !Number.isFinite(high))) return null;
-  const unit = unitOf(m[3]);
-  return { low, high, unit: unit ?? '', rest: unit ? '' : m[3] };
+  // "1,5" and "2%" are not amounts this can read.
+  if (!m || /^[,.\d/%°-]/.test(m[3])) return null;
+  const found = quantity(toNumber(m[1]), m[2] ? toNumber(m[2]) : undefined);
+  return found.amount === null ? null : { ...found, rest: m[3] };
 }
 
-const STEPS: [number, string][] = [[0, ''], [1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [3 / 8, '⅜'], [1 / 2, '½'], [5 / 8, '⅝'], [2 / 3, '⅔'], [3 / 4, '¾'], [7 / 8, '⅞'], [1, '']];
+const FRACTIONS: [number, string][] = [[0, ''], [1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [3 / 8, '⅜'], [1 / 2, '½'], [5 / 8, '⅝'], [2 / 3, '⅔'], [3 / 4, '¾'], [7 / 8, '⅞'], [1, '']];
 
-function kitchenFraction(q: number): string {
-  let whole = Math.floor(q);
+// Measuring cups come in quarters and thirds.
+const CUP_FRACTIONS = FRACTIONS.filter(([n]) => Number.isInteger(n * 4) || Number.isInteger(n * 3));
+
+/** The nearest amount a kitchen can measure, and how far off it is. */
+function kitchenFraction(q: number, fractions = FRACTIONS): { text: string; off: number } {
+  const whole = Math.floor(q);
   const rest = q - whole;
-  const nearest = STEPS.reduce((a, b) => (Math.abs(b[0] - rest) < Math.abs(a[0] - rest) ? b : a));
-  if (nearest[0] === 1) whole += 1;
-  return `${whole || ''}${nearest[1]}` || '⅛';
+  const nearest = fractions.reduce((a, b) => (Math.abs(b[0] - rest) < Math.abs(a[0] - rest) ? b : a));
+  return { text: `${whole + Math.floor(nearest[0]) || ''}${nearest[1]}` || '⅛', off: Math.abs(nearest[0] - rest) };
 }
 
-function number(q: number, unit: string): string {
-  if (unit === 'g' || unit === 'ml') return String(q >= 50 ? Math.round(q / 5) * 5 : Math.max(1, Math.round(q)));
-  if (unit === 'kg' || unit === 'l') return String(Math.round(q * 100) / 100);
-  return kitchenFraction(q);
+/** Amounts from the recipe are shown exactly; ones worked out for other servings are rounded to something measurable. */
+function number(q: number, unit: string, exact: boolean): string {
+  const decimal = String(Math.round(q * 1000) / 1000);
+  if (METRIC.test(unit)) {
+    if (exact) return decimal;
+    if (unit === 'g' || unit === 'ml') return String(q >= 50 ? Math.round(q / 5) * 5 : Math.max(1, Math.round(q)));
+    return String(Math.round(q * 100) / 100);
+  }
+  const { text, off } = kitchenFraction(q, unit === 'cup' && !exact && q >= 0.2 ? CUP_FRACTIONS : FRACTIONS);
+  return exact && off > 0.005 ? decimal : text;
 }
 
-function write({ low, high, unit, rest }: Quantity): string {
-  const from = number(low, unit);
-  const to = high === undefined ? from : number(high, unit);
-  const count = from === to ? from : `${from}–${to}`;
-  const many = (high ?? low) > 1.05;
-  const label = unit ? (many && /^(cup|pint|quart)$/.test(unit) ? `${unit}s` : unit) : rest;
-  return label.startsWith('-') ? count + label : `${count} ${label}`.trim();
+export function amountText({ amount, max }: Quantity, unit: string, exact = true): string {
+  const [from, to] = [amount, max ?? amount].map((n) => (n === null ? '' : number(n, unit, exact)));
+  return from === to ? from : `${from}–${to}`;
 }
 
 // Grams in one US cup, for the ways things are usually prepared. The first match
@@ -86,10 +102,12 @@ function write({ low, high, unit, rest }: Quantity): string {
 const LIQUID = 'liquid';
 const DENSITY: [RegExp, number | typeof LIQUID][] = [
   [/sugar snap/, 100], [/cream of tartar/, 170], [/milk powder|powdered milk/, 120], [/milk chocolate/, 170], [/condensed milk/, 305],
-  [/\b(stock|broth|bouillon|buttermilk|vinegar|extract|passata)\b/, LIQUID], [/(coconut|almond|rice|oat|soy|soya) (milk|cream|water|oil)/, LIQUID],
+  [/\b(powder|cubes?|granules)\b.*\b(stock|broth|bouillon)\b|\b(stock|broth|bouillon) (powder|cubes?|granules)/, 110],
+  [/\b(stock|broth|bouillon|buttermilk|vinegar|extract|passata|oil|juice|cider|sauce|mirin|sake)\b|(rice|shaoxing) wine/, LIQUID], [/(coconut|almond|rice|oat|soy|soya) (milk|cream|water|oil)/, LIQUID],
   [/powdered sugar|icing sugar|confectioners/, 120], [/brown sugar|muscovado/, 213], [/sugar/, 200],
   [/almond flour|ground almond|almond meal/, 96], [/coconut flour/, 112], [/flour/, 125], [/cocoa|cacao powder/, 85],
   [/corn ?starch|cornflour|potato starch|tapioca/, 128], [/corn ?meal|polenta/, 145], [/semolina/, 167],
+  [/(chicken|duck|goose|beef|pork|bacon) (fat|grease)|tallow|dripping|schmaltz/, 205], [/butter ?beans/, 180],
   [/(peanut|almond|cashew|nut) butter|tahini/, 250], [/\bbutter\b|margarine|shortening|\bghee\b|\blard\b/, 227],
   [/honey|syrup|molasses|treacle|\bjams?\b|marmalade/, 330], [/nutella|hazelnut spread/, 300],
   [/chocolate/, 170],
@@ -112,100 +130,108 @@ const DENSITY: [RegExp, number | typeof LIQUID][] = [
   [/(bell|red|green|yellow) pepper|capsicum/, 150], [/\bcorn\b|sweetcorn/, 165], [/olives|capers/, 135],
   [/\b(milk|water|oil|juice|cream|wine|beer|sauce|coffee|tea|eggs?|egg whites?)\b/, LIQUID],
 ];
-/** Things people buy and use by weight, where cups would mean nothing. */
-const BY_WEIGHT = /\b(beef|pork|chicken|turkey|lamb|veal|duck|bacon|ham|sausages?|mince|steaks?|prosciutto|pancetta|chorizo|salami|fish|salmon|tuna|cod|haddock|prawns?|shrimps?|scallops?|mussels|squid|tofu|tempeh|spaghetti|linguine|tagliatelle|fettuccine|noodles?|lasagn[ea]|pasta|dough|pastry)\b/;
+/** Things bought and used by weight, where cups would mean nothing. */
+const BY_WEIGHT = /\b(beef|pork|chicken|turkey|lamb|veal|duck|bacon|ham|sausages?|mince|steaks?|prosciutto|pancetta|chorizo|salami|fish|salmon|tuna|cod|haddock|prawns?|shrimps?|scallops?|mussels|squid|tofu|tempeh|spaghetti|linguine|tagliatelle|fettuccine|noodles?|lasagn[ea]|pasta|dough|pastry|tortillas?|bread(?! ?crumb| flour))\b/;
+/** "Chicken powder" and "pasta water" aren't chicken or pasta. */
+const MADE_FROM = /\b(stock|broth|bouillon|sauce|water|powder|fat|grease|tallow|dripping|seasoning|rub|spice|paste)\b/;
 const USUAL = 150; // Close enough for most chopped things that aren't listed.
 
-function densityOf(name: string): { grams: number | typeof LIQUID; sure: boolean; byWeight: boolean } {
-  const plain = name.toLowerCase();
-  const isLiquid = /\b(stock|broth|bouillon|sauce)\b/.test(plain);
-  if (!isLiquid && BY_WEIGHT.test(plain)) return { grams: 140, sure: false, byWeight: true };
-  const grams = DENSITY.find(([re]) => re.test(plain))?.[1];
-  return { grams: grams ?? USUAL, sure: grams !== undefined, byWeight: false };
-}
-
-const times = (q: Quantity, factor: number, unit = q.unit): Quantity => ({
-  ...q, unit, low: q.low * factor, high: q.high === undefined ? undefined : q.high * factor,
-});
-
-const METRIC = /^(g|kg|ml|l)$/;
 const IN_GRAMS: Record<string, number> = { g: 1, kg: 1000, oz: 28.35, lb: 453.6 };
-const IN_ML: Record<string, number> = { ml: 1, l: 1000, 'fl oz': 29.57, pint: 480, quart: 960 };
+const IN_ML: Record<string, number> = { ml: 1, cl: 10, dl: 100, l: 1000, cup: 240, 'fl oz': 29.57, pint: 480, quart: 960 };
 
-/** Amounts worked out from a typical weight, not one known for this ingredient, are marked with "~". */
-const show = (q: Quantity, sure: boolean) => (sure ? '' : '~') + write(q);
+/** Which measurements a unit belongs to. Spoons are used in both. */
+const systemOf = (unit: string): Measurements | undefined =>
+  METRIC.test(unit) ? 'international' : IN_GRAMS[unit] || IN_ML[unit] ? 'american' : undefined;
 
-function inMetric(q: Quantity, name: string): string {
-  if (METRIC.test(q.unit)) return write(q);
-  if (IN_GRAMS[q.unit]) return write(times(q, IN_GRAMS[q.unit], 'g'));
-  if (IN_ML[q.unit]) return write(times(q, IN_ML[q.unit], 'ml'));
-  if (q.unit !== 'cup') return write(q);
-  const { grams, sure } = densityOf(name);
-  return grams === LIQUID ? write(times(q, 240, 'ml')) : show(times(q, grams, 'g'), sure);
-}
+type Measure = Quantity & { unit: string; exact: boolean; /** Worked out from a usual weight, not one known for this ingredient. */ guess?: boolean };
 
-const roundTo = (q: Quantity, part: number): Quantity => {
+const times = <T extends Quantity>(q: T, factor: number): T =>
+  q.amount === null ? q : { ...q, amount: q.amount * factor, ...(q.max !== undefined && { max: q.max * factor }) };
+const roundTo = <T extends Quantity>(q: T, part: number): T => {
   const near = (n: number) => Math.max(part, Math.round(n / part) * part);
-  return { ...q, low: near(q.low), high: q.high === undefined ? undefined : near(q.high) };
+  return q.amount === null ? q : { ...q, amount: near(q.amount), ...(q.max !== undefined && { max: near(q.max) }) };
 };
 
-function inCups(q: Quantity, name: string): string {
-  const { grams, sure, byWeight } = densityOf(name);
-  const weight = IN_GRAMS[q.unit];
-  const volume = IN_ML[q.unit];
-  if (!weight && !volume) return write(q);
-  if (weight && byWeight) {
-    if (!METRIC.test(q.unit)) return write(q);
-    const ounces = times(q, weight / 28.35, 'oz');
-    return write(ounces.low >= 15.5 ? times(ounces, 1 / 16, 'lb') : roundTo(ounces, 0.5));
+function toAmerican(q: Measure, name: string, weigh: boolean): Measure {
+  const plain = name.toLowerCase();
+  const grams = IN_GRAMS[q.unit];
+  if (grams && (weigh || (BY_WEIGHT.test(plain) && !MADE_FROM.test(plain)))) {
+    const ounces = times(q, grams / 28.35);
+    return ounces.amount! >= 15.5 ? { ...times(ounces, 1 / 16), unit: 'lb' } : { ...roundTo(ounces, 0.5), unit: 'oz' };
   }
-  const cups = times(q, volume ? volume / 240 : weight / (grams === LIQUID ? 240 : grams), 'cup');
-  const known = sure || !!volume;
-  if (cups.low >= 0.22) return show(cups, known);
-  if (cups.low * 16 >= 0.9) return show(roundTo(times(cups, 16, 'tbsp'), 0.5), known);
-  return show(roundTo(times(cups, 48, 'tsp'), 0.25), known);
+  if (weigh) return { ...roundTo(times(q, IN_ML[q.unit] / 29.57), 0.5), unit: 'fl oz' };
+  const density = grams ? DENSITY.find(([re]) => re.test(plain))?.[1] : LIQUID;
+  const inCup = density === LIQUID ? 240 : (density ?? USUAL);
+  const cups = { ...times(q, (grams ?? IN_ML[q.unit]) / inCup), guess: density === undefined };
+  if (cups.amount! >= 0.2) return { ...cups, unit: 'cup' };
+  if (cups.amount! * 16 >= 0.9) return { ...roundTo(times(cups, 16), 0.5), unit: 'tbsp' };
+  return { ...roundTo(times(cups, 48), 0.25), unit: 'tsp' };
 }
+
+function toInternational(q: Measure, name: string): Measure {
+  const density = q.unit === 'cup' ? DENSITY.find(([re]) => re.test(name.toLowerCase()))?.[1] : undefined;
+  const solid = q.unit === 'cup' && density !== LIQUID;
+  const small = solid
+    ? { ...times(q, density ?? USUAL), unit: 'g', guess: density === undefined }
+    : IN_GRAMS[q.unit] ? { ...times(q, IN_GRAMS[q.unit]), unit: 'g' } : { ...times(q, IN_ML[q.unit]), unit: 'ml' };
+  return small.amount! >= 1000 ? { ...times(small, 1 / 1000), unit: small.unit === 'g' ? 'kg' : 'l' } : small;
+}
+
+/** `weigh` keeps weights as weights, for the size of a can or of each piece. */
+function convert(q: Measure, name: string, to: Measurements, weigh = false): Measure {
+  const from = systemOf(q.unit);
+  if (q.amount === null || !from || from === to) return q;
+  return { ...(to === 'american' ? toAmerican(q, name, weigh) : toInternational(q, name)), exact: false };
+}
+
+function write(q: Measure): string {
+  const many = (q.max ?? q.amount ?? 0) > 1.05;
+  return `${q.guess ? '~' : ''}${amountText(q, q.unit, q.exact)} ${many ? (PLURALS[q.unit] ?? q.unit) : q.unit}`.trim();
+}
+
+const NOTE = /\s*\(([^()]*)\)(?=,|$)/;
+const MEASURE_RE = new RegExp(`${RANGE}[\\s-]*(fl\\.? oz|[a-zA-Z]+)\\b`, 'g');
 
 /**
- * An ingredient's amount, scaled to the servings and shown in the units asked
- * for. Text that isn't a quantity ("a pinch") comes back unchanged.
+ * An ingredient as shown for some number of servings, in the chosen measurements.
+ * What the recipe itself says always beats a conversion, so "1 cup flour (125 g)"
+ * is 1 cup or 125 g. The size in "2 cans tomatoes (400 g)" stays the size of one can.
  */
-export function amountFor({ amount, name }: Ingredient, scale: number, mode: UnitMode): string {
-  const text = plainFractions(amount);
-  if (mode === 'written' && scale === 1) {
-    return text.replace(/(?:(\d+) )?\b(\d\/\d)\b/g, (all, whole = '', f) => (TO_GLYPH[f] ? whole + TO_GLYPH[f] : all));
+export function forServings({ amount, max, unit, name }: Ingredient, scale: number, to: Measurements): { amount: string; name: string } {
+  const exact = scale === 1;
+  const scaled = (q: Quantity, u: string): Measure => ({ ...times(quantity(q.amount, q.max), scale), unit: u, exact });
+  const main = scaled({ amount, max }, unit);
+  const [whole, note = ''] = name.match(NOTE) ?? [''];
+  const measures = [...note.matchAll(MEASURE_RE)].flatMap(([, low, high, word]) => {
+    const u = measureOf(word);
+    return u ? [{ ...quantity(toNumber(low), high ? toNumber(high) : undefined), unit: u }] : [];
+  });
+  if (!measures.length) return { amount: write(convert(main, name, to)), name };
+
+  const extra = /^plus\b/i.test(note);
+  if (measureOf(unit) && !extra && !/\beach\b/i.test(note)) {
+    // The note gives the same amount again.
+    const own = systemOf(unit) !== undefined && systemOf(unit) !== to ? measures.find((m) => systemOf(m.unit) === to) : undefined;
+    return { amount: write(own ? scaled(own, own.unit) : convert(main, name, to)), name: name.replace(whole, '') };
   }
-
-  const parts = text.split(/\s+(?:plus|\+)\s+/);
-  if (parts.length > 1) return parts.map((part) => amountFor({ amount: part, name }, scale, mode)).join(' + ');
-
-  // "1 cup (125 g)" gives the same amount twice; a weight from the recipe beats one worked out here.
-  const pair = text.match(/^(.*?)\s*\(([^()]*)\)$/);
-  const second = pair && read(pair[2]);
-  const both = pair && second?.unit ? { first: read(pair[1]), second } : null;
-  const scaled = (q: Quantity) => times(q, scale);
-
-  if (both?.first) {
-    const { first } = both;
-    if (mode === 'written') return `${write(scaled(first))} (${write(scaled(both.second))})`;
-    const wantMetric = mode === 'grams';
-    const pick = [first, both.second].find((q) => METRIC.test(q.unit) === wantMetric) ?? first;
-    return wantMetric ? inMetric(scaled(pick), name) : inCups(scaled(pick), name);
-  }
-
-  const q = read(text);
-  if (!q) return amount;
-  const result = scaled(q);
-  return mode === 'grams' ? inMetric(result, name) : mode === 'cups' ? inCups(result, name) : write(result);
+  const rewritten = note.replace(MEASURE_RE, (all, low, high, word) => {
+    const u = measureOf(word);
+    if (!u) return all;
+    const q = { ...quantity(toNumber(low), high ? toNumber(high) : undefined), unit: u, exact: true };
+    const shown = extra ? times({ ...q, exact }, scale) : q;
+    const result = convert(shown, name, to, !extra);
+    return result === q ? all : write(result);
+  });
+  return { amount: write(convert(main, name, to)), name: name.replace(whole, ` (${rewritten})`) };
 }
 
-const mainName = (i: Ingredient) =>
+const mainName = (i: { name: string }) =>
   i.name.split(',')[0].toLowerCase().replace(/\([^)]*\)/g, '').replace(/ (cloves|leaves|sprigs|extract)$/, '').trim();
 
 /** The ingredients a step mentions, so cooking can show them beside it. */
-export function ingredientsIn(step: string, list: Ingredient[]): Ingredient[] {
+export function ingredientsIn<T extends { name: string }>(step: string, list: T[]): T[] {
   let text = ` ${step.toLowerCase()} `;
-  const hits = new Set<Ingredient>();
+  const hits = new Set<T>();
   const find = (word: string) => {
     if (word.length < 3) return null;
     const re = new RegExp(`\\b${word.replace(/s$/, '').replace(/[^a-z ]/g, '.')}(?:e?s)?\\b`, 'g');
