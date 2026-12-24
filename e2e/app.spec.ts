@@ -32,10 +32,13 @@ test('needs the password', async ({ page, request }) => {
   await expect(page).toHaveURL('/recipes/new');
 });
 
+const showPictures = (page: Page) => page.request.put('/api/settings', { data: { pictures: true } });
+
 test.describe('signed in', () => {
   test.beforeEach(async ({ page }) => {
     await page.request.post('/api/login', { data: { name: 'Ben', password: 'correct horse' } });
     await clear(page);
+    await page.request.put('/api/settings', { data: {} });
     await page.goto('/');
     await expect(page.getByText('No recipes yet')).toBeVisible();
   });
@@ -46,6 +49,10 @@ test.describe('signed in', () => {
     await expect(page.getByRole('link', { name: 'One Pan Plenty' })).toHaveAttribute('href', `${SITE}/moved`);
     const sections = page.getByRole('region', { name: 'Ingredients' }).getByRole('heading');
     await expect(sections).toHaveText(['For the rice', 'For the curry']);
+    // Pictures are saved, but only shown to those who ask for them.
+    await expect(page.locator('main img')).toHaveCount(0);
+    await showPictures(page);
+    await page.reload();
     await expect(page.getByRole('img', { name: 'Coconut chickpea curry' })).toHaveJSProperty('naturalWidth', 800);
     await expect(page.getByText('At the same time')).toBeVisible();
     // Storage isn't a step, and neither is "Enjoy!".
@@ -206,6 +213,8 @@ test.describe('signed in', () => {
     await expect(page.getByText('Grandma')).toBeVisible();
     await expect(page.getByText('2½ cups')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Ingredients' })).toHaveText(/rice.*Topping.*beans/s);
+    await showPictures(page);
+    await page.reload();
     await expect(page.getByRole('img', { name: 'Step 2' })).toHaveJSProperty('naturalWidth', 1200);
 
     await page.getByRole('link', { name: 'Edit' }).click();
@@ -325,6 +334,10 @@ test.describe('signed in', () => {
     const saved = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
     await page.getByLabel('International').check();
     await saved;
+    await expect(page.getByLabel('No pictures')).toBeChecked();
+    const savedToo = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
+    await page.getByLabel('Show pictures').check();
+    expect(await (await savedToo).json()).toEqual({ measurements: 'international', pictures: true });
     // Another device, which has nothing kept in its browser, gets the same setting.
     await page.evaluate(() => localStorage.clear());
     await page.goto(`/recipes/${id}`);
@@ -368,7 +381,7 @@ test.describe('signed in', () => {
     expect((await device.get('/api/users')).status()).toBe(403);
     expect((await device.post('/api/users', { data: { name: 'Eve', password: 'long enough' } })).status()).toBe(403);
     await device.put('/api/settings', { data: { measurements: 'international' } });
-    expect(await (await page.request.get('/api/settings')).json()).toEqual({ measurements: 'american' });
+    expect(await (await page.request.get('/api/settings')).json()).toEqual({ measurements: 'american', pictures: false });
 
     // A new password from Ben signs her out.
     await anna.getByRole('button', { name: 'Set password' }).click();
