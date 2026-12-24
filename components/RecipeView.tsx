@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { forServings, ingredientsByStep } from '@/lib/amounts';
-import { hasTimerUp, minutesLeft, toggleStep, type Cook } from '@/lib/client/cooking';
+import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
 import { APP_NAME, duration, hostOf, pictureUrl } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
+import { aroundTime } from '@/lib/times';
 import type { Ingredient, Note, NoteKind, Recipe } from '@/lib/types';
 import { BackLink } from './BackLink';
 import { ConfirmButton } from './ConfirmButton';
@@ -157,8 +158,6 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   );
 }
 
-const lengthOf = ({ step }: Placed) => (step.minutes ? duration(step.minutes) + (step.handsOff ? ', hands-off' : '') : '');
-
 function StepPicture({ placed: { step, index } }: { placed: Placed }) {
   return step.picture ? <img className="step-picture" src={pictureUrl(step.picture)} alt={`Step ${index + 1}`} loading="lazy" /> : null;
 }
@@ -177,16 +176,20 @@ function Tips({ tips }: { tips: Note[] }) {
   return tips.map((t, i) => <div key={i} className="tip"><span className="note-label">Tip</span> {t.text}</div>);
 }
 
-function ReadStep({ placed, tips }: { placed: Placed; tips: Note[] }) {
-  const length = lengthOf(placed);
+/** The time a step takes stands out in its sentence. It is only written below when the sentence doesn't say it. */
+function ReadStep({ placed: { step, index }, tips }: { placed: Placed; tips: Note[] }) {
+  const parts = aroundTime(step.text, step.minutes);
   return (
     <div className="step">
       <div className="step-body">
-        <div className="step-line"><span className="step-no">{placed.index + 1}</span><span className="step-text">{placed.step.text}</span></div>
-        {length && <div className="step-note">{length}</div>}
+        <div className="step-line">
+          <span className="step-no">{index + 1}</span>
+          <span className="step-text">{parts ? <>{parts[0]}<strong>{parts[1]}</strong>{parts[2]}</> : step.text}</span>
+        </div>
+        {step.minutes > 0 && !parts && <div className="step-note">{duration(step.minutes)}</div>}
         <Tips tips={tips} />
       </div>
-      <StepPicture placed={placed} />
+      <StepPicture placed={{ step, index }} />
     </div>
   );
 }
@@ -201,7 +204,7 @@ type CookStepProps = {
   onChange: (change: (cook: Cook) => Cook) => void;
 };
 
-/** A step keeps its height in every state, so ticking one never moves the others. */
+/** A step keeps its height in every state, so ticking one or starting a timer never moves the others. */
 function CookStep({ placed, tips, needs, uses, cook, now, onChange }: CookStepProps) {
   const { step, index } = placed;
   const done = !!cook.done[step.key];
@@ -210,36 +213,50 @@ function CookStep({ placed, tips, needs, uses, cook, now, onChange }: CookStepPr
   const up = end !== undefined && end <= now;
   const state = done ? 'done' : up ? 'up' : end !== undefined ? 'running' : ready ? 'ready' : 'waiting';
   const amounts = uses.map((i) => `${i.amount} ${i.name.split(',')[0]}`.trim()).join(', ');
-  const timed = step.handsOff && step.minutes > 0;
+  const parts = aroundTime(step.text, step.minutes);
+  const wait = step.handsOff && step.minutes > 0;
+  const left = end === undefined ? '' : up ? 'Time’s up' : `${minutesLeft(end, now)} min left`;
+  const tapTimer = () => onChange((c) => toggleTimer(c, step));
+  const textId = `step-${step.key}`;
 
-  const note = state === 'up' ? 'Time’s up, check it' : state === 'running' ? `${minutesLeft(end ?? 0, now)} min left` : lengthOf(placed);
+  // Work you stand over has its timer in the sentence, for those who want one. A wait has a button below.
+  const inlineTimer = (label: string) =>
+    done ? label : (
+      <button className={end === undefined ? 'inline-timer' : 'inline-timer timer'} aria-label={end === undefined ? `Start a timer for ${label}` : `${left}, stop timer`} onClick={tapTimer}>
+        {/* The words keep their room, so the lines never break differently. */}
+        <span className={end === undefined ? undefined : 'kept'}>{label}</span>
+        {end !== undefined && <span className="left">{compact(minutesLeft(end, now))}</span>}
+      </button>
+    );
 
   return (
     <div className={`step cook ${state}`}>
       <div className="step-body">
-        <button className="step-line" aria-pressed={done} onClick={() => onChange((c) => toggleStep(c, step.key))}>
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none">
-            <circle cx="11" cy="11" r="9.5" strokeWidth="1.75" />
-            {done
-              ? <path d="M6.8 11.4l2.8 2.8 5.6-6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              : <text x="11" y="15" textAnchor="middle" fontSize="11.5" fontWeight="600">{index + 1}</text>}
-          </svg>
-          <span className="step-text">{step.text}</span>
-        </button>
+        <div className="step-line">
+          <button className="step-check" aria-pressed={done} aria-labelledby={textId} onClick={() => onChange((c) => toggleStep(c, step.key))}>
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none">
+              <circle cx="11" cy="11" r="9.5" strokeWidth="1.75" />
+              {done
+                ? <path d="M6.8 11.4l2.8 2.8 5.6-6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                : <text x="11" y="15" textAnchor="middle" fontSize="11.5" fontWeight="600">{index + 1}</text>}
+            </svg>
+          </button>
+          <span className="step-text">
+            {parts ? <>{parts[0]}{wait ? <strong>{parts[1]}</strong> : inlineTimer(parts[1])}{parts[2]}</> : step.text}
+          </span>
+          <span id={textId} hidden>{step.text}</span>
+        </div>
         {amounts && <div className="step-note">{amounts}</div>}
-        {step.minutes > 0 && (
-          <div className={`step-note step-status${timed ? ' timed' : ''}${end !== undefined && !done ? ' timer' : ''}`}>
-            {timed && state === 'ready' ? (
-              <button
-                className="action"
-                onClick={() => onChange((c) => ({ ...c, timers: { ...c.timers, [step.key]: Date.now() + step.minutes * 60_000 } }))}
-              >
-                Start {duration(step.minutes)} timer
+        {wait ? (
+          <div className="step-note step-status timed">
+            {!done && (
+              <button className={end === undefined ? 'action' : 'action timer'} onClick={tapTimer}>
+                {left || (parts ? 'Start timer' : `Start ${duration(step.minutes)} timer`)}
               </button>
-            ) : (
-              note
             )}
           </div>
+        ) : (
+          step.minutes > 0 && !parts && <div className="step-note step-status">{inlineTimer(duration(step.minutes))}</div>
         )}
         <Tips tips={tips} />
       </div>
@@ -247,3 +264,6 @@ function CookStep({ placed, tips, needs, uses, cook, now, onChange }: CookStepPr
     </div>
   );
 }
+
+/** Time left, short enough to fit where "90 minutes" stood. */
+const compact = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`);

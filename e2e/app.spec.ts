@@ -62,15 +62,21 @@ test.describe('signed in', () => {
     await page.clock.install();
     await page.getByRole('button', { name: 'Start cooking' }).click();
     await expect(page.getByText(/^After step/)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Start 18 min timer' }).click();
+    await page.getByRole('button', { name: 'Start timer' }).click();
     await expect(page.getByText('18 min left')).toBeVisible();
+    // The time is only in the sentence, where it starts a timer for work you stand over.
+    await expect(page.getByText('hands-off')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Start a timer for 8 minutes' }).click();
+    await expect(page.getByText('Step 2: 8 min')).toBeVisible();
+    await page.getByRole('button', { name: '8 min left, stop timer' }).click();
+    await expect(page.getByText('Step 2: 8 min')).toHaveCount(0);
     await page.getByRole('button', { name: /fry the onion/ }).click();
     await page.clock.fastForward('10:00');
     await expect(page.getByText('8 min left')).toBeVisible();
     await page.reload();
     await expect(page.getByText('1 of 4 done')).toBeVisible();
     await page.clock.fastForward('09:00');
-    await expect(page.getByText('Time’s up, check it')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Time’s up' })).toBeVisible();
 
     await page.getByRole('link', { name: 'All recipes' }).click();
     await expect(page.getByText('Time’s up', { exact: true }).filter({ visible: true })).toBeVisible();
@@ -87,13 +93,13 @@ test.describe('signed in', () => {
     const response = await add(page, {
       title: 'Long one', category: '', minutes: 0, serves: 2, source: '', link: '', picture: '',
       ingredients: [{ amount: 1, unit: 'cup', name: 'rice' }, { amount: 1, unit: '', name: 'onion' }, { amount: 400, unit: 'ml', name: 'coconut milk' }],
-      steps: [step(1, { minutes: 20, handsOff: true }), step(2, { minutes: 5, starts: 'with' }), step(3), step(4, { minutes: 10, handsOff: true }), step(5, { minutes: 5 }), step(6), step(7)],
+      steps: [step(1, { minutes: 20, handsOff: true }), step(2, { minutes: 5, starts: 'with' }), step(3), step(4, { minutes: 10, handsOff: true }), step(5, { minutes: 5, text: `5. ${text}, about 5 minutes, and then keep it warm until everyone is ready to eat` }), step(6), step(7)],
     });
     const { id } = (await response.json()) as { id: string };
     await page.goto(`/recipes/${id}`);
     await page.clock.install();
     await page.getByRole('button', { name: 'Start cooking' }).click();
-    const steps = page.locator('.cook .step-line');
+    const steps = page.locator('.cook .step-check');
     await expect(steps).toHaveCount(7);
     const places = () => steps.evaluateAll((all) => all.map((el) => { const { x, y } = el.getBoundingClientRect(); return [x + scrollX, y + scrollY].map(Math.round); }));
     const before = await places();
@@ -104,14 +110,17 @@ test.describe('signed in', () => {
     // The ingredients scroll away with everything else.
     const ingredients = page.getByRole('region', { name: 'Ingredients' });
     const top = (await ingredients.boundingBox())!.y;
-    await page.evaluate(() => scrollTo({ top: 50, behavior: 'instant' }));
-    expect(await page.evaluate(() => scrollY)).toBe(50);
-    expect((await ingredients.boundingBox())!.y).toBeCloseTo(top - 50, 0);
+    await page.evaluate(() => scrollTo({ top: 30, behavior: 'instant' }));
+    expect(await page.evaluate(() => scrollY)).toBe(30);
+    expect((await ingredients.boundingBox())!.y).toBeCloseTo(top - 30, 0);
     await page.getByRole('button', { name: 'Start 20 min timer' }).click();
     await expect(page.getByText('20 min left')).toBeVisible();
     expect(await places()).toEqual(before);
     await page.clock.fastForward('21:00');
-    await expect(page.getByText('Time’s up, check it')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Time’s up' })).toBeVisible();
+    expect(await places()).toEqual(before);
+    await page.getByRole('button', { name: 'Start a timer for 5 minutes' }).click();
+    await expect(page.getByRole('button', { name: '5 min left, stop timer' })).toBeVisible();
     expect(await places()).toEqual(before);
     for (let i = 0; i < 7; i++) {
       await steps.nth(i).click();

@@ -1,4 +1,4 @@
-import type { Recipe } from '../types';
+import type { Recipe, Step } from '../types';
 
 /** Progress through one recipe. Kept in the browser, so a reload mid-meal loses nothing. */
 export type Cook = {
@@ -39,6 +39,14 @@ export function toggleStep(cook: Cook, key: number): Cook {
   else done[key] = true;
   delete timers[key];
   return { ...cook, done, timers };
+}
+
+/** Starts a step's timer, or stops it when it is running or up. */
+export function toggleTimer(cook: Cook, step: Step): Cook {
+  const timers = { ...cook.timers };
+  if (timers[step.key]) delete timers[step.key];
+  else timers[step.key] = Date.now() + step.minutes * 60_000;
+  return { ...cook, timers };
 }
 
 /** Drops progress on steps that an edit has removed. */
