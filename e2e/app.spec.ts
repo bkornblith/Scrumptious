@@ -34,6 +34,16 @@ test('needs the password', async ({ page, request }) => {
 
 const showPictures = (page: Page) => page.request.put('/api/settings', { data: { pictures: true } });
 
+/** Phones start at the menu, and go back to it between sections. */
+const openSection = async (page: Page, name: string) => {
+  await page.waitForURL(/\/settings/);
+  const back = page.getByRole('main').getByRole('link', { name: 'Settings', exact: true });
+  if (await back.isVisible()) await back.click();
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await expect(page).toHaveTitle(`${name} · Settings · Scrumptious`);
+};
+
 test.describe('signed in', () => {
   test.beforeEach(async ({ page }) => {
     await page.request.post('/api/login', { data: { name: 'Ben', password: 'correct horse' } });
@@ -330,13 +340,15 @@ test.describe('signed in', () => {
     await expect(page.getByText('1⅛ lb')).toBeVisible();
     await page.getByRole('link', { name: 'All recipes' }).click();
     await page.getByRole('link', { name: 'Settings' }).click();
+    await openSection(page, 'Recipes');
     await expect(page.getByLabel('American')).toBeChecked();
     const saved = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
     await page.getByLabel('International').check();
     await saved;
-    await expect(page.getByLabel('No pictures')).toBeChecked();
+    const pictures = page.getByRole('switch', { name: 'Show pictures' });
+    await expect(pictures).not.toBeChecked();
     const savedToo = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
-    await page.getByLabel('Show pictures').check();
+    await pictures.check();
     expect(await (await savedToo).json()).toEqual({ measurements: 'international', pictures: true });
     // Another device, which has nothing kept in its browser, gets the same setting.
     await page.evaluate(() => localStorage.clear());
@@ -353,8 +365,9 @@ test.describe('signed in', () => {
     }
     const bens = (await (await add(page, { title: 'Ben’s chili' })).json()) as { id: string };
     await page.getByRole('link', { name: 'Settings' }).click();
+    await openSection(page, 'Account');
     await expect(page.getByText('Signed in as Ben')).toBeVisible();
-    await page.getByRole('link', { name: 'Manage users' }).click();
+    await openSection(page, 'Users');
     const addForm = page.getByRole('form', { name: 'Add a user' });
     const make = async (name: string, password: string) => {
       await addForm.getByLabel('Username').fill(name);
@@ -392,17 +405,19 @@ test.describe('signed in', () => {
     expect(await enter('Anna', 'second password')).toBe(200);
 
     // Ben signs out, and Anna uses the same browser.
-    await page.goto('/settings');
+    await openSection(page, 'Account');
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.getByLabel('Username').fill('Anna');
     await page.getByLabel('Password').fill('second password');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByText('No recipes yet')).toBeVisible();
-    await page.goto('/users');
-    await expect(page).toHaveURL('/');
+    await page.goto('/settings/users');
+    await expect(page).toHaveURL('/settings');
+    await page.goto('/');
     await add(page, { title: 'Anna’s soup' });
     await page.getByRole('link', { name: 'Settings' }).click();
-    await expect(page.getByText('Manage users')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Users' })).toHaveCount(0);
+    await openSection(page, 'Account');
     await page.getByLabel('Current password').fill('wrong one');
     await page.getByLabel('New password').fill('third password');
     await page.getByRole('button', { name: 'Change password' }).click();

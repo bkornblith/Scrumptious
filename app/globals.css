@@ -103,12 +103,27 @@ button.choice:hover { background: var(--hover); }
 
 /* Settings */
 .settings-title { flex: none; margin: 10px 0 14px; }
-.settings { margin: 0 0 10px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.settings-columns { display: flex; align-items: flex-start; gap: 28px; }
+.settings-menu { flex: 0 0 200px; display: flex; flex-direction: column; gap: 2px; }
+.settings-menu a { min-height: 44px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; color: var(--text); }
+.settings-menu a:hover { background: var(--hover); }
+.settings-menu a[aria-current] { background: var(--selected); color: #0f4a99; font-weight: 600; }
+.settings-menu svg, .to-menu { display: none; }
+.settings-section { flex: 1; padding-bottom: 14px; }
+#section-title { margin: 9px 0 10px; font-size: 18px; line-height: 1.4; }
+.settings { margin: 0 0 14px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .settings legend { float: left; width: 100%; padding: 12px 16px 4px; font-weight: 600; }
 .settings label { clear: both; padding: 10px 16px; display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
 .settings label + label { border-top: 1px solid #e3eaf2; }
 .settings input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--act); }
-.settings label .small { display: block; }
+.settings .small { display: block; font-weight: 400; }
+.settings .switch { align-items: center; justify-content: space-between; gap: 24px; }
+.switch input { appearance: none; width: 48px; height: 28px; margin: 0; border-radius: 14px; background: #7c8896; cursor: pointer; }
+.switch input::before { content: ''; display: block; width: 22px; height: 22px; margin: 3px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch input:checked { background: var(--act); }
+.switch input:checked::before { transform: translateX(20px); }
+@media (prefers-reduced-motion: reduce) { .switch input::before { transition: none; } }
+@media (forced-colors: active) { .switch input { border: 1px solid; } .switch input::before { margin: 2px; background: ButtonText; } }
 .panel { margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .panel .fields { align-items: flex-end; }
 .panel .primary { flex: none; }
@@ -299,6 +314,16 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
   .col-category, .headings .col-source { display: none; }
   .col-source { grid-area: 2 / 1; }
   .col-minutes { grid-area: 1 / 2 / span 2; }
+  /* The menu is a page of its own, and so is each section. */
+  .settings-columns { display: block; }
+  .in-menu .settings-section, .in-section .settings-menu, .in-section .settings-title, .in-section .to-recipes { display: none; }
+  .in-section .to-menu { display: inline; }
+  .settings-menu { gap: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; }
+  .settings-menu a, .settings-menu a[aria-current] { min-height: 52px; padding: 0 16px; border-radius: 0; background: none; color: var(--text); font-weight: 400; }
+  .settings-menu a:focus-visible { outline-offset: -2px; }
+  .settings-menu a + a { border-top: 1px solid var(--line); }
+  .settings-menu svg { display: block; color: var(--muted); }
+  #section-title { margin: 10px 0 14px; font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
   .lanes { grid-auto-flow: row; row-gap: 18px; }
   .lane + .lane { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px; }
 }

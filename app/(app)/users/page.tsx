@@ -1,8 +1,6 @@
 import { redirect } from 'next/navigation';
-import { UserList } from '@/components/UserList';
-import { currentUser } from '@/lib/server/route';
 
-export default async function UsersPage() {
-  if (!(await currentUser())?.admin) redirect('/');
-  return <UserList />;
+/** Where Users was before it moved into Settings. */
+export default function OldUsersPage() {
+  redirect('/settings/users');
 }
