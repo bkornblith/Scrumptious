@@ -14,6 +14,8 @@ createServer((req, res) => {
   if (req.url === '/photo.jpg') return setTimeout(() => res.writeHead(200, { 'content-type': 'image/jpeg' }).end(photo), 700);
   if (req.url === '/blocked') return res.writeHead(403).end();
   if (req.url === '/moved') return res.writeHead(302, { location: '/curry' }).end();
-  const data = req.url === '/curry' ? `<script type="application/ld+json">${JSON.stringify(recipe)}</script>` : '';
+  // The data has one list of ingredients; only the page says what each part is for.
+  const [rice, ...curry] = recipe.recipeIngredient.map((i) => `<li>${i}</li>`);
+  const data = req.url === '/curry' ? `<script type="application/ld+json">${JSON.stringify(recipe)}</script><h3>Ingredients</h3><h4>For the rice</h4><ul>${rice}</ul><h4>For the curry</h4><ul>${curry.join('')}</ul>` : '';
   res.writeHead(200, { 'content-type': 'text/html' }).end(`<title>Site</title><meta property="og:site_name" content="One Pan Plenty">${data}<h1>Page</h1>`);
 }).listen(3101);

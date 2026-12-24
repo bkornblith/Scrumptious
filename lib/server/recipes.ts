@@ -29,9 +29,10 @@ const picture = (value: unknown) => (typeof value === 'string' && PICTURE_NAME.t
 /** Recipes saved before amounts were numbers hold them as text, such as "1 1/2 cups". */
 function cleanIngredient(i: Record<string, unknown>): Ingredient {
   const name = text(i.name, 500);
+  const section = text(i.section, 80);
   if (typeof i.amount === 'string') return name ? splitIngredient(`${text(i.amount, 80)} ${name}`) : { amount: null, unit: '', name };
   const unit = text(i.unit, 40);
-  return { ...quantity(i.amount, i.max), unit: unitOf(unit) ?? unit, name };
+  return { ...quantity(i.amount, i.max), unit: unitOf(unit) ?? unit, name, ...(section && { section }) };
 }
 
 const NOTE_KINDS: NoteKind[] = ['tip', 'ahead', 'storage'];
@@ -94,7 +95,9 @@ export function cleanRecipe(value: unknown): RecipeInput {
     picture: picture(raw.picture),
     ingredients: items(raw.ingredients, 300)
       .map(cleanIngredient)
-      .filter((i) => i.name),
+      .filter((i) => i.name)
+      // Under the last heading, those without a section would look like part of it.
+      .sort((a, b) => Number(!!a.section) - Number(!!b.section)),
     steps: repairStarts(steps),
     notes: cleanNotes(raw.notes, steps),
     ...(original.length > 0 && { original }),

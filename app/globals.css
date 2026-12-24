@@ -147,6 +147,8 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .serves button:last-child { text-align: right; }
 .serves span { min-width: 68px; text-align: center; }
 .ingredient { display: flex; gap: 12px; padding: 7px 16px; }
+.ingredient-section { margin: 0; padding: 14px 16px 5px; font-size: 14px; font-weight: 600; }
+.ingredient + .ingredient-section { border-top: 1px solid var(--line); }
 .ingredient + .ingredient { border-top: 1px solid #e3eaf2; }
 .ingredient span:first-child { flex: 0 0 84px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .ingredient span:last-child { flex: 1; overflow-wrap: anywhere; }
@@ -241,6 +243,11 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .ingredient-row .amount { flex: 0 0 82px; }
 .ingredient-row .unit { flex: 0 0 88px; }
 .ingredient-row .quiet { flex: 0 0 28px; min-height: 38px; text-align: center; font-size: 18px; line-height: 1; }
+.ingredient-row .quiet:disabled { visibility: hidden; }
+.ingredient-row .section-name { flex: 1; min-width: 0; }
+.ingredient-row.heading { margin-top: 8px; }
+.ingredient-row.heading:first-of-type { margin-top: 0; }
+.add-rows { display: flex; gap: 20px; }
 .step-row { display: flex; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
 .step-row > .step-no { flex: 0 0 20px; padding-top: 9px; }
 .step-fields { flex: 1; display: flex; flex-direction: column; gap: 8px; }
@@ -299,7 +306,9 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
   .field, .top .field, .filter-button { height: 44px; }
   .menu { top: 50px; }
   .kinds button { min-height: 44px; padding: 0 10px; }
-  /* The ingredient's name gets a line of its own. */
+}
+/* Where it is narrow, the ingredient's name gets a line of its own. */
+@media (max-width: 600px), (min-width: 820px) and (max-width: 1500px) {
   .ingredient-row { flex-wrap: wrap; margin-bottom: 14px; }
   .ingredient-row .unit { flex: 1; }
   .ingredient-row .name-field { order: 1; flex: 1 1 100%; }

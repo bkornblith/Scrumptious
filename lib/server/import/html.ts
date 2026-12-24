@@ -3,23 +3,23 @@ import { parse, parseFragment, type DefaultTreeAdapterTypes as T } from 'parse5'
 export type Element = T.Element;
 type Node = T.Node;
 
-const children = (node: Node): Node[] => ('childNodes' in node ? node.childNodes : []);
+export const childrenOf = (node: Node): Node[] => ('childNodes' in node ? node.childNodes : []);
 
 /** Every element under a node in document order. Iterative, so deep pages can't overflow the stack. */
 export function* walk(root: Node): Generator<Element> {
-  const stack = [...children(root)].reverse();
+  const stack = [...childrenOf(root)].reverse();
   while (stack.length) {
     const node = stack.pop()!;
     if ('tagName' in node) yield node;
-    const below = children(node);
+    const below = childrenOf(node);
     for (let i = below.length - 1; i >= 0; i -= 1) stack.push(below[i]);
   }
 }
 
 export const attr = (el: Element, name: string) => el.attrs.find((a) => a.name === name)?.value ?? '';
 
-const BREAKS = /^(p|br|li|div|h[1-6]|tr|section|article|ul|ol)$/;
-const HIDDEN = /^(script|style|noscript|template|svg)$/;
+export const BREAKS = /^(p|br|li|div|h[1-6]|tr|section|article|ul|ol)$/;
+export const HIDDEN = /^(script|style|noscript|template|svg)$/;
 
 /** A node's text, with block elements on their own lines. */
 export function textOf(root: Node): string {
@@ -35,7 +35,7 @@ export function textOf(root: Node): string {
     if (HIDDEN.test(node.nodeName)) continue;
     const block = BREAKS.test(node.nodeName);
     if (block) stack.push('\n');
-    const below = children(node);
+    const below = childrenOf(node);
     for (let i = below.length - 1; i >= 0; i -= 1) stack.push(below[i]);
     if (block) stack.push('\n');
   }

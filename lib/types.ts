@@ -6,6 +6,8 @@ export type Ingredient = {
   /** As the recipe gives it, in one spelling: "cup", "g", "clove". Empty for things simply counted. */
   unit: string;
   name: string;
+  /** The part of the recipe it is for, such as "Crust", when the recipe groups its ingredients. */
+  section?: string;
 };
 
 export type Measurements = 'american' | 'international';

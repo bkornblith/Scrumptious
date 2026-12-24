@@ -94,3 +94,21 @@ describe('ingredientsByStep', () => {
     expect(names(['Rest 10 minutes then add salt.'])).toEqual([['Salt']]);
   });
 });
+
+describe('ingredientsByStep with sections', () => {
+  const list = [
+    { name: 'graham cracker crumbs', section: 'Crust' }, { name: 'granulated sugar', section: 'Crust', amount: '2 tbsp' }, { name: 'unsalted butter, melted', section: 'Crust' },
+    { name: 'cream cheese, softened', section: 'Filling' }, { name: 'granulated sugar', section: 'Filling', amount: '½ cup' }, { name: 'eggs', section: 'Filling' },
+  ];
+  const at = (steps: string[]) => ingredientsByStep(steps, list, false).map((found) => found.map((i) => list.indexOf(i)));
+  it('takes an ingredient from the section the step is working on', () => {
+    expect(at(['Line a muffin pan.', 'Make the crust: Combine all of the crust ingredients.', 'Bake the crusts for 6 minutes.', 'Make the filling: Beat the cream cheese until smooth.', 'Add the sugar.', 'Beat in the eggs.', 'Spoon the filling onto the crusts.']))
+      .toEqual([[], [0, 1, 2], [], [3], [4], [5], []]);
+  });
+  it('goes by the other ingredients when the section isn’t named', () => {
+    expect(at(['Mix the crumbs, sugar and butter.', 'Beat the cream cheese and sugar.'])).toEqual([[0, 1, 2], [3, 4]]);
+  });
+  it('says nothing when either could be meant', () => {
+    expect(at(['Measure the sugar.'])).toEqual([[]]);
+  });
+});
