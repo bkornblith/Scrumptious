@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { quantity, unitOf } from '../amounts';
 import { webAddress } from '../format';
 import { repairStarts } from '../plan';
-import type { Ingredient, Note, NoteKind, Recipe, RecipeInput, RecipeSummary, Starts } from '../types';
+import type { Ingredient, Note, NoteKind, Recipe, RecipeInput, RecipeSummary, Starts, Step } from '../types';
 import { UserError } from './errors';
 import { splitIngredient } from './import/ingredient';
+import { linesOf, onlyServes, saysNothing } from './import/lines';
 import { updateJson, type Storage } from './storage';
 
 // Each recipe is its own object, and index.json holds a summary of all of them
@@ -43,12 +44,35 @@ function cleanNotes(value: unknown, steps: { key: number }[]): Note[] {
   });
 }
 
+/**
+ * Serving isn't a step. A step that only says so goes, and a suggestion such as
+ * "Serve with lime wedges" stays as a tip. Its picture moves to the step before.
+ */
+function withoutServing<T extends { steps: Step[]; notes: Note[] }>(recipe: T): T {
+  const serves = (s: Step) => s.text !== '' && linesOf(s.text).every(onlyServes);
+  if (!recipe.steps.some(serves) || recipe.steps.every(serves)) return recipe;
+  const steps: Step[] = [];
+  const notes: Note[] = recipe.notes.filter((n) => n.after === null);
+  for (const step of recipe.steps) {
+    const before = steps.at(-1);
+    if (serves(step)) {
+      if (before && !before.picture) before.picture = step.picture;
+      if (!saysNothing(step.text)) notes.push({ kind: 'tip', text: step.text, after: before?.key ?? null });
+    } else {
+      steps.push({ ...step });
+    }
+    for (const n of recipe.notes) if (n.after === step.key) notes.push({ ...n, after: steps.at(-1)?.key ?? null });
+  }
+  return { ...recipe, steps: repairStarts(steps), notes };
+}
+
 /** Turns whatever was sent into a well-formed recipe. */
 export function cleanRecipe(value: unknown): RecipeInput {
   const raw = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
   const title = text(raw.title, 300);
   if (!title) throw new UserError('Give it a name first.');
 
+  const original = (Array.isArray(raw.original) ? raw.original : []).slice(0, 300).map((x) => text(x, 5000)).filter(Boolean);
   const used = new Set<number>();
   const steps = items(raw.steps, 300)
     .map((s) => {
@@ -60,7 +84,7 @@ export function cleanRecipe(value: unknown): RecipeInput {
     })
     .filter((s) => s.text || s.picture);
 
-  return {
+  return withoutServing({
     title,
     category: text(raw.category, 60) || 'Uncategorized',
     serves: whole(raw.serves, 1, 1000),
@@ -73,7 +97,8 @@ export function cleanRecipe(value: unknown): RecipeInput {
       .filter((i) => i.name),
     steps: repairStarts(steps),
     notes: cleanNotes(raw.notes, steps),
-  };
+    ...(original.length > 0 && { original }),
+  });
 }
 
 export const summarize = (r: Recipe): RecipeSummary => ({
@@ -87,7 +112,7 @@ const decode = <T>(body: Uint8Array): T => JSON.parse(new TextDecoder().decode(b
 const decodeRecipe = (body: Uint8Array): Recipe => {
   const recipe = decode<Recipe>(body);
   // Recipes saved before notes existed have none.
-  return { ...recipe, ingredients: recipe.ingredients.map(cleanIngredient), notes: recipe.notes ?? [] };
+  return withoutServing({ ...recipe, ingredients: recipe.ingredients.map(cleanIngredient), notes: recipe.notes ?? [] });
 };
 const keyFor = (id: string) => {
   if (!ID.test(id)) throw new UserError('That recipe isn’t here any more.', 404);

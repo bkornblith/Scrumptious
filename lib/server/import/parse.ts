@@ -11,6 +11,8 @@ export type FoundRecipe = {
   picture: string;
   ingredients: Ingredient[];
   steps: { text: string; picture: string }[];
+  /** What the page keeps apart as notes. */
+  notes: string[];
 };
 
 type Json = Record<string, unknown>;
@@ -53,6 +55,29 @@ function stepsFrom(value: unknown, base: string): FoundRecipe['steps'] {
   });
 }
 
+const NOTES_NAME = /^(recipe )?(notes?|tips?|storage|storing|make[- ]ahead)\b/i;
+const isNotes = (item: unknown) => isObject(item) && isType(item, 'HowToSection') && NOTES_NAME.test(plain(item.name));
+
+const NOTES_CLASS = /(^|[\s_-])(recipe[_-]?notes?|tasty-recipes-notes|mv-create-notes)(?=$|\s|-(container|content|wrapper|body))/i;
+const NOT_WORTH_KEEPING = /\b(affiliate|nutrition(al)?|calories|sponsored|instagram|pinterest)\b/i;
+
+/** The notes box that recipe plugins put under the steps. A heading in it is joined to the line it is about. */
+function pageNotes(page: Element[]): string[] {
+  const box = page.find((el) => NOTES_CLASS.test(attr(el, 'class')));
+  const notes: string[] = [];
+  let heading = '';
+  for (const line of box ? lines(textOf(box)) : []) {
+    if (/^(recipe )?notes?:?$/i.test(line)) continue;
+    if (line.length < 40 && !/[.!?]$/.test(line)) {
+      heading = line.replace(/:$/, '');
+      continue;
+    }
+    if (!NOT_WORTH_KEEPING.test(line)) notes.push(heading ? `${heading}: ${line}` : line);
+    heading = '';
+  }
+  return notes.slice(0, 20);
+}
+
 function findRecipe(root: unknown): Json | null {
   const stack: { value: unknown; depth: number }[] = [{ value: root, depth: 0 }];
   let best: Json | null = null;
@@ -67,6 +92,7 @@ function findRecipe(root: unknown): Json | null {
 }
 
 function fromData(r: Json, base: string): Omit<FoundRecipe, 'siteName'> {
+  const instructions = list(r.recipeInstructions);
   const yields = list(r.recipeYield ?? r.yield).map((y) => plain(isObject(y) ? y.value : y));
   const parts = isoMinutes(r.prepTime) + isoMinutes(r.cookTime);
   return {
@@ -76,7 +102,8 @@ function fromData(r: Json, base: string): Omit<FoundRecipe, 'siteName'> {
     minutes: isoMinutes(r.totalTime) || parts,
     picture: pictureIn(r.image, base),
     ingredients: list(r.recipeIngredient ?? r.ingredients).flatMap((i) => lines(i)).map(splitIngredient),
-    steps: stepsFrom(r.recipeInstructions, base),
+    steps: stepsFrom(instructions.filter((i) => !isNotes(i)), base),
+    notes: stepsFrom(instructions.filter(isNotes), base).map((s) => s.text),
   };
 }
 
@@ -146,6 +173,7 @@ export function parseRecipe(html: string, url: string): FoundRecipe | null {
   if (!found.ingredients.length && !found.steps.length) return null;
   return {
     ...found,
+    notes: found.notes.length ? found.notes : pageNotes(page),
     title: found.title || title || 'Untitled recipe',
     picture: found.picture || pictureIn(meta('og:image'), url),
     siteName: meta('og:site_name').slice(0, 60),

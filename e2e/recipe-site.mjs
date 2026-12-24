@@ -6,7 +6,7 @@ const photo = await sharp({ create: { width: 800, height: 600, channels: 3, back
 const recipe = {
   '@context': 'https://schema.org', '@type': 'Recipe', name: 'Coconut chickpea curry', recipeYield: '4 servings', totalTime: 'PT30M', recipeCategory: 'Dinner', image: '/photo.jpg',
   recipeIngredient: ['1 1/2 cups basmati rice', '1 tbsp coconut oil', '1 onion, diced', '2 tbsp curry powder', '400 ml coconut milk', '1 lime'],
-  recipeInstructions: ['Cover the rice with water and simmer for 18 minutes.', 'Meanwhile, fry the onion in the coconut oil for 8 minutes.', 'Stir in the curry powder and coconut milk.', 'Squeeze in the lime and serve over the rice.'].map((text, i) => ({ '@type': 'HowToStep', text, ...(i === 1 && { image: '/photo.jpg' }) })),
+  recipeInstructions: ['Cover the rice with water and simmer for 18 minutes.', 'Meanwhile, fry the onion in the coconut oil for 8 minutes.', 'Stir in the curry powder and coconut milk.', 'Squeeze in the lime and serve over the rice. Leftovers keep for 3 days in the fridge.', 'Enjoy!'].map((text, i) => ({ '@type': 'HowToStep', text, ...(i === 1 && { image: '/photo.jpg' }) })),
 };
 
 createServer((req, res) => {

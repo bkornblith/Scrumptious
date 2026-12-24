@@ -240,6 +240,9 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .step-options .minutes { width: 68px; }
 .step-options [type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var(--act); }
 
+.edit-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.original { margin: 0 0 16px; padding-left: 30px; color: var(--muted); overflow-wrap: anywhere; }
+.original li + li { margin-top: 8px; }
 /* What a line is: a step, or something to know. */
 .kinds { display: inline-flex; border: 1px solid var(--edge); border-radius: 7px; overflow: hidden; }
 .kinds button { min-height: 38px; padding: 0 12px; color: var(--act); white-space: nowrap; }

@@ -83,6 +83,7 @@ export function RecipeList() {
     ...r,
     up: hasTimerUp(cooks[r.id], now),
     done: Object.keys(cooks[r.id].done).length,
+    total: cooks[r.id].total ?? r.stepCount,
   }));
 
   const heading = (key: SortKey, label: string) => (
@@ -175,7 +176,7 @@ export function RecipeList() {
           {cooking.map((r) => (
             <Link key={r.id} href={`/recipes/${r.id}`}>
               <span><span className="small">Cooking now</span> {r.title}</span>
-              <span className={r.up ? 'small timer' : 'small'}>{r.up ? 'Time’s up' : `${r.done} of ${r.stepCount} done`}</span>
+              <span className={r.up ? 'small timer' : 'small'}>{r.up ? 'Time’s up' : `${r.done} of ${r.total} done`}</span>
             </Link>
           ))}
         </div>

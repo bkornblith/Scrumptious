@@ -95,6 +95,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
     },
   );
   const [errors, setErrors] = useState<{ title?: string; link?: string; ingredients?: string; other?: string }>({});
+  const [showOriginal, setShowOriginal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploads, setUploads] = useState(0);
   const dirty = useRef(false);
@@ -247,7 +248,15 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
             <button type="button" className="action" onClick={() => change((x) => ({ ...x, ingredients: [...x.ingredients, row()] }))}>Add ingredient</button>
           </section>
           <section>
-            <h2>Steps and notes</h2>
+            <div className="edit-head">
+              <h2>Steps and notes</h2>
+              {recipe?.original && (
+                <button type="button" className="action" aria-expanded={showOriginal} onClick={() => setShowOriginal(!showOriginal)}>
+                  {showOriginal ? 'Hide original wording' : 'Show original wording'}
+                </button>
+              )}
+            </div>
+            {showOriginal && <ol className="original">{recipe?.original?.map((text, n) => <li key={n}>{text}</li>)}</ol>}
             {d.lines.map((l, at) => {
               const isStep = l.kind === 'step';
               const i = steps.findIndex((s) => s.key === l.key);

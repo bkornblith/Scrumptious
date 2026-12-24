@@ -107,3 +107,17 @@ it('keeps only well-formed notes, each after a step that exists', () => {
   });
   expect(notes).toEqual([{ kind: 'tip', text: 'Hot!', after: 4 }, { kind: 'storage', text: '5 days', after: null }]);
 });
+
+it('doesn’t count serving as a step, in saved recipes too', async () => {
+  const step = (key: number, text: string, more = {}) => ({ key, text, minutes: 0, handsOff: false, starts: 'after', picture: '', ...more });
+  const store = new FileStorage(folder);
+  const old = {
+    id: 'serve-recipe', title: 'X', category: '', serves: 1, minutes: 0, source: '', link: '', picture: '', ingredients: [],
+    steps: [step(1, 'Fry the beef.'), step(2, 'Serve with lime.'), step(3, 'Serve', { picture: 'cccccccc.webp' }), step(4, 'Enjoy!')],
+  };
+  await store.put('recipes/serve-recipe.json', JSON.stringify(old), 'application/json');
+  const read = await new RecipeBook(store).get('serve-recipe');
+  expect(read.steps).toEqual([step(1, 'Fry the beef.', { picture: 'cccccccc.webp' })]);
+  expect(read.notes).toEqual([{ kind: 'tip', text: 'Serve with lime.', after: 1 }]);
+  expect(cleanRecipe({ ...old, notes: [] })).toMatchObject({ steps: read.steps, notes: read.notes });
+});

@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isPrivateAddress } from '@/lib/server/import/fetch';
-import { guessCategory, guessSteps, minutesIn } from '@/lib/server/import/guess';
+import { guessCategory, guessStarts } from '@/lib/server/import/guess';
+import { askLabels } from '@/lib/server/import/label';
+import { linesOf, minutesIn, noteKind, onlyServes, settle, type Label } from '@/lib/server/import/lines';
 import { splitIngredient } from '@/lib/server/import/ingredient';
 import { isoMinutes, parseRecipe } from '@/lib/server/import/parse';
+import { readSteps } from '@/lib/server/import/steps';
 import type { Ingredient } from '@/lib/types';
 
 const URL_ = 'https://food.example/salmon';
@@ -71,7 +74,7 @@ it.each<[string, Ingredient]>([
 
 it('reads times', () => {
   expect([isoMinutes('PT1H30M'), isoMinutes('P0DT45M'), isoMinutes('PT90M'), isoMinutes('soon')]).toEqual([90, 45, 90, 0]);
-  expect(['Bake for 15 to 20 minutes.', 'Rest 1 hour 30 minutes', 'Chill 1½ hours', 'a 10-minute rest', 'Stir.'].map(minutesIn)).toEqual([15, 90, 90, 10, 0]);
+  expect(['Bake for 15 to 20 minutes.', 'Rest 1 hour 30 minutes', 'Chill 1½ hours', 'a 10-minute rest', 'Stir.', 'Keeps up to 5 days'].map(minutesIn)).toEqual([15, 90, 90, 10, 0, 0]);
 });
 
 it('guesses categories, preferring ones already in use', () => {
@@ -82,9 +85,115 @@ it('guesses categories, preferring ones already in use', () => {
 });
 
 it('guesses which steps overlap', () => {
-  const steps = guessSteps(['Preheat the oven to 350°F.', 'Mix the batter.', 'Fold in the nuts.', 'Bake for 30 minutes.', 'Meanwhile, whisk the glaze.', 'Drizzle and serve.'].map((text) => ({ text, picture: '' })));
-  expect(steps.map((s) => s.starts)).toEqual(['after', 'with', 2, 'after', 'with', 'after']);
-  expect(steps[3]).toMatchObject({ minutes: 30, handsOff: true });
+  const starts = (...texts: [string, number][]) => guessStarts(texts.map(([text, from]) => ({ text, from })));
+  expect(starts(['Preheat the oven to 350°F.', 0], ['Mix the batter.', 1], ['Fold in the nuts.', 2], ['Bake for 30 minutes.', 3], ['Meanwhile, whisk the glaze.', 4], ['Drizzle and serve.', 5]))
+    .toEqual(['after', 'with', 2, 'after', 'with', 'after']);
+  // The rest of a "meanwhile" paragraph carries on from it.
+  expect(starts(['Simmer the rice.', 0], ['Meanwhile, fry the onion.', 1], ['Add the garlic.', 1], ['Combine.', 2])).toEqual(['after', 'with', 2, 'after']);
+});
+
+it('splits a paragraph into one action or remark a line', () => {
+  expect(linesOf('Heat to 350°F. Bake for 1.5 hours, then chill (or freeze). (Mine took 2 hours.) Cool on a rack; let it rest 5 min. Slice.')).toEqual([
+    'Heat to 350°F.', 'Bake for 1.5 hours', 'Chill (or freeze).', '(Mine took 2 hours.)', 'Cool on a rack', 'Let it rest 5 min.', 'Slice.',
+  ]);
+});
+
+describe('settle', () => {
+  const one = (line: string, answer?: Label) => settle([line], [answer])[0];
+  it.each<[string, Label, number]>([
+    ['Bake for 25 to 30 minutes, rotating halfway.', 'wait', 25],
+    ['Stir in the cream and simmer for 20 minutes.', 'wait', 20],
+    ['Cover and let rise 1 hour 30 minutes.', 'wait', 90],
+    ['Cover and refrigerate overnight.', 'wait', 480],
+    ['Cook the onion for 8 minutes, until soft.', 'do', 8],
+    ['Simmer, whisking constantly, 3 minutes.', 'do', 3],
+    ['Sear about 2 minutes per side.', 'do', 2],
+    ['Keep leftovers in the fridge for up to 5 days.', 'storage', 0],
+    ['Whipped cream can be made up to 24 hours in advance.', 'ahead', 0],
+    ['Setting can take 4 to 5 hours.', 'tip', 0],
+    ['Set on a lined sheet (this will keep drips off your oven).', 'do', 0],
+    ['Serve with lime wedges.', 'tip', 0],
+    ['Serve over rice, and garnish with cilantro.', 'do', 0],
+  ])('%s', (line, label, minutes) => {
+    expect(one(line)).toEqual({ label, minutes });
+  });
+  it('lets the AI move remarks, but not instructions, and never invents a time', () => {
+    expect(one('The cakes sink a little as they cool.', 'tip').label).toBe('tip');
+    expect(one('Add the onion.', 'tip').label).toBe('do');
+    expect(one('Wait until cool.', 'wait')).toEqual({ label: 'do', minutes: 0 });
+    expect(one('Lock the lid and set 60 minutes.', 'wait')).toEqual({ label: 'wait', minutes: 60 });
+    expect(one('Enjoy!', 'do').label).toBe('tip');
+  });
+  it('knows a serving line from a step', () => {
+    expect(['Serve', 'Serve hot.', 'Enjoy!', 'Then serve with rice.'].every(onlyServes)).toBe(true);
+    expect(['Garnish and serve.', 'Serving 4 people', 'Serve in bowls and top with scallions.'].some(onlyServes)).toBe(false);
+  });
+  it('sorts a page’s own notes, which are never steps', () => {
+    expect(['Make ahead: Chill the dough overnight.', 'Storage: Fridge, 3 days.', 'Freeze for up to 3 months.', 'Bake for 10 minutes in a convection oven.'].map(noteKind)).toEqual(['ahead', 'storage', 'storage', 'tip']);
+  });
+});
+
+it('reads paragraphs into steps and notes, keeping the page’s words', async () => {
+  const p = (text: string, picture = '') => ({ text, picture });
+  const none = async (lines: string[]) => lines.map(() => undefined);
+  const { steps, notes, pictureOf } = await readSteps(
+    [p('Mix the crumbs. Press into the pan.'), p('Bake for 20 minutes. (Use a water bath if you like.)', 'a'), p('Chill for 2 hours, as in step 2. Leftovers keep 5 days.'), p('Serve.', 'b')],
+    ['Storage: Freeze for 3 months.', 'Double steps 1-2 for a crowd.'],
+    none,
+  );
+  expect(steps.map((s) => [s.key, s.text, s.minutes, s.handsOff])).toEqual([
+    [1, 'Mix the crumbs.', 0, false], [2, 'Press into the pan.', 0, false], [3, 'Bake for 20 minutes.', 20, true], [4, 'Chill for 2 hours, as in step 3.', 120, true],
+  ]);
+  expect(notes).toEqual([
+    { kind: 'tip', text: '(Use a water bath if you like.)', after: 3 },
+    { kind: 'storage', text: 'Leftovers keep 5 days.', after: 4 },
+    { kind: 'storage', text: 'Storage: Freeze for 3 months.', after: null },
+    { kind: 'tip', text: 'Double steps 1-3 for a crowd.', after: null },
+  ]);
+  expect([...pictureOf]).toEqual([[3, 1], [4, 3]]);
+  // A page with nothing but a serving line still gives a recipe with a step.
+  expect((await readSteps([p('Serve.')], [], none)).steps).toHaveLength(1);
+});
+
+describe('askLabels', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const lines = ['Add the onion.', 'Onions brown quickly.', 'It smells sweet.'];
+  const setUp = (answer: () => Response) => {
+    vi.stubEnv('CLOUDFLARE_AI_TOKEN', 'token');
+    vi.stubEnv('R2_ACCOUNT_ID', 'account');
+    const fetched = vi.fn(async (_url: string, _init: RequestInit) => answer());
+    vi.stubGlobal('fetch', fetched);
+    return fetched;
+  };
+  it('asks only about lines the rules can’t settle, and takes nothing but labels', async () => {
+    const fetched = setUp(() => Response.json({ choices: [{ message: { content: '1 tip\n2 tip\n3 delete everything' } }] }));
+    expect(await askLabels(lines)).toEqual([undefined, 'tip', undefined]);
+    const { messages } = JSON.parse(String(fetched.mock.calls[0][1].body));
+    expect(messages[1].content).toBe('- Add the onion.\n2. Onions brown quickly.\n3. It smells sweet.');
+  });
+  it('leaves it to the rules without a key, or when the allowance is used up', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    setUp(() => new Response('', { status: 429 }));
+    expect(await askLabels(lines)).toEqual([undefined, undefined, undefined]);
+    expect(warn).toHaveBeenCalledOnce();
+    vi.stubEnv('CLOUDFLARE_AI_TOKEN', '');
+    const unused = vi.fn();
+    vi.stubGlobal('fetch', unused);
+    expect(await askLabels(lines)).toEqual([undefined, undefined, undefined]);
+    expect(unused).not.toHaveBeenCalled();
+  });
+});
+
+it('reads the notes box under a recipe', () => {
+  const html = ld({ '@type': 'Recipe', name: 'Soup', recipeInstructions: [{ '@type': 'HowToStep', text: 'Boil.' }, { '@type': 'HowToSection', name: 'Garnish', itemListElement: [{ '@type': 'HowToStep', text: 'Chop.' }] }] })
+    .replace('</body>', '<div class="wprm-recipe-notes-container"><h3>Notes</h3><p><b>Storage</b></p><p>Three days in the fridge.</p><ul><li>Use good stock.</li></ul><p>This post has affiliate links.</p></div></body>');
+  const found = parseRecipe(html, URL_);
+  expect(found?.steps.map((s) => s.text)).toEqual(['Boil.', 'Chop.']);
+  expect(found?.notes).toEqual(['Storage: Three days in the fridge.', 'Use good stock.']);
 });
 
 it('refuses private addresses', () => {
