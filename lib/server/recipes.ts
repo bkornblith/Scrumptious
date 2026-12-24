@@ -5,7 +5,7 @@ import { repairStarts } from '../plan';
 import type { Ingredient, Recipe, RecipeInput, RecipeSummary, Starts } from '../types';
 import { UserError } from './errors';
 import { splitIngredient } from './import/ingredient';
-import { storage as defaultStorage, type Storage } from './storage';
+import { updateJson, type Storage } from './storage';
 
 // Each recipe is its own object, and index.json holds a summary of all of them
 // so the list loads with one read. The recipes are the truth: if the index is
@@ -83,7 +83,7 @@ const keyFor = (id: string) => {
 };
 
 export class RecipeBook {
-  constructor(private store: Storage = defaultStorage()) {}
+  constructor(private store: Storage) {}
 
   async list(): Promise<RecipeSummary[]> {
     const index = await this.store.get(INDEX);
@@ -122,16 +122,8 @@ export class RecipeBook {
     for (const r of results) if (r.status === 'rejected') console.warn('Left a picture behind:', r.reason);
   }
 
-  /** Applies a change to the index, starting over if someone else changed it meanwhile. */
-  private async changeIndex(change: (all: RecipeSummary[]) => RecipeSummary[]): Promise<RecipeSummary[]> {
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      if (attempt) await new Promise((r) => setTimeout(r, Math.random() * 100 * attempt));
-      const current = await this.store.get(INDEX);
-      const next = change(current ? decode(current.body) : await this.readAll());
-      const condition = current ? { ifMatch: current.etag } : { ifAbsent: true as const };
-      if (await this.store.put(INDEX, JSON.stringify(next), JSON_TYPE, condition)) return next;
-    }
-    throw new Error('The recipe index kept changing');
+  private changeIndex(change: (all: RecipeSummary[]) => RecipeSummary[]): Promise<RecipeSummary[]> {
+    return updateJson(this.store, INDEX, () => this.readAll(), change);
   }
 
   private async readAll(): Promise<RecipeSummary[]> {

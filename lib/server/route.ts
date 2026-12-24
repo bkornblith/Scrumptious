@@ -1,8 +1,9 @@
 import { cookies } from 'next/headers';
-import { COOKIE, isSignedIn } from './auth';
+import { COOKIE, sessionToken, userFor } from './auth';
 import { UserError } from './errors';
+import type { User } from './users';
 
-type Handler<P> = (request: Request, params: P) => Promise<Response>;
+type Handler<P> = (request: Request, params: P, user: User) => Promise<Response>;
 
 /** What to tell the person. Anything unexpected is logged and kept vague. */
 export function messageFor(error: unknown): string {
@@ -11,17 +12,38 @@ export function messageFor(error: unknown): string {
   return 'Something went wrong. Please try again.';
 }
 
+export const currentUser = async () => userFor((await cookies()).get(COOKIE)?.value);
+
+/** Keeps this browser signed in as the user. */
+export async function startSession(request: Request, user: User): Promise<void> {
+  (await cookies()).set(COOKIE, await sessionToken(user), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: new URL(request.url).protocol === 'https:',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
+
 /** Wraps an API handler with the sign-in check and readable errors. */
 export function route<P = Record<string, never>>(handler: Handler<P>) {
   return async (request: Request, context: { params: Promise<P> }): Promise<Response> => {
-    if (!isSignedIn((await cookies()).get(COOKIE)?.value)) return Response.json({ error: 'Please sign in again.' }, { status: 401 });
     try {
-      return await handler(request, await context.params);
+      const user = await currentUser();
+      if (!user) return Response.json({ error: 'Please sign in again.' }, { status: 401 });
+      return await handler(request, await context.params, user);
     } catch (error) {
       return Response.json({ error: messageFor(error) }, { status: error instanceof UserError ? error.status : 500 });
     }
   };
 }
+
+/** The same, for what only the admin may do. */
+export const adminRoute = <P = Record<string, never>>(handler: Handler<P>) =>
+  route<P>(async (request, params, user) => {
+    if (!user.admin) throw new UserError('Only the admin can do that.', 403);
+    return handler(request, params, user);
+  });
 
 export async function readJson(request: Request): Promise<unknown> {
   try {

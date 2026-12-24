@@ -142,6 +142,26 @@ export class FileStorage implements Storage {
   }
 }
 
+/** The part of a storage that sits under one prefix, as if it were all there is. */
+export const within = (store: Storage, prefix: string): Storage => ({
+  get: (key) => store.get(prefix + key),
+  put: (key, body, type, condition) => store.put(prefix + key, body, type, condition),
+  delete: (key) => store.delete(prefix + key),
+  list: async (under) => (await store.list(prefix + under)).map((key) => key.slice(prefix.length)),
+});
+
+/** Changes a JSON file, starting over if someone else changed it meanwhile. */
+export async function updateJson<T>(store: Storage, key: string, whenMissing: () => T | Promise<T>, change: (value: T) => T): Promise<T> {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    if (attempt) await new Promise((r) => setTimeout(r, Math.random() * 100 * attempt));
+    const current = await store.get(key);
+    const next = change(current ? JSON.parse(new TextDecoder().decode(current.body)) : await whenMissing());
+    const condition = current ? { ifMatch: current.etag } : { ifAbsent: true as const };
+    if (await store.put(key, JSON.stringify(next), 'application/json', condition)) return next;
+  }
+  throw new Error(`${key} kept changing`);
+}
+
 const R2_SETTINGS = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'] as const;
 const setting = (name: string) => process.env[name]?.trim() ?? '';
 

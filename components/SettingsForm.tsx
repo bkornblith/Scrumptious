@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { APP_NAME } from '@/lib/format';
 import type { Measurements } from '@/lib/types';
+import { Account } from './Account';
 import { BackLink } from './BackLink';
 import { useLibrary } from './Library';
 
@@ -11,7 +12,7 @@ const CHOICES: { value: Measurements; label: string; about: string }[] = [
   { value: 'international', label: 'International', about: 'Grams, with milliliters for liquids and spoons for small amounts' },
 ];
 
-export function SettingsForm() {
+export function SettingsForm({ name, admin }: { name: string; admin: boolean }) {
   const { settings, setSettings } = useLibrary();
   useEffect(() => {
     document.title = `Settings · ${APP_NAME}`;
@@ -30,6 +31,7 @@ export function SettingsForm() {
         ))}
       </fieldset>
       <p className="small">This changes how ingredients are shown. Each recipe keeps the amounts it came with, and ~ marks an estimate.</p>
+      <Account name={name} admin={admin} />
     </main>
   );
 }

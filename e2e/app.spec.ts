@@ -23,17 +23,18 @@ test('needs the password', async ({ page, request }) => {
   expect((await request.post('/api/import', { data: { link: SITE } })).status()).toBe(401);
   await page.goto('/recipes/new');
   await expect(page).toHaveURL('/login?next=%2Frecipes%2Fnew');
+  await page.getByLabel('Username').fill('ben');
   await page.getByLabel('Password').fill('wrong');
-  await page.getByRole('button', { name: 'Open' }).click();
-  await expect(page.getByText('not the password')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('don’t match')).toBeVisible();
   await page.getByLabel('Password').fill('correct horse');
-  await page.getByRole('button', { name: 'Open' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL('/recipes/new');
 });
 
 test.describe('signed in', () => {
   test.beforeEach(async ({ page }) => {
-    await page.request.post('/api/login', { data: { password: 'correct horse' } });
+    await page.request.post('/api/login', { data: { name: 'Ben', password: 'correct horse' } });
     await clear(page);
     await page.goto('/');
     await expect(page.getByText('No recipes yet')).toBeVisible();
@@ -266,5 +267,84 @@ test.describe('signed in', () => {
     await page.request.put('/api/settings', { data: { measurements: 'american' } });
     // The recipe itself never changed.
     expect((await (await page.request.get(`/api/recipes/${id}`)).json()).ingredients[0]).toEqual({ amount: 200, unit: 'g', name: 'flour' });
+  });
+
+  test('gives each user their own recipes, which go when the user is deleted @phone', async ({ page, playwright, baseURL }) => {
+    for (const u of (await (await page.request.get('/api/users')).json()) as { id: string; admin: boolean }[]) {
+      if (!u.admin) await page.request.delete(`/api/users/${u.id}`);
+    }
+    const bens = (await (await add(page, { title: 'Ben’s chili' })).json()) as { id: string };
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect(page.getByText('Signed in as Ben')).toBeVisible();
+    await page.getByRole('link', { name: 'Manage users' }).click();
+    const addForm = page.getByRole('form', { name: 'Add a user' });
+    const make = async (name: string, password: string) => {
+      await addForm.getByLabel('Username').fill(name);
+      await addForm.getByLabel('Password').fill(password);
+      await addForm.getByRole('button', { name: 'Add user' }).click();
+    };
+    await make('BEN', 'long enough');
+    await expect(page.getByText('already a user called BEN')).toBeVisible();
+    await make('Anna', 'short');
+    await expect(page.getByText('Use at least 8 characters')).toBeVisible();
+    await make('Anna', 'first password');
+    const anna = page.getByRole('listitem', { name: 'Anna' });
+    await expect(anna.getByText('0 recipes')).toBeVisible();
+
+    // Anna, on a device of her own.
+    const device = await playwright.request.newContext({ baseURL });
+    const enter = async (name: string, password: string) => (await device.post('/api/login', { data: { name, password } })).status();
+    expect(await enter('Anna', 'correct horse')).toBe(401);
+    expect(await enter('anna', 'first password')).toBe(200);
+    expect(await (await device.get('/api/recipes')).json()).toEqual([]);
+    expect((await device.get(`/api/recipes/${bens.id}`)).status()).toBe(404);
+    expect((await device.delete(`/api/recipes/${bens.id}`)).status()).toBe(204); // Deletes nothing: it isn't hers.
+    expect((await page.request.get(`/api/recipes/${bens.id}`)).status()).toBe(200);
+    expect((await device.get('/api/users')).status()).toBe(403);
+    expect((await device.post('/api/users', { data: { name: 'Eve', password: 'long enough' } })).status()).toBe(403);
+    await device.put('/api/settings', { data: { measurements: 'international' } });
+    expect(await (await page.request.get('/api/settings')).json()).toEqual({ measurements: 'american' });
+
+    // A new password from Ben signs her out.
+    await anna.getByRole('button', { name: 'Set password' }).click();
+    await anna.getByLabel('New password for Anna').fill('second password');
+    await anna.getByRole('button', { name: 'Save password' }).click();
+    await expect(anna.getByText('Password set')).toBeVisible();
+    expect((await device.get('/api/recipes')).status()).toBe(401);
+    expect(await enter('Anna', 'second password')).toBe(200);
+
+    // Ben signs out, and Anna uses the same browser.
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByLabel('Username').fill('Anna');
+    await page.getByLabel('Password').fill('second password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText('No recipes yet')).toBeVisible();
+    await page.goto('/users');
+    await expect(page).toHaveURL('/');
+    await add(page, { title: 'Anna’s soup' });
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect(page.getByText('Manage users')).toHaveCount(0);
+    await page.getByLabel('Current password').fill('wrong one');
+    await page.getByLabel('New password').fill('third password');
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByText('not your current password')).toBeVisible();
+    await page.getByLabel('Current password').fill('second password');
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByText('Password changed')).toBeVisible();
+    // This browser stays signed in; the other device doesn't.
+    expect(((await (await page.request.get('/api/recipes')).json()) as unknown[]).length).toBe(1);
+    expect((await device.get('/api/recipes')).status()).toBe(401);
+    expect(await enter('Anna', 'third password')).toBe(200);
+
+    await page.request.post('/api/login', { data: { name: 'Ben', password: 'correct horse' } });
+    await page.goto('/users');
+    await anna.getByRole('button', { name: 'Delete' }).click();
+    await anna.getByRole('group', { name: 'Delete Anna and their 1 recipe?' }).getByRole('button', { name: 'Delete' }).click();
+    await expect(anna).toHaveCount(0);
+    expect((await device.get('/api/recipes')).status()).toBe(401);
+    expect(await enter('Anna', 'third password')).toBe(401);
+    expect((await page.request.get(`/api/recipes/${bens.id}`)).status()).toBe(200);
+    await device.dispose();
   });
 });

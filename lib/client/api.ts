@@ -1,4 +1,4 @@
-import type { ImportUpdate, Recipe, RecipeInput, RecipeSummary, Settings } from '../types';
+import type { ImportUpdate, Recipe, RecipeInput, RecipeSummary, Settings, UserSummary } from '../types';
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
@@ -61,6 +61,12 @@ export const api = {
   remove: (id: string) => call<void>(`/api/recipes/${id}`, { method: 'DELETE' }),
   settings: () => call<Settings>('/api/settings'),
   saveSettings: (settings: Settings) => call<Settings>('/api/settings', send('PUT', settings)),
+  changePassword: (current: string, next: string) => call<void>('/api/account/password', send('PUT', { current, next })),
+  signOut: () => call<void>('/api/logout', { method: 'POST' }),
+  users: () => call<UserSummary[]>('/api/users'),
+  addUser: (name: string, password: string) => call<UserSummary>('/api/users', send('POST', { name, password })),
+  setPassword: (id: string, password: string) => call<void>(`/api/users/${id}`, send('PUT', { password })),
+  removeUser: (id: string) => call<void>(`/api/users/${id}`, { method: 'DELETE' }),
   import: importLink,
   addPicture: async (file: File) =>
     (await call<{ picture: string }>('/api/pictures', { method: 'POST', body: await shrink(file) })).picture,
