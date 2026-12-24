@@ -58,7 +58,7 @@ test.describe('signed in', () => {
 
     await page.clock.install();
     await page.getByRole('button', { name: 'Start cooking' }).click();
-    await expect(page.getByText('After steps 1 and 2')).toBeVisible();
+    await expect(page.getByText(/^After step/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Start 18 min timer' }).click();
     await expect(page.getByText('18 min left')).toBeVisible();
     await page.getByRole('button', { name: /fry the onion/ }).click();
@@ -101,9 +101,9 @@ test.describe('signed in', () => {
     // The ingredients scroll away with everything else.
     const ingredients = page.getByRole('region', { name: 'Ingredients' });
     const top = (await ingredients.boundingBox())!.y;
-    await page.evaluate(() => scrollTo({ top: 120, behavior: 'instant' }));
-    expect(await page.evaluate(() => scrollY)).toBe(120);
-    expect((await ingredients.boundingBox())!.y).toBeCloseTo(top - 120, 0);
+    await page.evaluate(() => scrollTo({ top: 50, behavior: 'instant' }));
+    expect(await page.evaluate(() => scrollY)).toBe(50);
+    expect((await ingredients.boundingBox())!.y).toBeCloseTo(top - 50, 0);
     await page.getByRole('button', { name: 'Start 20 min timer' }).click();
     await expect(page.getByText('20 min left')).toBeVisible();
     expect(await places()).toEqual(before);
@@ -165,7 +165,7 @@ test.describe('signed in', () => {
     await page.getByLabel('Amount').first().fill('2 1/2');
     await page.getByLabel('Ingredient', { exact: true }).first().fill('rice');
     await page.getByLabel('Step 1', { exact: true }).fill('Cook the rice.');
-    await page.getByRole('button', { name: 'Add step' }).click();
+    await page.getByRole('button', { name: 'Add a line' }).click();
     await page.getByLabel('Step 2', { exact: true }).fill('Warm the beans.');
     // Clicking a menu and then away leaves no outline; reaching it by keyboard shows one.
     const starts = page.getByLabel('When step 2 starts');
@@ -203,6 +203,51 @@ test.describe('signed in', () => {
     await page.getByRole('group', { name: 'Delete this recipe?' }).getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByText('No recipes yet')).toBeVisible();
     expect((await page.request.get(picture!)).status()).toBe(404);
+  });
+
+  test('shows tips, make-ahead and storage where they are needed, and changes a line from one to another @phone', async ({ page }) => {
+    const step = (key: number, text: string, more: object = {}) => ({ key, text, minutes: 0, handsOff: false, starts: 'after', picture: '', ...more });
+    const response = await add(page, {
+      title: 'Mini cheesecakes', category: 'Dessert', serves: 12, minutes: 0, source: '', link: '', picture: '', ingredients: [],
+      steps: [step(1, 'Bake the crusts.', { minutes: 5, handsOff: true }), step(2, 'They sink a little as they cool.'), step(3, 'Chill the cakes.', { minutes: 120, handsOff: true })],
+      notes: [
+        { kind: 'ahead', text: 'Pipe the cream up to a day ahead.', after: 3 },
+        { kind: 'tip', text: 'A 1M tip makes the swirl.', after: 3 },
+        { kind: 'storage', text: 'Keeps 5 days in the fridge.', after: 3 },
+      ],
+    });
+    const { id } = (await response.json()) as { id: string };
+    await page.goto(`/recipes/${id}`);
+    const steps = page.getByRole('region', { name: 'Steps' });
+    const inOrder = async (...texts: string[]) => {
+      await expect(steps).toBeVisible();
+      const all = await steps.innerText();
+      const places = texts.map((t) => all.indexOf(t));
+      expect(places, all).not.toContain(-1);
+      expect(places).toEqual([...places].sort((a, b) => a - b));
+    };
+    await inOrder('Pipe the cream', 'Bake the crusts', 'They sink', 'Chill the cakes', '1M tip', 'Keeps 5 days');
+
+    // The line that isn't really a step becomes a tip.
+    await page.getByRole('link', { name: 'Edit' }).click();
+    const kindOf = (line: number) => page.getByRole('group', { name: 'What this line is' }).nth(line);
+    await kindOf(1).getByRole('button', { name: 'Tip' }).click();
+    await expect(page.getByLabel('Step 2', { exact: true })).toHaveValue('Chill the cakes.');
+    await page.getByRole('button', { name: 'Add a line' }).click();
+    await kindOf(6).getByRole('button', { name: 'Storage' }).click();
+    await page.getByLabel('Storage', { exact: true }).nth(1).fill('Or freeze them.');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await expect(page.getByText('Or freeze them.')).toBeVisible();
+    await inOrder('Pipe the cream', 'Bake the crusts', 'Tip They sink', 'Chill the cakes', '1M tip', 'Keeps 5 days', 'Or freeze');
+    await page.getByRole('button', { name: 'Start cooking' }).click();
+    await expect(page.getByText('0 of 2 done')).toBeVisible();
+    await inOrder('Pipe the cream', 'Bake the crusts', 'They sink', 'Chill the cakes', 'Keeps 5 days');
+    const place = async () => (await steps.boundingBox())!.height;
+    const before = await place();
+    await page.getByRole('button', { name: /Bake the crusts/ }).click();
+    await expect(page.getByText('1 of 2 done')).toBeVisible();
+    expect(await place()).toBe(before);
   });
 
   test('filters, searches, sorts, and keeps the view after opening a recipe', async ({ page }) => {

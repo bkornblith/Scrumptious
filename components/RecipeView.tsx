@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { forServings, ingredientsIn } from '@/lib/amounts';
+import { forServings, ingredientsByStep } from '@/lib/amounts';
 import { hasTimerUp, minutesLeft, toggleStep, type Cook } from '@/lib/client/cooking';
 import { APP_NAME, duration, hostOf, pictureUrl } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
-import type { Ingredient, Recipe } from '@/lib/types';
+import type { Ingredient, Note, NoteKind, Recipe } from '@/lib/types';
 import { BackLink } from './BackLink';
 import { ConfirmButton } from './ConfirmButton';
 import { useLibrary } from './Library';
@@ -38,6 +38,20 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   useEffect(() => {
     document.title = `${recipe.title} · ${APP_NAME}`;
   }, [recipe.title]);
+
+  const uses = useMemo(
+    () => ingredientsByStep(recipe.steps.map((s) => s.text), ingredients, serves !== recipe.serves),
+    [recipe, ingredients, serves],
+  );
+  const { ahead, tips, storage, tipsOf } = useMemo(() => {
+    const of = (kind: NoteKind) => recipe.notes.filter((n) => n.kind === kind);
+    return {
+      ahead: of('ahead'),
+      storage: of('storage'),
+      tips: of('tip').filter((n) => n.after === null),
+      tipsOf: (key: number) => of('tip').filter((n) => n.after === key),
+    };
+  }, [recipe]);
 
   const doneCount = cook ? recipe.steps.filter((s) => cook.done[s.key]).length : 0;
   const allDone = doneCount === recipe.steps.length;
@@ -92,6 +106,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
         </section>
 
         <section className="steps" aria-label="Steps">
+          <NoteGroup label="Make ahead" notes={ahead} place="before" />
           {blocks.map((block) => (
             <div key={block[0][0].step.key} className={block.length > 1 ? 'block together' : 'block'}>
               {block.length > 1 && <div className="small together-label">At the same time</div>}
@@ -103,14 +118,15 @@ function Loaded({ recipe }: { recipe: Recipe }) {
                         <CookStep
                           key={placed.step.key}
                           placed={placed}
+                          tips={tipsOf(placed.step.key)}
                           needs={needs.get(placed.step.key) ?? []}
-                          ingredients={ingredients}
+                          uses={uses[placed.index]}
                           cook={cook}
                           now={now}
                           onChange={(change) => setCook(recipe.id, change)}
                         />
                       ) : (
-                        <ReadStep key={placed.step.key} placed={placed} />
+                        <ReadStep key={placed.step.key} placed={placed} tips={tipsOf(placed.step.key)} />
                       ),
                     )}
                   </div>
@@ -119,6 +135,8 @@ function Loaded({ recipe }: { recipe: Recipe }) {
             </div>
           ))}
           {recipe.steps.length === 0 && <div className="muted">No steps yet.</div>}
+          <NoteGroup label="Tips" notes={tips} place="after" />
+          <NoteGroup label="Storage" notes={storage} place="after" />
         </section>
       </div>
 
@@ -145,13 +163,28 @@ function StepPicture({ placed: { step, index } }: { placed: Placed }) {
   return step.picture ? <img className="step-picture" src={pictureUrl(step.picture)} alt={`Step ${index + 1}`} loading="lazy" /> : null;
 }
 
-function ReadStep({ placed }: { placed: Placed }) {
+function NoteGroup({ label, notes, place }: { label: string; notes: Note[]; place: 'before' | 'after' }) {
+  if (notes.length === 0) return null;
+  return (
+    <div className={`notes ${place}`}>
+      <div className="note-label">{label}</div>
+      {notes.map((n, i) => <p key={i}>{n.text}</p>)}
+    </div>
+  );
+}
+
+function Tips({ tips }: { tips: Note[] }) {
+  return tips.map((t, i) => <div key={i} className="tip"><span className="note-label">Tip</span> {t.text}</div>);
+}
+
+function ReadStep({ placed, tips }: { placed: Placed; tips: Note[] }) {
   const length = lengthOf(placed);
   return (
     <div className="step">
       <div className="step-body">
         <div className="step-line"><span className="step-no">{placed.index + 1}</span><span className="step-text">{placed.step.text}</span></div>
         {length && <div className="step-note">{length}</div>}
+        <Tips tips={tips} />
       </div>
       <StepPicture placed={placed} />
     </div>
@@ -160,33 +193,26 @@ function ReadStep({ placed }: { placed: Placed }) {
 
 type CookStepProps = {
   placed: Placed;
+  tips: Note[];
   needs: Placed[];
-  ingredients: ReturnType<typeof forServings>[];
+  uses: ReturnType<typeof forServings>[];
   cook: Cook;
   now: number;
   onChange: (change: (cook: Cook) => Cook) => void;
 };
 
 /** A step keeps its height in every state, so ticking one never moves the others. */
-function CookStep({ placed, needs, ingredients, cook, now, onChange }: CookStepProps) {
+function CookStep({ placed, tips, needs, uses, cook, now, onChange }: CookStepProps) {
   const { step, index } = placed;
-  const waitingFor = needs.filter((p) => !cook.done[p.step.key]);
   const done = !!cook.done[step.key];
   const end = cook.timers[step.key] as number | undefined;
-  const ready = waitingFor.length === 0;
+  const ready = needs.every((p) => cook.done[p.step.key]);
   const up = end !== undefined && end <= now;
   const state = done ? 'done' : up ? 'up' : end !== undefined ? 'running' : ready ? 'ready' : 'waiting';
-  const uses = ingredientsIn(step.text, ingredients).map((i) => `${i.amount} ${i.name.split(',')[0]}`.trim()).join(', ');
+  const amounts = uses.map((i) => `${i.amount} ${i.name.split(',')[0]}`.trim()).join(', ');
   const timed = step.handsOff && step.minutes > 0;
-  const numbers = waitingFor.map((p) => p.index + 1);
 
-  const note = {
-    done: lengthOf(placed),
-    up: 'Time’s up, check it',
-    running: `${minutesLeft(end ?? 0, now)} min left`,
-    ready: lengthOf(placed),
-    waiting: `After ${numbers.length > 1 ? 'steps' : 'step'} ${numbers.join(' and ')}`,
-  }[state];
+  const note = state === 'up' ? 'Time’s up, check it' : state === 'running' ? `${minutesLeft(end ?? 0, now)} min left` : lengthOf(placed);
 
   return (
     <div className={`step cook ${state}`}>
@@ -200,8 +226,8 @@ function CookStep({ placed, needs, ingredients, cook, now, onChange }: CookStepP
           </svg>
           <span className="step-text">{step.text}</span>
         </button>
-        {uses && <div className="step-note">{uses}</div>}
-        {(needs.length > 0 || step.minutes > 0) && (
+        {amounts && <div className="step-note">{amounts}</div>}
+        {step.minutes > 0 && (
           <div className={`step-note step-status${timed ? ' timed' : ''}${end !== undefined && !done ? ' timer' : ''}`}>
             {timed && state === 'ready' ? (
               <button
@@ -215,6 +241,7 @@ function CookStep({ placed, needs, ingredients, cook, now, onChange }: CookStepP
             )}
           </div>
         )}
+        <Tips tips={tips} />
       </div>
       <StepPicture placed={placed} />
     </div>

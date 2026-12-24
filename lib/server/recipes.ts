@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { quantity, unitOf } from '../amounts';
 import { webAddress } from '../format';
 import { repairStarts } from '../plan';
-import type { Ingredient, Recipe, RecipeInput, RecipeSummary, Starts } from '../types';
+import type { Ingredient, Note, NoteKind, Recipe, RecipeInput, RecipeSummary, Starts } from '../types';
 import { UserError } from './errors';
 import { splitIngredient } from './import/ingredient';
 import { updateJson, type Storage } from './storage';
@@ -31,6 +31,16 @@ function cleanIngredient(i: Record<string, unknown>): Ingredient {
   if (typeof i.amount === 'string') return name ? splitIngredient(`${text(i.amount, 80)} ${name}`) : { amount: null, unit: '', name };
   const unit = text(i.unit, 40);
   return { ...quantity(i.amount, i.max), unit: unitOf(unit) ?? unit, name };
+}
+
+const NOTE_KINDS: NoteKind[] = ['tip', 'ahead', 'storage'];
+
+function cleanNotes(value: unknown, steps: { key: number }[]): Note[] {
+  return items(value, 300).flatMap((n) => {
+    const kind = NOTE_KINDS.find((k) => k === n.kind);
+    const words = text(n.text, 5000);
+    return kind && words ? [{ kind, text: words, after: steps.find((s) => s.key === n.after)?.key ?? null }] : [];
+  });
 }
 
 /** Turns whatever was sent into a well-formed recipe. */
@@ -62,6 +72,7 @@ export function cleanRecipe(value: unknown): RecipeInput {
       .map(cleanIngredient)
       .filter((i) => i.name),
     steps: repairStarts(steps),
+    notes: cleanNotes(raw.notes, steps),
   };
 }
 
@@ -75,7 +86,8 @@ const picturesOf = (r: Recipe) => [r.picture, ...r.steps.map((s) => s.picture)].
 const decode = <T>(body: Uint8Array): T => JSON.parse(new TextDecoder().decode(body));
 const decodeRecipe = (body: Uint8Array): Recipe => {
   const recipe = decode<Recipe>(body);
-  return { ...recipe, ingredients: recipe.ingredients.map(cleanIngredient) };
+  // Recipes saved before notes existed have none.
+  return { ...recipe, ingredients: recipe.ingredients.map(cleanIngredient), notes: recipe.notes ?? [] };
 };
 const keyFor = (id: string) => {
   if (!ID.test(id)) throw new UserError('That recipe isn’t here any more.', 404);

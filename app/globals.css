@@ -173,6 +173,21 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .step-status { height: 21px; line-height: 21px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step-status.timed { height: 40px; line-height: 40px; }
 .step-status .action { min-height: 40px; font-size: 16px; }
+/* Make-ahead comes before the first step, storage after the last. */
+.notes { max-width: 754px; padding-left: 34px; overflow-wrap: anywhere; }
+.notes p { margin: 0; }
+.notes p + p { margin-top: 8px; }
+.notes.before { position: relative; margin-bottom: 37px; }
+.notes.after { position: relative; padding-top: 18px; margin-bottom: 18px; }
+/* The line reaches across the panel, past the width of the text. */
+.steps { container-type: inline-size; }
+.notes::after { content: ''; position: absolute; left: 0; width: 100cqw; height: 1px; background: var(--line); }
+.notes.before::after { bottom: -19px; }
+.notes.after::after { top: 0; }
+.note-label { font-size: 13px; color: var(--muted); }
+.tip { padding-left: 34px; font-size: 15px; overflow-wrap: anywhere; }
+.tip .note-label { margin-right: 4px; }
+.cook.done .tip, .cook.waiting .tip { color: var(--muted); }
 .step-picture { flex: 0 0 clamp(104px, 32%, 200px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
 
 /* Cooking: --mark is the color of the step's circle */
@@ -225,6 +240,13 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .step-options .minutes { width: 68px; }
 .step-options [type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var(--act); }
 
+/* What a line is: a step, or something to know. */
+.kinds { display: inline-flex; border: 1px solid var(--edge); border-radius: 7px; overflow: hidden; }
+.kinds button { min-height: 38px; padding: 0 12px; color: var(--act); white-space: nowrap; }
+.kinds button + button { border-left: 1px solid var(--edge); }
+.kinds button[aria-pressed='true'] { background: var(--selected); color: #0f4a99; font-weight: 600; }
+.kinds button:focus-visible { outline-offset: -3px; }
+
 .toast { position: fixed; z-index: 2; left: 50%; bottom: max(76px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); min-height: 44px; padding: 0 16px; border-radius: 8px; background: #33383e; color: #fff; display: flex; align-items: center; gap: 18px; font-size: 14px; }
 
 .login { max-width: 320px; margin: 0 auto; padding: 22vh 16px 0; }
@@ -260,6 +282,7 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
   .field, .step-fields textarea { font-size: 16px; }
   .field, .top .field, .filter-button { height: 44px; }
   .menu { top: 50px; }
+  .kinds button { min-height: 44px; padding: 0 10px; }
   /* The ingredient's name gets a line of its own. */
   .ingredient-row { flex-wrap: wrap; margin-bottom: 14px; }
   .ingredient-row .unit { flex: 1; }

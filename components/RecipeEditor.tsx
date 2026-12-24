@@ -6,18 +6,23 @@ import { api } from '@/lib/client/api';
 import { amountText, plainFractions, quantity, readQuantity, UNIT_NAMES } from '@/lib/amounts';
 import { APP_NAME, hostOf, pictureUrl, webAddress } from '@/lib/format';
 import { repairStarts, startOptions } from '@/lib/plan';
-import type { Ingredient, Recipe, Starts, Step } from '@/lib/types';
+import type { Ingredient, Note, NoteKind, Recipe, Starts, Step } from '@/lib/types';
 import { BackLink } from './BackLink';
 import { useLibrary } from './Library';
 import { useRecipe } from './useRecipe';
 
 type Keyed<T> = T & { row: number };
 type IngredientDraft = { amount: string; unit: string; name: string };
-type StepDraft = Omit<Step, 'minutes'> & { minutes: string };
+type LineKind = 'step' | NoteKind;
+/** A step or a note. A line keeps its step settings while it is a note, so changing it back loses nothing. */
+type LineDraft = Omit<Step, 'minutes'> & { minutes: string; kind: LineKind };
+
+const KINDS: [LineKind, string][] = [['step', 'Step'], ['tip', 'Tip'], ['ahead', 'Make ahead'], ['storage', 'Storage']];
 type Draft = {
   title: string; category: string; serves: string; minutes: string; source: string; link: string; picture: string;
   ingredients: Keyed<IngredientDraft>[];
-  steps: StepDraft[];
+  /** Steps and notes in recipe order. */
+  lines: LineDraft[];
 };
 
 let lastRow = 0;
@@ -30,16 +35,38 @@ function ingredientOf({ amount, unit, name }: IngredientDraft): Ingredient | nul
   if (extra && unit.trim()) return null;
   return { ...quantity(found?.amount, found?.max), unit: unit || extra, name };
 }
-const emptyStep = (key: number): StepDraft => ({ key, text: '', minutes: '', handsOff: false, starts: 'after', picture: '' });
+const emptyLine = (key: number, kind: LineKind = 'step'): LineDraft => ({ key, kind, text: '', minutes: '', handsOff: false, starts: 'after', picture: '' });
 const numeral = (n: number) => (n ? String(n) : '');
-const numbered = (steps: StepDraft[]): Step[] => steps.map((s) => ({ ...s, minutes: Number(s.minutes) || 0 }));
+const nextKey = (lines: { key: number }[]) => Math.max(0, ...lines.map((l) => l.key)) + 1;
+const stepsIn = (lines: LineDraft[]): Step[] =>
+  lines.filter((l) => l.kind === 'step').map(({ kind, minutes, ...step }) => ({ ...step, minutes: Number(minutes) || 0 }));
+
+/** Puts each note back where it stood among the steps. */
+function linesOf({ steps, notes }: Recipe): LineDraft[] {
+  let key = nextKey(steps);
+  const notesAfter = (after: number | null) =>
+    notes.filter((n) => n.after === after).map((n) => ({ ...emptyLine(key++, n.kind), text: n.text }));
+  return [
+    ...notesAfter(null),
+    ...steps.flatMap((s) => [{ ...s, kind: 'step' as const, minutes: numeral(s.minutes) }, ...notesAfter(s.key)]),
+  ];
+}
+
+function notesIn(lines: LineDraft[]): Note[] {
+  let after: number | null = null;
+  return lines.flatMap((l) => {
+    if (l.kind !== 'step') return [{ kind: l.kind, text: l.text, after }];
+    after = l.key;
+    return [];
+  });
+}
 
 const draftOf = (r: Recipe): Draft => ({
   ...r,
   serves: String(r.serves),
   minutes: numeral(r.minutes),
   ingredients: r.ingredients.map(({ unit, name, ...q }) => row({ amount: amountText(q, unit), unit, name })),
-  steps: r.steps.map((s) => ({ ...s, minutes: numeral(s.minutes) })),
+  lines: linesOf(r),
 });
 
 export function EditRecipe({ id }: { id: string }) {
@@ -64,7 +91,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
     recipe ? draftOf(recipe) : {
       title: '', category: view.categories.length === 1 ? view.categories[0] : '', serves: '4', minutes: '', link, picture: '',
       source: recipes?.find((r) => r.source && link && hostOf(r.link) === hostOf(link))?.source ?? hostOf(link),
-      ingredients: [row(), row(), row()], steps: [emptyStep(1)],
+      ingredients: [row(), row(), row()], lines: [emptyLine(1)],
     },
   );
   const [errors, setErrors] = useState<{ title?: string; link?: string; ingredients?: string; other?: string }>({});
@@ -92,8 +119,8 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const set = (part: Partial<Draft>) => change((draft) => ({ ...draft, ...part }));
   const setIngredient = (at: number, part: Partial<IngredientDraft>) =>
     change((draft) => ({ ...draft, ingredients: draft.ingredients.map((x) => (x.row === at ? { ...x, ...part } : x)) }));
-  const setStep = (key: number, part: Partial<StepDraft>) =>
-    change((draft) => ({ ...draft, steps: draft.steps.map((x) => (x.key === key ? { ...x, ...part } : x)) }));
+  const setLine = (key: number, part: Partial<LineDraft>) =>
+    change((draft) => ({ ...draft, lines: draft.lines.map((x) => (x.key === key ? { ...x, ...part } : x)) }));
 
   const upload = async (file: File | undefined, done: (picture: string) => void) => {
     if (!file) return;
@@ -129,14 +156,17 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
       return;
     }
     setSaving(true);
+    const lines = d.lines.filter((l) => l.text.trim() || (l.kind === 'step' && l.picture));
+    const { lines: _, ...rest } = d;
     try {
       const saved = await save(
         {
-          ...d,
+          ...rest,
           serves: Number(d.serves) || 1,
           minutes: Number(d.minutes) || 0,
           ingredients: ingredients.filter((i) => i !== null),
-          steps: repairStarts(numbered(d.steps).filter((s) => s.text.trim() || s.picture)),
+          steps: repairStarts(stepsIn(lines)),
+          notes: notesIn(lines),
         },
         recipe?.id,
       );
@@ -148,7 +178,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
     }
   };
 
-  const steps = numbered(d.steps);
+  const steps = stepsIn(d.lines);
 
   return (
     <main className="page full">
@@ -217,50 +247,62 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
             <button type="button" className="action" onClick={() => change((x) => ({ ...x, ingredients: [...x.ingredients, row()] }))}>Add ingredient</button>
           </section>
           <section>
-            <h2>Steps</h2>
-            {d.steps.map((s, i) => {
-              const options = startOptions(steps, i);
+            <h2>Steps and notes</h2>
+            {d.lines.map((l, at) => {
+              const isStep = l.kind === 'step';
+              const i = steps.findIndex((s) => s.key === l.key);
+              const options = isStep ? startOptions(steps, i) : [];
+              const name = isStep ? `Step ${i + 1}` : KINDS.find(([kind]) => kind === l.kind)![1];
               return (
-                <div key={s.key} className="step-row">
-                  <span className="step-no">{i + 1}</span>
+                <div key={l.key} className="step-row">
+                  <span className="step-no">{isStep && i + 1}</span>
                   <div className="step-fields">
-                    <textarea aria-label={`Step ${i + 1}`} rows={2} placeholder="What happens in this step?" value={s.text} onChange={(e) => setStep(s.key, { text: e.target.value })} />
+                    <textarea aria-label={name} rows={2} placeholder={isStep ? 'What happens in this step?' : 'What’s good to know?'} value={l.text} onChange={(e) => setLine(l.key, { text: e.target.value })} />
                     <div className="step-options">
-                      {i > 0 && (
+                      <div className="kinds" role="group" aria-label="What this line is">
+                        {KINDS.map(([kind, label]) => (
+                          <button key={kind} type="button" aria-pressed={l.kind === kind} onClick={() => setLine(l.key, { kind })}>{label}</button>
+                        ))}
+                      </div>
+                      {isStep && i > 0 && (
                         <select
                           className="field"
                           aria-label={`When step ${i + 1} starts`}
-                          value={options.some((o) => o.value === s.starts) ? String(s.starts) : 'after'}
-                          onChange={(e) => setStep(s.key, { starts: options.find((o) => String(o.value) === e.target.value)?.value ?? ('after' as Starts) })}
+                          value={options.some((o) => o.value === l.starts) ? String(l.starts) : 'after'}
+                          onChange={(e) => setLine(l.key, { starts: options.find((o) => String(o.value) === e.target.value)?.value ?? ('after' as Starts) })}
                         >
                           {options.map((o) => <option key={o.value} value={String(o.value)}>{o.label}</option>)}
                         </select>
                       )}
-                      <label><input className="field minutes" type="number" min="0" value={s.minutes} onChange={(e) => setStep(s.key, { minutes: e.target.value })} />min</label>
-                      <label><input type="checkbox" checked={s.handsOff} onChange={(e) => setStep(s.key, { handsOff: e.target.checked })} />Hands-off</label>
-                      <PictureButton has={!!s.picture} onPick={(f) => upload(f, (picture) => setStep(s.key, { picture }))} />
-                      {s.picture && <button type="button" className="quiet" onClick={() => setStep(s.key, { picture: '' })}>Remove picture</button>}
-                      {i > 0 && (
+                      {isStep && (
+                        <>
+                          <label><input className="field minutes" type="number" min="0" value={l.minutes} onChange={(e) => setLine(l.key, { minutes: e.target.value })} />min</label>
+                          <label><input type="checkbox" checked={l.handsOff} onChange={(e) => setLine(l.key, { handsOff: e.target.checked })} />Hands-off</label>
+                          <PictureButton has={!!l.picture} onPick={(f) => upload(f, (picture) => setLine(l.key, { picture }))} />
+                          {l.picture && <button type="button" className="quiet" onClick={() => setLine(l.key, { picture: '' })}>Remove picture</button>}
+                        </>
+                      )}
+                      {at > 0 && (
                         <button
                           type="button"
                           className="action"
                           onClick={() => change((x) => {
-                            const list = [...x.steps];
-                            [list[i - 1], list[i]] = [list[i], list[i - 1]];
-                            return { ...x, steps: list };
+                            const list = [...x.lines];
+                            [list[at - 1], list[at]] = [list[at], list[at - 1]];
+                            return { ...x, lines: list };
                           })}
                         >
                           Move up
                         </button>
                       )}
-                      <button type="button" className="quiet" onClick={() => change((x) => ({ ...x, steps: x.steps.filter((y) => y.key !== s.key) }))}>Remove</button>
+                      <button type="button" className="quiet" onClick={() => change((x) => ({ ...x, lines: x.lines.filter((y) => y.key !== l.key) }))}>Remove</button>
                     </div>
-                    {s.picture && <img src={pictureUrl(s.picture)} alt="" />}
+                    {isStep && l.picture && <img src={pictureUrl(l.picture)} alt="" />}
                   </div>
                 </div>
               );
             })}
-            <button type="button" className="action" onClick={() => change((x) => ({ ...x, steps: [...x.steps, emptyStep(Math.max(0, ...x.steps.map((y) => y.key)) + 1)] }))}>Add step</button>
+            <button type="button" className="action" onClick={() => change((x) => ({ ...x, lines: [...x.lines, emptyLine(nextKey(x.lines))] }))}>Add a line</button>
             <div className="save-below">
               {errors.other && <span className="error">{errors.other}</span>}
               <button type="submit" className="primary" disabled={saving || uploads > 0}>{saving ? 'Saving…' : 'Save recipe'}</button>

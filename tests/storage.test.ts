@@ -48,6 +48,14 @@ describe.each([['R2', () => r2], ['files', () => new FileStorage(folder)]])('rec
     expect(await book.get('old-recipe')).toEqual(read);
     await book.remove(read.id);
   });
+  it('reads recipes saved before there were notes', async () => {
+    const store = make();
+    const { notes, ...old } = { ...recipe('Older'), id: 'older-recipe' };
+    await store.put('recipes/older-recipe.json', JSON.stringify(old), 'application/json');
+    const book = new RecipeBook(store);
+    expect(await book.get('older-recipe')).toEqual({ ...old, notes: [] });
+    await book.remove('older-recipe');
+  });
   it('deletes pictures that are no longer used', async () => {
     const store = make();
     const book = new RecipeBook(store);
@@ -83,4 +91,19 @@ it('cleans what it is sent', () => {
   const r = cleanRecipe({ title: 'X', link: 'javascript:alert(1)', picture: '../secret', serves: 'lots', steps: [{ key: 1, text: 'a' }, { key: 1, text: 'b', starts: 99 }, null] });
   expect(r).toMatchObject({ link: '', picture: '', serves: 1, category: 'Uncategorized' });
   expect(r.steps.map((s) => [s.key, s.starts])).toEqual([[1, 'after'], [2, 'after']]);
+});
+
+it('keeps only well-formed notes, each after a step that exists', () => {
+  const { notes } = cleanRecipe({
+    title: 'X',
+    steps: [{ key: 4, text: 'Bake.' }, { key: 5, text: '' }],
+    notes: [
+      { kind: 'tip', text: ' Hot! ', after: 4 },
+      { kind: 'storage', text: '5 days', after: 5 },
+      { kind: 'tip', text: ' ' },
+      { kind: 'other', text: 'x' },
+      'x',
+    ],
+  });
+  expect(notes).toEqual([{ kind: 'tip', text: 'Hot!', after: 4 }, { kind: 'storage', text: '5 days', after: null }]);
 });

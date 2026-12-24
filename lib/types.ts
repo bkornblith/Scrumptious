@@ -29,6 +29,16 @@ export type Step = {
   picture: string;
 };
 
+export type NoteKind = 'tip' | 'ahead' | 'storage';
+
+/** Something worth knowing that isn't a step: a tip, how far ahead it can be made, or how to keep it. */
+export type Note = {
+  kind: NoteKind;
+  text: string;
+  /** Key of the step this comes after in the recipe. Null when it comes before all of them. */
+  after: number | null;
+};
+
 export type RecipeInput = {
   title: string;
   category: string;
@@ -40,6 +50,7 @@ export type RecipeInput = {
   picture: string;
   ingredients: Ingredient[];
   steps: Step[];
+  notes: Note[];
 };
 
 export type Recipe = RecipeInput & { id: string };
