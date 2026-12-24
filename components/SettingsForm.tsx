@@ -7,7 +7,7 @@ import { BackLink } from './BackLink';
 import { useLibrary } from './Library';
 
 const CHOICES: { value: Measurements; label: string; about: string }[] = [
-  { value: 'american', label: 'American', about: 'Cups and spoons, with pounds and ounces for meat, fish and pasta' },
+  { value: 'american', label: 'American', about: 'Cups and spoons, pounds for meat, fish and pasta, ounces for butter and chocolate' },
   { value: 'international', label: 'International', about: 'Grams, with milliliters for liquids and spoons for small amounts' },
 ];
 
