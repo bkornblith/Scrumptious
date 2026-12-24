@@ -42,44 +42,9 @@ Scrumptious is a recipe app for people who like to cook. Paste a link and it sav
 - Some websites block apps from reading their pages. When that happens, Scrumptious says so and lets you type the recipe in instead.
 - Recipe pages rarely say which steps overlap, so Scrumptious only puts steps side by side when the wording is clear, such as "meanwhile". You can set this yourself when you edit a recipe.
 
-## Try it on your computer
-
-You need [Node.js](https://nodejs.org) 22 or newer.
-
-```sh
-git clone https://github.com/bkornblith/scrumptious.git
-cd scrumptious
-npm install
-npm run dev
-```
-
-Then open http://localhost:3000. There is nothing to set up: recipes are saved in a `.data` folder, and you don't need a password.
-
-## Put your own copy online
-
-Scrumptious runs on [Vercel](https://vercel.com) and keeps recipes and pictures in a private [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket.
-
-1. Fork this repository and import it into Vercel.
-2. In Cloudflare, create an R2 bucket and an API token with Object Read & Write access to it.
-3. Add these environment variables to the Vercel project, then redeploy:
-
-   | Variable | Value |
-   | --- | --- |
-   | `APP_PASSWORD` | The admin's password. Pick a long one |
-   | `R2_ACCOUNT_ID` | Your Cloudflare account ID |
-   | `R2_ACCESS_KEY_ID` | From the R2 API token |
-   | `R2_SECRET_ACCESS_KEY` | From the R2 API token |
-   | `R2_BUCKET` | The bucket's name |
-   | `CLOUDFLARE_AI_TOKEN` | Optional. A Cloudflare API token with the Workers AI permission, which helps imports tell steps from tips |
-
-4. Sign in as the admin. The admin's username is set by `ADMIN` in `lib/server/users.ts`, so change it there to your own.
-5. Open Settings > Manage users to add other people.
-
-The app stays closed until every variable except the optional one is set. Preview deployments that use the same bucket share its recipes and users.
-
 ## For developers
 
-Scrumptious is built with Next.js and TypeScript. There is no database: everything is a file in the bucket.
+Scrumptious is built with Next.js and TypeScript, and runs on Vercel. There is no database: everything is a file in a private Cloudflare R2 bucket. `.env.example` lists the settings.
 
 | Where | What |
 | --- | --- |
@@ -106,3 +71,7 @@ npx playwright install chromium && npm run e2e
 ```
 
 When a change affects what the app does or how it is set up, update this README in the same pull request.
+
+## License
+
+Scrumptious doesn't have a license. You're welcome to read the code, but please ask before you reuse it.
