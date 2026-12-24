@@ -5,8 +5,10 @@ import { storePicture } from '../pictures';
 import { cleanRecipe, RecipeBook } from '../recipes';
 import type { Storage } from '../storage';
 import { download, HttpError } from './fetch';
-import { guessCategory, guessSteps } from './guess';
+import { guessCategory } from './guess';
+import { askLabels } from './label';
 import { parseRecipe } from './parse';
+import { readSteps } from './steps';
 
 const MAX_PICTURES = 30;
 
@@ -64,6 +66,9 @@ export async function importRecipe(store: Storage, link: string, report: Report)
   const found = parseRecipe(decodePage(page.body, page.type), page.url);
   if (!found) throw new UserError(`Couldn’t find a recipe on that ${host} page.`, 422);
 
+  // The AI reads the steps while the pictures are copied.
+  const reading = readSteps(found.steps, found.notes, askLabels);
+
   // Steps often repeat the main picture, so each address is only copied once.
   const copies = new Map<string, Promise<string>>();
   const wanted = [found.picture, ...found.steps.slice(0, MAX_PICTURES).map((s) => s.picture)];
@@ -82,9 +87,11 @@ export async function importRecipe(store: Storage, link: string, report: Report)
     return copies.get(url)!;
   };
   if (total) showPictures();
+  else report('Sorting the steps', 0.5);
   const [main, ...rest] = await Promise.all(wanted.map(copyOnce));
+  report('Sorting the steps', 0.92);
+  const { steps, notes, pictureOf } = await reading;
   report('Saving', 0.95);
-  const steps = guessSteps(found.steps.map((s, i) => ({ text: s.text, picture: rest[i] ?? '' })));
   const input: RecipeInput = {
     title: found.title,
     category: guessCategory(found.categories, found.title, [...new Set(all.map((r) => r.category))]),
@@ -95,8 +102,9 @@ export async function importRecipe(store: Storage, link: string, report: Report)
     link: address,
     picture: main,
     ingredients: found.ingredients,
-    steps,
-    notes: [],
+    steps: steps.map((s) => ({ ...s, picture: rest[pictureOf.get(s.key) ?? -1] ?? '' })),
+    notes,
+    original: found.steps.map((s) => s.text),
   };
   return { recipe: await book.save(cleanRecipe(input)), existed: false };
 }

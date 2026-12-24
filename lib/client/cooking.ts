@@ -5,6 +5,8 @@ export type Cook = {
   done: Record<number, true>;
   /** When each running timer ends, by step key. */
   timers: Record<number, number>;
+  /** How many steps the recipe has. */
+  total?: number;
 };
 export type Cooks = Record<string, Cook>;
 
@@ -36,12 +38,12 @@ export function toggleStep(cook: Cook, key: number): Cook {
   if (done[key]) delete done[key];
   else done[key] = true;
   delete timers[key];
-  return { done, timers };
+  return { ...cook, done, timers };
 }
 
 /** Drops progress on steps that an edit has removed. */
 export function pruneCook(cook: Cook, recipe: Recipe): Cook {
   const keep = <T,>(from: Record<number, T>) =>
     Object.fromEntries(Object.entries(from).filter(([key]) => recipe.steps.some((s) => s.key === Number(key)))) as Record<number, T>;
-  return { done: keep(cook.done), timers: keep(cook.timers) };
+  return { done: keep(cook.done), timers: keep(cook.timers), total: recipe.steps.length };
 }

@@ -51,6 +51,8 @@ export type RecipeInput = {
   ingredients: Ingredient[];
   steps: Step[];
   notes: Note[];
+  /** The instructions as the page had them, when it was imported. */
+  original?: string[];
 };
 
 export type Recipe = RecipeInput & { id: string };

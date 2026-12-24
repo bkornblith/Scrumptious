@@ -46,6 +46,9 @@ test.describe('signed in', () => {
     await expect(page.getByRole('link', { name: 'One Pan Plenty' })).toHaveAttribute('href', `${SITE}/moved`);
     await expect(page.getByRole('img', { name: 'Coconut chickpea curry' })).toHaveJSProperty('naturalWidth', 800);
     await expect(page.getByText('At the same time')).toBeVisible();
+    // Storage isn't a step, and neither is "Enjoy!".
+    await expect(page.getByText('Storage')).toBeVisible();
+    await expect(page.getByText('Enjoy!')).toHaveCount(0);
     // Nothing but the recipe on this page.
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByLabel('Search recipes or paste a link')).toHaveCount(0);

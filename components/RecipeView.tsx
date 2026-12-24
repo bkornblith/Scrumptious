@@ -68,7 +68,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
           {!cook && <ConfirmButton className="danger" label="Delete" question="Delete this recipe?" confirm="Delete" onConfirm={() => remove(recipe)} />}
           <Link className="action" href={`/recipes/${recipe.id}/edit`}>Edit</Link>
           {!cook && recipe.steps.length > 0 && (
-            <button className="primary" onClick={() => setCook(recipe.id, { done: {}, timers: {} })}>Start cooking</button>
+            <button className="primary" onClick={() => setCook(recipe.id, { done: {}, timers: {}, total: recipe.steps.length })}>Start cooking</button>
           )}
         </div>
       </div>
