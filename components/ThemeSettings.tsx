@@ -6,7 +6,7 @@ import { useLibrary } from './Library';
 const THEMES: { value: Theme; label: string; about: string }[] = [
   { value: 'panels', label: 'Panels', about: 'White panels on pale blue' },
   { value: 'notebook', label: 'Notebook', about: 'Typed pages in a ring binder' },
-  { value: 'sketchbook', label: 'Sketchbook', about: 'Handwritten pages in pink' },
+  { value: 'sketchbook', label: 'Sketchbook', about: 'Handwriting in pink, and pictures as pencil sketches' },
 ];
 
 export function ThemeSettings() {
@@ -28,6 +28,7 @@ export function ThemeSettings() {
           </label>
         ))}
       </div>
+      {settings.theme === 'sketchbook' && !settings.pictures && <p className="small theme-hint">To see the sketches, turn on Show pictures under Recipes.</p>}
     </fieldset>
   );
 }
