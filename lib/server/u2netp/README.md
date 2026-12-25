@@ -1,0 +1,1 @@
+`u2netp.onnx` finds what a photo is of, so Sketchbook can draw just the food. It is the small model from [U²-Net](https://github.com/xuebinqin/U-2-Net) by Xuebin Qin and others, unchanged except for its file format, under the Apache License 2.0 (see `LICENSE`).

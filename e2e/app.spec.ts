@@ -386,20 +386,20 @@ test.describe('signed in', () => {
   });
 
   test('draws pictures as pencil sketches in Sketchbook', async ({ page }) => {
-    const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: '#c43' } }).png().toBuffer();
+    const photo = await sharp({ create: { width: 1000, height: 600, channels: 3, background: '#c43' } }).png().toBuffer();
     const { picture } = (await (await page.request.post('/api/pictures', { data: photo })).json()) as { picture: string };
     const { id } = (await (await add(page, { title: 'Tart', picture, steps: [], ingredients: [] })).json()) as { id: string };
     await page.request.put('/api/settings', { data: { theme: 'sketchbook', pictures: true } });
     await page.goto(`/recipes/${id}`);
     const shown = page.getByRole('img', { name: 'Tart' });
-    await expect(shown).toHaveAttribute('src', `/api/pictures/${picture}?sketch`);
-    await expect(shown).toHaveJSProperty('naturalWidth', 800);
-    const drawn = await sharp(await (await page.request.get(`/api/pictures/${picture}?sketch`)).body()).metadata();
+    await expect(shown).toHaveAttribute('src', `/api/pictures/${picture}?sketch=2`);
+    await expect(shown).toHaveJSProperty('naturalWidth', 900, { timeout: 20_000 });
+    const drawn = await sharp(await (await page.request.get(`/api/pictures/${picture}?sketch=2`)).body()).metadata();
     expect(drawn.hasAlpha).toBe(true); // Its edges are left to the paper.
     // The photo is still there for the other themes.
     await page.request.put('/api/settings', { data: { theme: 'notebook', pictures: true } });
     await page.reload();
-    await expect(shown).toHaveJSProperty('naturalWidth', 900);
+    await expect(shown).toHaveJSProperty('naturalWidth', 1000);
   });
 
   test('gives each user their own recipes, which go when the user is deleted @phone', async ({ page, playwright, baseURL }) => {
