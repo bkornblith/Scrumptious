@@ -15,14 +15,12 @@
   .page { background: var(--rule), url('./sketchbook/paper.jpg') 0 0 / 512px; border-radius: 3px 10px 10px 0; box-shadow: 0 2px 5px rgb(90 40 50 / .35), 0 10px 26px rgb(90 40 50 / .22); }
   .page, .page.full { width: calc(100% - 46px); margin-left: 28px; margin-right: 18px; }
   .settings-page { margin-inline: auto; }
+  .settings-page h1 { margin-left: -10px; padding: 0 16px 0 10px; }
   .page { --rings: 84px; }
   .top { background: var(--rule), url('./sketchbook/paper.jpg') 0 0 / 512px; }
   .page::before { content: ''; position: absolute; z-index: 2; inset: 8px auto 8px -20px; width: 56px; background: url('./sketchbook/spiral.png') 0 0 / 56px 48px repeat-y; pointer-events: none; }
 
-  h1 { position: relative; font: 46px/64px 'Sacramento', cursive; letter-spacing: .01em; -webkit-text-stroke: .7px; padding: 0 64px; }
-  h1::before, h1::after { content: ''; position: absolute; top: 2px; width: 46px; height: 53px; background: url('./sketchbook/one.webp') 0 0 / 100% 100%; }
-  h1::before { left: 4px; transform: rotate(-14deg); }
-  h1::after { right: 4px; }
+  h1 { position: relative; font: 46px/64px 'Sacramento', cursive; letter-spacing: .01em; -webkit-text-stroke: .7px; padding: 0 30px; background: url('./sketchbook/marker.webp') 0 34px / 100% 22px no-repeat; }
   .settings-title { width: max-content; }
   #section-title { text-decoration: none; }
   /* Marker behind every heading. */
@@ -45,9 +43,6 @@
   .step-picture { padding: 5px 9px 10px 4px; transform: none; }
   .step-fields img, .picture-row img { border-color: #fff; }
 
-  /* Strawberries fill the room under the ingredients. */
-  .ingredients::after { content: ''; display: block; height: 256px; margin: 32px 0 0 8px; max-width: 300px; background: url('./sketchbook/two.webp') 46px 22px / 208px 200px no-repeat, url('./sketchbook/patch.webp') 0 0 / 100% 100% no-repeat; }
-
   .login form, .login > p { background: var(--rule), url('./sketchbook/paper.jpg') 0 0 / 512px; box-shadow: 0 8px 28px rgb(90 40 50 / .4); }
   .login .brand { color: #4a2430; font-size: 20px; }
 }
@@ -56,12 +51,8 @@
     .page, .page.full { --rings: 46px; width: calc(100% - 24px); margin: 10px 8px 0 16px; padding-right: 18px; }
     .page::before { left: -14px; width: 47px; background-size: 47px 40px; }
     .page::after { content: none; }
-    h1 { font-size: 38px; padding: 0 44px; }
-    h1::before, h1::after { top: 10px; width: 36px; height: 42px; }
-    h1::before { left: 0; }
-    h1::after { right: 0; }
+    h1 { font-size: 38px; padding: 0 20px; }
     .settings-title, #section-title { font-size: 21px; letter-spacing: .04em; text-transform: none; }
-    .ingredients::after { content: none; }
     .main-picture { height: 256px; margin: 0 0 0 -8px; width: calc(100% + 16px); }
   }
 }
