@@ -1,6 +1,5 @@
 import type { Settings, Theme } from '../types';
 import type { Storage } from './storage';
-import { storeFor, type User } from './users';
 
 const FILE = 'settings.json';
 const THEMES: Theme[] = ['panels', 'notebook', 'sketchbook'];
@@ -14,14 +13,14 @@ export const cleanSettings = (value: unknown): Settings => ({
 
 /**
  * What accounts from before there were themes were given, until they choose for themselves:
- * Notebook for the admin, Sketchbook and its drawings for the others. New users are saved as Panels when they are added.
+ * Sketchbook and its drawings. New users are saved as Panels when they are added.
  */
-const givenTo = (admin: boolean): Partial<Settings> => (admin ? { theme: 'notebook' } : { theme: 'sketchbook', pictures: true });
+const BEFORE_THEMES: Partial<Settings> = { theme: 'sketchbook', pictures: true };
 
-export async function readSettings(user: User): Promise<Settings> {
-  const found = await storeFor(user).get(FILE);
+export async function readSettings(store: Storage): Promise<Settings> {
+  const found = await store.get(FILE);
   const saved = found && JSON.parse(new TextDecoder().decode(found.body));
-  return cleanSettings(saved?.theme ? saved : { ...saved, ...givenTo(user.admin) });
+  return cleanSettings(saved?.theme ? saved : { ...saved, ...BEFORE_THEMES });
 }
 
 export async function saveSettings(store: Storage, settings: Settings): Promise<Settings> {
