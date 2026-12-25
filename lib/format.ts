@@ -31,4 +31,4 @@ export function looksLikeLink(value: string): boolean {
 }
 
 /** Where a picture is, or a pencil sketch of it. */
-export const pictureUrl = (name: string, sketched = false) => `/api/pictures/${name}${sketched ? '?sketch=2' : ''}`;
+export const pictureUrl = (name: string, sketched = false) => `/api/pictures/${name}${sketched ? '?sketch=3' : ''}`;

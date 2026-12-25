@@ -1,11 +1,8 @@
 import { UserError } from '@/lib/server/errors';
 import { PICTURE_NAME } from '@/lib/server/recipes';
 import { route } from '@/lib/server/route';
-import { sketchOf } from '@/lib/server/sketch';
+import { SKETCHES } from '@/lib/server/storage';
 import { storeFor } from '@/lib/server/users';
-
-// The first look at a picture in Sketchbook waits for it to be drawn.
-export const maxDuration = 60;
 
 export const GET = route<{ key: string }>(async (request, { key }, user) => {
   const store = storeFor(user);
@@ -15,12 +12,10 @@ export const GET = route<{ key: string }>(async (request, { key }, user) => {
   let keep = 'private, max-age=31536000, immutable';
   let body = found.body;
   if (new URL(request.url).searchParams.has('sketch')) {
-    try {
-      body = await sketchOf(store, key, found.body);
-    } catch (error) {
-      console.error('Showed a photo, as it couldn’t be drawn:', error);
-      keep = 'no-store';
-    }
+    const drawn = await store.get(SKETCHES + key);
+    // Without a drawing the photo is shown for now, and browsers ask again next time.
+    if (drawn) body = drawn.body;
+    else keep = 'no-store';
   }
   return new Response(body, { headers: { 'content-type': 'image/webp', 'cache-control': keep } });
 });
