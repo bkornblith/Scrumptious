@@ -1,4 +1,4 @@
-/* Sketchbook: worn, torn pages in a ring binder on pink boards, with typed words and drawn pictures.
+/* Sketchbook: worn, torn, hole-punched sheets in a loose pile on pink boards, with typed words and drawn pictures.
    Black ink = the recipe. Berry ink = what you can act on, or have changed. Pink marker = headings.
    Orange stays a timer, green stays done, red stays delete. */
 
@@ -15,17 +15,25 @@
   /* The paper has stains, so each kind of page starts at its own place on it. */
   --spot-x: 0px; --spot-y: 0px;
   --rule: linear-gradient(transparent 25px, rgb(150 128 108 / .34) 25px, rgb(150 128 108 / .34) 26px, transparent 26px);
-  --rings: 96px;
+  --rings: 92px; --side: 44px; --margin: 18px; --hole: 26px; --hole-x: 26px; --mug-x: calc(100% - 70px); --mug-y: calc(100% - 56px);
 
   body { background: #e2c4c0 url('./sketchbook/boards.jpg') 0 0 / 1024px; }
   .primary:hover { background: #7d1443; }
   a:hover { color: #7d1443; }
 
-  /* The top sheet is drawn behind the words, cut along its torn edge. The page itself shows the older sheets under it. */
-  .page, .page.full { isolation: isolate; width: calc(100% - 62px); min-height: calc(100vh - 40px); min-height: calc(100dvh - 40px); margin: 14px 30px 26px 32px; border: 0 solid transparent; border-radius: 0; border-image: url('./sketchbook/sheets-under.webp') 200 / 100px / 20px round; }
-  .page::after { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--rule) 0 0 / 100% 32px, url('./sketchbook/paper.jpg') var(--spot-x) var(--spot-y) / 1400px; border: 0 solid transparent; border-image: url('./sketchbook/sheet-edge.webp') 160 / 80px round; -webkit-mask-box-image: url('./sketchbook/sheet-mask.webp') 160 fill / 80px round; }
-  /* The binder's metal spine and its rings, about three to a screen. */
-  .page::before { content: ''; position: absolute; z-index: 2; inset: -14px auto -26px -32px; width: 104px; background: url('./sketchbook/ring.webp') 0 0 / 104px 330px no-repeat round, linear-gradient(90deg, #5d5a5e 0, #a5a2a3 2px, #f4f2ee 6px, #d2cfce 9px, #9a9798 13px, #c9c6c5 16px, #77747a 18px, rgb(60 25 32 / .5) 18px, transparent 27px) no-repeat; pointer-events: none; }
+  /* Two loose sheets lie askew under the page, one near its top and one near its bottom. They keep to one screen's height, so a long page tilts them no further. */
+  overflow-x: clip;
+  body { position: relative; isolation: isolate; overflow-x: clip; }
+  body:has(.page)::before, body:has(.page)::after { content: ''; position: absolute; z-index: -1; left: 0; right: 0; width: calc(100% - 2 * var(--side)); height: min(100% - 60px, 900px); margin-inline: auto; border: 0 solid transparent; border-image: url('./sketchbook/sheet-loose.webp') 200 fill / 100px / 20px round; }
+  body:has(.page)::before { top: 24px; transform: translateX(-8px) rotate(-1.9deg); }
+  body:has(.page)::after { bottom: 34px; transform: translateX(6px) rotate(1.5deg) scaleX(-1); filter: brightness(.95) sepia(.12); }
+  body:has(.settings-page)::before, body:has(.settings-page)::after { max-width: 1100px; }
+
+  /* The top sheet is drawn behind the words, cut along its torn edge. The page itself only throws its shadow. */
+  .page, .page.full { isolation: isolate; width: calc(100% - 2 * var(--side)); min-height: calc(100vh - 68px); min-height: calc(100dvh - 68px); margin: 28px auto 40px; border: 0 solid transparent; border-radius: 0; border-image: url('./sketchbook/sheet-shadow.webp') 200 / 100px / 20px round; }
+  .page::after { content: ''; position: absolute; z-index: -1; inset: 0; background: url('./sketchbook/mug.webp') var(--mug-x) var(--mug-y) / 220px no-repeat, var(--rule) 0 0 / 100% 32px, linear-gradient(rgb(190 100 110 / .35), rgb(190 100 110 / .35)) calc(var(--rings) - var(--margin)) 0 / 1px 100% no-repeat, url('./sketchbook/paper.jpg') var(--spot-x) var(--spot-y) / 1400px; border: 0 solid transparent; border-image: url('./sketchbook/sheet-edge.webp') 160 / 80px round; -webkit-mask-box-image: url('./sketchbook/sheet-mask.webp') 160 fill / 80px round; }
+  /* Three punched holes: near the top, in the middle and near the bottom. */
+  .page::before { content: ''; position: absolute; inset: 0 auto 0 var(--hole-x); width: var(--hole); background: url('./sketchbook/hole.webp') 0 100px / 100% auto no-repeat, url('./sketchbook/hole.webp') 0 50% / 100% auto no-repeat, url('./sketchbook/hole.webp') 0 calc(100% - 100px) / 100% auto no-repeat; pointer-events: none; }
   .page:has(> .top) { --spot-x: -560px; --spot-y: -760px; }
   .page:has(.groceries) { --spot-x: -900px; --spot-y: -250px; }
   .editor { --spot-x: -300px; --spot-y: -1100px; }
@@ -60,10 +68,13 @@
 }
 @media (max-width: 819px) {
   [data-theme='sketchbook'] {
-    --title-size: 28px; --rings: 57px;
-    .page, .page.full { width: calc(100% - 34px); margin: 10px 14px 20px 20px; padding-right: 20px; border-image-width: 70px; border-image-outset: 14px; }
+    --title-size: 28px; --rings: 48px; --side: 17px; --margin: 8px; --hole: 19px; --hole-x: 13px; --mug-x: calc(100% + 50px);
+    .page, .page.full { width: calc(100% - 2 * var(--side)); margin: 18px auto 28px; padding-right: 20px; border-image-width: 70px; border-image-outset: 14px; }
     .page::after { width: auto; border-image-width: 56px; -webkit-mask-box-image-width: 56px; }
-    .page::before { inset: -10px auto -20px -20px; width: 68px; background-image: url('./sketchbook/ring-phone.webp'), linear-gradient(90deg, #5d5a5e 0, #a5a2a3 1px, #f4f2ee 4px, #d2cfce 6px, #9a9798 9px, #c9c6c5 11px, #77747a 12px, rgb(60 25 32 / .5) 12px, transparent 19px); background-size: 68px 285px, 100% 100%; }
+    body:has(.page)::before, body:has(.page)::after { border-image-width: 70px; border-image-outset: 14px; }
+    body:has(.page)::before { top: 18px; }
+    body:has(.page)::after { bottom: 26px; }
+    .page:has(.recipe-head) { --mug-x: calc(100% + 70px); --mug-y: 210px; }
     .top { top: 0; margin-top: 0; padding-top: 32px; border-top: 0; background: none; }
     h1 { padding: 0 20px; }
     #section-title { font-size: 28px; line-height: 64px; letter-spacing: 0; text-transform: none; background-position: 0 36px; }

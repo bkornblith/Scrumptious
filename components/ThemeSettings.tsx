@@ -6,7 +6,7 @@ import { useLibrary } from './Library';
 const THEMES: { value: Theme; label: string; about: string }[] = [
   { value: 'panels', label: 'Panels', about: 'White panels on pale blue' },
   { value: 'notebook', label: 'Notebook', about: 'Typed pages in a ring binder' },
-  { value: 'sketchbook', label: 'Sketchbook', about: 'Worn pages in a pink binder, with pictures as pencil sketches' },
+  { value: 'sketchbook', label: 'Sketchbook', about: 'Worn, hole-punched sheets, with pictures as pencil sketches' },
 ];
 
 export function ThemeSettings() {
