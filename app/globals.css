@@ -123,7 +123,7 @@ button.choice:hover { background: var(--hover); }
 .switch input:checked { background: var(--act); }
 .switch input:checked::before { transform: translateX(20px); }
 /* The theme setting itself, in either theme. */
-.themes { clear: both; padding: 8px 16px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.themes { clear: both; padding: 8px 16px 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .settings .theme-card { position: relative; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; display: block; overflow: hidden; }
 .settings .theme-card + .theme-card { border-top: 1px solid var(--line); }
 .theme-card.on, .settings .theme-card.on + .theme-card { border-color: var(--line); }
@@ -132,6 +132,7 @@ button.choice:hover { background: var(--hover); }
 .theme-words { padding: 12px 14px; display: flex; gap: 12px; line-height: 24px; }
 .theme-words .small { line-height: 20px; }
 .settings .theme-words input { margin-top: 2px; }
+.theme-hint { margin: 0; padding: 0 16px 14px; }
 .mini { height: 200px; overflow: hidden; display: block; position: relative; font-size: 11px; line-height: 16px; }
 .mini span { display: block; }
 .mini.panels { padding: 14px; background: #e9eff7; color: #1f2328; font-family: Inter, sans-serif; border-bottom: 1px solid #cbd6e4; }
@@ -142,13 +143,20 @@ button.choice:hover { background: var(--hover); }
 .mini.panels .mi + .mi { border-top: 1px solid #e3eaf2; }
 .mini.panels .ms { padding: 6px 8px; min-height: 124px; }
 .mini.panels .mn { padding: 2px 0 0; color: #566170; }
-.mini.notebook { padding: 0 14px 0 60px; color: #2a2622; font: 12px/16px 'Courier Prime', 'Courier New', monospace; background: linear-gradient(transparent 12px, #a9c2cc 12px, #a9c2cc 13px, transparent 13px) 0 0 / 100% 16px, url('./notebook/paper.jpg') 0 0 / 1024px; }
-.mini.notebook::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 52px; background: url('./notebook/rings.png') 4px -22px / 40px 500px repeat-y, linear-gradient(90deg, #ddd3bb 0, #ddd3bb 14px, #8f8368 18px, #3a332a 19px, #3a332a 20px, rgb(110 90 50 / .34) 21px, transparent 38px); }
+.mini.notebook { padding: 0 14px 0 60px; color: #2a2622; font: 12px/16px 'Courier Prime', 'Courier New', monospace; background: linear-gradient(transparent 12px, #a9c2cc 12px, #a9c2cc 13px, transparent 13px) 0 0 / 100% 16px, url('./themes/notebook/paper.jpg') 0 0 / 1024px; }
+.mini.notebook::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 52px; background: url('./themes/notebook/rings.png') 4px -22px / 40px 500px repeat-y, linear-gradient(90deg, #ddd3bb 0, #ddd3bb 14px, #8f8368 18px, #3a332a 19px, #3a332a 20px, rgb(110 90 50 / .34) 21px, transparent 38px); }
 .mini.notebook .mt { padding-top: 16px; margin-bottom: 16px; text-align: center; text-transform: uppercase; letter-spacing: .05em; text-decoration: underline; text-underline-offset: 3px; }
 .mini.notebook .ms { padding-top: 16px; }
 .mini.notebook .mn { font: 14px/16px 'Cedarville Cursive', cursive; color: #4a4640; }
+.mini.sketchbook { padding: 0 12px 0 44px; color: #35302f; font: 12px/16px 'Coming Soon', cursive; background: linear-gradient(transparent 12px, #d3cfca 12px, #d3cfca 13px, transparent 13px) 0 0 / 100% 16px, url('./themes/sketchbook/paper.jpg') 0 0 / 512px; }
+.mini.sketchbook::before { content: ''; position: absolute; inset: 0 auto 0 -2px; width: 37px; background: url('./themes/sketchbook/spiral.png') 0 0 / 37px 32px repeat-y; }
+.mini.sketchbook::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 84px; height: 80px; background: url('./themes/sketchbook/two.webp') 0 0 / 100% 100%; }
+.mini.sketchbook .mt { padding-top: 12px; margin-bottom: 4px; font: 27px/32px Sacramento, cursive; }
+.mini.sketchbook .ms { padding: 16px 84px 0 0; }
+.mini.sketchbook .mn { color: #7a3550; }
 /* Side by side is too narrow on a phone. */
-@media (max-width: 600px) { .themes { grid-template-columns: 1fr; } .mini { height: 176px; } }
+@media (max-width: 600px) { .themes { grid-template-columns: 1fr; } .theme-hint { margin: 0; padding: 0 16px 14px; }
+.mini { height: 176px; } }
 @media (prefers-reduced-motion: reduce) { .switch input::before { transition: none; } }
 @media (forced-colors: active) { .switch input { border: 1px solid; } .switch input::before { margin: 2px; background: ButtonText; } }
 .panel { margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }

@@ -5,8 +5,12 @@ import { FIRST_THEME } from '@/lib/client/settings';
 import '@fontsource/courier-prime/latin-400.css';
 import '@fontsource/courier-prime/latin-700.css';
 import '@fontsource/cedarville-cursive/latin-400.css';
+import '@fontsource/coming-soon/latin-400.css';
+import '@fontsource/sacramento/latin-400.css';
 import './globals.css';
-import './notebook/notebook.css';
+import './themes/written.css';
+import './themes/notebook.css';
+import './themes/sketchbook.css';
 
 export const metadata: Metadata = { title: APP_NAME, robots: { index: false }, appleWebApp: { title: APP_NAME, capable: true } };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#e9eff7' };

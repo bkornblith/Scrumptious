@@ -106,7 +106,7 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: 'Start cooking' })).toBeVisible();
   });
 
-  for (const theme of ['panels', 'notebook']) test(`keeps every step in place while cooking in ${theme} @phone`, async ({ page }) => {
+  for (const theme of ['panels', 'notebook', 'sketchbook']) test(`keeps every step in place while cooking in ${theme} @phone`, async ({ page }) => {
     await page.request.put('/api/settings', { data: { theme } });
     const text = 'Simmer the rice and onion in the coconut milk until it is thick, stirring now and then';
     const step = (key: number, more: object = {}) => ({ key, text: `${key}. ${text}`, minutes: 0, handsOff: false, starts: 'after', picture: '', ...more });
@@ -383,6 +383,23 @@ test.describe('signed in', () => {
     await page.evaluate(() => localStorage.clear());
     await page.goto('/');
     await expect(worn).toHaveAttribute('data-theme', 'notebook');
+  });
+
+  test('draws pictures as pencil sketches in Sketchbook', async ({ page }) => {
+    const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: '#c43' } }).png().toBuffer();
+    const { picture } = (await (await page.request.post('/api/pictures', { data: photo })).json()) as { picture: string };
+    const { id } = (await (await add(page, { title: 'Tart', picture, steps: [], ingredients: [] })).json()) as { id: string };
+    await page.request.put('/api/settings', { data: { theme: 'sketchbook', pictures: true } });
+    await page.goto(`/recipes/${id}`);
+    const shown = page.getByRole('img', { name: 'Tart' });
+    await expect(shown).toHaveAttribute('src', `/api/pictures/${picture}?sketch`);
+    await expect(shown).toHaveJSProperty('naturalWidth', 800);
+    const drawn = await sharp(await (await page.request.get(`/api/pictures/${picture}?sketch`)).body()).metadata();
+    expect(drawn.hasAlpha).toBe(true); // Its edges are left to the paper.
+    // The photo is still there for the other themes.
+    await page.request.put('/api/settings', { data: { theme: 'notebook', pictures: true } });
+    await page.reload();
+    await expect(shown).toHaveJSProperty('naturalWidth', 900);
   });
 
   test('gives each user their own recipes, which go when the user is deleted @phone', async ({ page, playwright, baseURL }) => {

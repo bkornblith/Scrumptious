@@ -35,7 +35,7 @@ Scrumptious is a recipe app for people who like to cook. Paste a link and it sav
 
 ### Make it yours
 
-- **Pick a theme.** Panels is clean and simple. Notebook looks like typed recipes in an old ring binder: tips are handwritten, and changing the servings crosses out the typed amounts and writes in the new ones. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
+- **Pick a theme.** Panels is clean and simple. Notebook looks like typed recipes in an old ring binder: tips are handwritten, and changing the servings crosses out the typed amounts and writes in the new ones. Sketchbook is a handwritten page in a pink, gold-bound book, and redraws your pictures as colored-pencil sketches. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
 
 ### Share the app
 
@@ -66,7 +66,8 @@ The code that does the most work:
 - The AI prompt in `label.ts` describes how `steps.ts` makes steps, so change the two together.
 - `lib/plan.ts` works out which steps run at the same time.
 - `lib/amounts.ts` scales and converts amounts.
-- `app/notebook/notebook.css` is the Notebook theme. It only restyles, so new screens work in it without changes, but check how they look.
+- `app/themes/` has the looks of the Notebook and Sketchbook themes. `written.css` is what they share. They only restyle, so new screens work in them without changes, but check how they look.
+- `lib/server/sketch.ts` redraws a photo as a pencil sketch each time a browser first asks for it. The photo itself isn't changed.
 
 Run the checks:
 
