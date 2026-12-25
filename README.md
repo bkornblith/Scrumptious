@@ -67,7 +67,7 @@ The code that does the most work:
 - `lib/plan.ts` works out which steps run at the same time.
 - `lib/amounts.ts` scales and converts amounts.
 - `app/themes/` has the looks of the Notebook and Sketchbook themes. `written.css` is what they share. They only restyle, so new screens work in them without changes, but check how they look.
-- `lib/server/sketch.ts` has Cloudflare's image AI redraw photos by hand for people who use Sketchbook. It works ahead, after a recipe is saved or the recipe list is opened, so a recipe never waits for a drawing. It draws up to 30 pictures a day, so that importing always has enough of the free allowance. Until a picture is drawn, its photo is shown.
+- `lib/server/sketch.ts` has Cloudflare's image AI redraw photos by hand for people who use Sketchbook. It works ahead, after a recipe is saved or the recipe list is opened, so a recipe never waits for a drawing. It draws at most 30 pictures in 24 hours, so that importing always has enough of the free allowance. Until a picture is drawn, its photo is shown.
 
 Run the checks:
 

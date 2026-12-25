@@ -8,7 +8,7 @@ import { storeFor, type User } from './users';
 const MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
 const PROMPT =
   'Redraw the food in this photo as a hand-drawn illustration in a recipe journal. Draw only the food, centered on a plain pure white background, with no table, no shadow and no text. ' +
-  'Thin black ink outlines drawn by hand, and soft colored pencil shading with visible paper grain.';
+  'Thin black ink outlines drawn by hand, and warm, natural colors filled in with soft layered colored pencil and visible paper grain.';
 /** The largest photo the model takes. */
 const LOOK = 512;
 /** Anything up to 1024 costs the same. */
@@ -16,7 +16,7 @@ const SIZE = 1024;
 const TIMEOUT = 30_000;
 /** One drawing uses about 126 of the 10,000 free units a day, which imports need too. */
 const A_DAY = 30;
-const COUNT = 'sketch-count.json';
+const TIMES = 'sketch-times.json';
 
 /** No new drawing is started after this long, so the server has time to finish the last one. */
 const TIME = 25_000;
@@ -54,17 +54,15 @@ export async function drawPictures(user: User): Promise<void> {
   }
 }
 
-// The free units start again at midnight UTC.
-const today = () => new Date().toISOString().slice(0, 10);
-type Count = { day: string; drawn: number };
-const soFar = (count: Count | null) => (count?.day === today() ? count.drawn : 0);
+// Cloudflare says its free units start again at midnight UTC, but it has refused requests until 24 hours after they were used.
+const recent = (times: number[]) => times.filter((time) => time > Date.now() - 24 * 60 * 60 * 1000);
 
 async function drawnToday(): Promise<number> {
-  const found = await storage().get(COUNT);
-  return soFar(found && JSON.parse(new TextDecoder().decode(found.body)));
+  const found = await storage().get(TIMES);
+  return found ? recent(JSON.parse(new TextDecoder().decode(found.body))).length : 0;
 }
 
-const countOne = () => updateJson<Count>(storage(), COUNT, () => ({ day: today(), drawn: 0 }), (was) => ({ day: today(), drawn: soFar(was) + 1 }));
+const countOne = () => updateJson<number[]>(storage(), TIMES, () => [], (times) => [...recent(times), Date.now()]);
 
 export async function redraw(photo: Uint8Array): Promise<Uint8Array> {
   const { data, info } = await sharp(photo).flatten({ background: '#fff' }).resize({ width: LOOK, height: LOOK, fit: 'inside' }).jpeg({ quality: 90 }).toBuffer({ resolveWithObject: true });

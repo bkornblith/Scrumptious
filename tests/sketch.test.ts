@@ -58,7 +58,8 @@ it('stops when Cloudflare refuses, and tries again next time', async () => {
 });
 
 it('leaves the rest of the free allowance for imports', async () => {
-  await storage().put('sketch-count.json', JSON.stringify({ day: new Date().toISOString().slice(0, 10), drawn: 29 }), 'application/json');
+  const hoursAgo = (hours: number) => Date.now() - hours * 60 * 60 * 1000;
+  await storage().put('sketch-times.json', JSON.stringify([hoursAgo(25), ...Array(29).fill(hoursAgo(20))]), 'application/json');
   await drawPictures(user);
   expect((await sketches()).length).toBe(1);
 });
