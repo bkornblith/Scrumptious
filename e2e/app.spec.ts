@@ -463,7 +463,7 @@ test.describe('signed in', () => {
     await context.setOffline(false);
     await expect.poll(kept).toEqual([['ground beef', true], ['onion, diced', true], ['onions, chopped', true], ['paper towels', false], ['rice', false]]);
 
-    await page.getByRole('button', { name: 'Clear checked' }).click();
+    await page.getByRole('button', { name: 'Done Shopping' }).click();
     await expect(page.getByRole('region', { name: 'Produce' })).toHaveCount(0);
     await expect.poll(kept).toHaveLength(2);
     await page.reload();
