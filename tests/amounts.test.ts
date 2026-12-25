@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { forServings, ingredientsByStep, ingredientsIn } from '@/lib/amounts';
-import { splitIngredient } from '@/lib/ingredient';
+import { ingredientLine, splitIngredient } from '@/lib/ingredient';
 import type { Measurements } from '@/lib/types';
 
 const shown = (line: string, to: Measurements, scale = 1) => {
@@ -111,4 +111,12 @@ describe('ingredientsByStep with sections', () => {
   it('says nothing when either could be meant', () => {
     expect(at(['Measure the sugar.'])).toEqual([[]]);
   });
+});
+
+it('writes an ingredient as a line that reads back the same', () => {
+  for (const line of ['1½ cups basmati rice', '2–3 cloves garlic, minced', '1 onion, diced', '2 cans tomatoes (400 g)', '1 cup flour (125 g), sifted', 'salt', '0.7 kg beef']) {
+    const read = splitIngredient(line);
+    expect(ingredientLine(read)).toBe(line);
+    expect(splitIngredient(ingredientLine(read))).toEqual(read);
+  }
 });

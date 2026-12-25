@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
 
 // Resolves to this machine, and has the dot that a real site's address has.
@@ -12,7 +12,7 @@ async function clear(page: Page) {
 }
 const add = (page: Page, data: object) => page.request.post('/api/recipes', { data });
 const importing = async (page: Page, path: string) => {
-  await page.getByLabel('Search recipes or paste a link').fill(SITE + path);
+  await page.getByLabel('Search recipes').fill(SITE + path);
   await page.keyboard.press('Enter');
 };
 
@@ -69,7 +69,9 @@ test.describe('signed in', () => {
 
   test('imports recipes from photos @phone', async ({ page }) => {
     await readAs(page, { 101: [unsure, bread], 102: [back] });
-    await page.getByLabel('Add photos').setInputFiles([await photo(101), await photo(102)]);
+    // From the menu, which closes while the photos are still being read.
+    await page.getByRole('button', { name: 'Add recipe' }).click();
+    await page.getByRole('group', { name: 'Add recipe' }).getByLabel('From photos').setInputFiles([await photo(101), await photo(102)]);
     await expect(page.getByRole('heading', { name: '2 recipes in your 2 photos' })).toBeVisible();
     const save = page.getByRole('button', { name: /^Save/ });
     await expect(save).toBeDisabled();
@@ -113,8 +115,8 @@ test.describe('signed in', () => {
     // They wait while the person looks at something else, until they are left out.
     await page.getByRole('link', { name: 'All recipes' }).click();
     await page.getByRole('link', { name: 'See them' }).click();
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    await page.getByRole('button', { name: 'Leave out' }).click();
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await page.getByRole('group', { name: 'Discard these recipes?' }).getByRole('button', { name: 'Discard' }).click();
     await expect(page.getByText('No recipes yet')).toBeVisible();
     await expect(page.getByText('to approve')).toHaveCount(0);
   });
@@ -136,7 +138,7 @@ test.describe('signed in', () => {
     await expect(page.getByText('Enjoy!')).toHaveCount(0);
     // Nothing but the recipe on this page.
     await expect(page.getByRole('navigation')).toHaveCount(0);
-    await expect(page.getByLabel('Search recipes or paste a link')).toHaveCount(0);
+    await expect(page.getByLabel('Search recipes')).toHaveCount(0);
 
     await expect(page.getByText('1½ cups')).toBeVisible();
     await page.getByRole('button', { name: 'More servings' }).click();
@@ -218,7 +220,7 @@ test.describe('signed in', () => {
   test('imports a pasted link at once, showing progress, without duplicates', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.evaluate((text) => navigator.clipboard.writeText(text), `${SITE}/curry`);
-    await page.getByLabel('Search recipes or paste a link').focus();
+    await page.getByLabel('Search recipes').focus();
     await page.keyboard.press('ControlOrMeta+v');
     await expect(page.getByRole('progressbar')).toBeVisible();
     await expect(page.getByText('Copying the picture')).toBeVisible();
@@ -231,9 +233,24 @@ test.describe('signed in', () => {
     await expect(page.getByRole('link', { name: /Coconut/ })).toHaveCount(1);
   });
 
+  test('adds a recipe from a link in the Add recipe menu @phone', async ({ page }) => {
+    await page.getByRole('button', { name: 'Add recipe' }).click();
+    const menu = page.getByRole('group', { name: 'Add recipe' });
+    await menu.getByRole('button', { name: 'From a link' }).click();
+    await menu.getByLabel('Link to the recipe').fill('curry');
+    await page.keyboard.press('Enter');
+    await expect(menu.getByText('doesn’t look like a web address')).toBeVisible();
+    await menu.getByLabel('Link to the recipe').fill(`${SITE}/curry`);
+    await menu.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('heading', { name: 'Coconut chickpea curry' })).toBeVisible();
+  });
+
   test('says why an import failed and offers to type it in', async ({ page }) => {
+    await add(page, { title: 'Chili', steps: [], ingredients: [] });
+    await page.reload();
     await importing(page, '/blocked');
     await expect(page.getByText('doesn’t let apps read its pages')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Chili' })).toBeVisible();
     await importing(page, '/news');
     await expect(page.getByText('Couldn’t find a recipe')).toBeVisible();
     await page.getByRole('link', { name: 'Type it in instead' }).click();
@@ -241,34 +258,48 @@ test.describe('signed in', () => {
   });
 
   test('writes, edits and deletes a recipe @phone', async ({ page }) => {
-    await page.getByRole('link', { name: 'New recipe' }).click();
+    await page.getByRole('button', { name: 'Add recipe' }).click();
+    await page.getByRole('group', { name: 'Add recipe' }).getByRole('link', { name: 'Type it in' }).click();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Give it a name first.')).toBeVisible();
     // The form reaches both sides of the window, and scrolls away as one page.
     const form = (await page.locator('.editor').boundingBox())!;
     expect(form.x).toBeLessThanOrEqual(40);
     expect(form.width).toBe(page.viewportSize()!.width - 2 * form.x);
-    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-    await expect(page.getByRole('button', { name: 'Save recipe' })).toBeInViewport({ ratio: 1 });
-    const scrolled = await page.evaluate(() => scrollY);
-    expect((await page.locator('.editor .bar').boundingBox())!.y).toBeCloseTo(14 - scrolled, 0);
     await page.getByLabel('Name').fill('Rice and beans');
     await page.getByLabel('Category').fill('Lunch');
     await page.getByLabel('Source').fill('Grandma');
-    await page.getByLabel('Amount').first().fill('some');
-    await page.getByLabel('Unit').first().fill('cups');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Write each amount as a number')).toBeVisible();
-    await expect(page.getByLabel('Amount').first()).toBeFocused();
-    await page.getByLabel('Amount').first().fill('2 1/2');
-    await page.getByLabel('Ingredient', { exact: true }).first().fill('rice');
-    await page.getByLabel('Ingredient', { exact: true }).nth(1).fill('beans');
-    // Beans move into the section, so rice stays above it.
+    const ingredients = page.getByLabel('Ingredient', { exact: true });
+    await ingredients.fill('2 1/2 cups rice');
+    await page.keyboard.press('Enter');
+    await expect(ingredients.nth(1)).toBeFocused();
+    await ingredients.nth(1).fill('beans');
+    // Beans move into the section, so rice stays above it: the heading by keyboard, then by dragging.
     await page.getByRole('button', { name: 'Add section' }).click();
     await page.getByLabel('Section', { exact: true }).fill('Topping');
-    for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Move section heading up' }).click();
+    const lines = () => page.locator('.ingredient-row input').evaluateAll((all) => all.map((x) => (x as HTMLInputElement).value));
+    const heading = page.getByRole('button', { name: /^Move section heading/ });
+    await heading.focus();
+    await page.keyboard.press('ArrowUp');
+    await expect.poll(lines).toEqual(['2 1/2 cups rice', 'Topping', 'beans']);
+    await expect(heading).toBeFocused();
+    const drag = async (from: Locator, to: Locator, past: number) => {
+      await from.scrollIntoViewIfNeeded();
+      const [a, b] = [(await from.boundingBox())!, (await to.boundingBox())!];
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(a.x + a.width / 2, b.y + b.height / 2 + past, { steps: 4 });
+      await page.mouse.up();
+    };
+    const handles = page.getByRole('button', { name: /^Move (ingredient|section)/ });
+    await drag(handles.nth(0), handles.nth(2), 6);
+    await expect.poll(lines).toEqual(['Topping', 'beans', '2 1/2 cups rice']);
+    await drag(handles.nth(2), handles.nth(0), -6);
+    await expect.poll(lines).toEqual(['2 1/2 cups rice', 'Topping', 'beans']);
     await page.getByLabel('Step 1', { exact: true }).fill('Cook the rice.');
-    await page.getByRole('button', { name: 'Add a line' }).click();
+    await page.getByRole('button', { name: 'Add step or note' }).click();
+    // Only the open step shows its settings.
+    await expect(page.getByRole('group', { name: 'What this line is' })).toHaveCount(1);
     await page.getByLabel('Step 2', { exact: true }).fill('Warm the beans.');
     // Clicking a menu and then away leaves no outline; reaching it by keyboard shows one.
     const starts = page.getByLabel('When step 2 starts');
@@ -281,8 +312,12 @@ test.describe('signed in', () => {
     await expect(starts).toHaveCSS('outline-style', 'solid');
     await page.getByLabel('When step 2 starts').selectOption({ label: 'Same time as step 1' });
     const photo = await sharp({ create: { width: 3000, height: 1500, channels: 3, background: '#446' } }).png().toBuffer();
-    await page.locator('input[type=file]').nth(2).setInputFiles({ name: 'beans.png', mimeType: 'image/png', buffer: photo });
+    await page.locator('.step-fields input[type=file]').setInputFiles({ name: 'beans.png', mimeType: 'image/png', buffer: photo });
     await expect(page.locator('.step-fields img')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Save stays in view.
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 1 });
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.getByRole('heading', { name: 'Rice and beans' })).toBeVisible();
@@ -303,10 +338,12 @@ test.describe('signed in', () => {
 
     const picture = await page.getByRole('img', { name: 'Step 2' }).getAttribute('src');
     expect((await page.request.get(picture!)).status()).toBe(200);
-    await page.getByRole('button', { name: 'Delete' }).click();
-    await page.getByRole('button', { name: 'Keep' }).click();
-    await page.getByRole('button', { name: 'Delete' }).click();
-    await page.getByRole('group', { name: 'Delete this recipe?' }).getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'Delete recipe' }).click();
+    const sure = page.getByRole('group', { name: 'Delete this recipe?' });
+    await sure.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Delete recipe' }).click();
+    await sure.getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByText('No recipes yet')).toBeVisible();
     expect((await page.request.get(picture!)).status()).toBe(404);
   });
@@ -336,12 +373,13 @@ test.describe('signed in', () => {
 
     // The line that isn't really a step becomes a tip.
     await page.getByRole('link', { name: 'Edit' }).click();
-    const kindOf = (line: number) => page.getByRole('group', { name: 'What this line is' }).nth(line);
-    await kindOf(1).getByRole('button', { name: 'Tip' }).click();
-    await expect(page.getByLabel('Step 2', { exact: true })).toHaveValue('Chill the cakes.');
-    await page.getByRole('button', { name: 'Add a line' }).click();
-    await kindOf(6).getByRole('button', { name: 'Storage' }).click();
-    await page.getByLabel('Storage', { exact: true }).nth(1).fill('Or freeze them.');
+    const kinds = page.getByRole('group', { name: 'What this line is' });
+    await page.getByRole('button', { name: /^Edit step 2: They sink/ }).click();
+    await kinds.getByRole('button', { name: 'Tip' }).click();
+    await expect(page.getByRole('button', { name: 'Edit step 2: Chill the cakes.' })).toContainText('2 hr · hands-off');
+    await page.getByRole('button', { name: 'Add step or note' }).click();
+    await kinds.getByRole('button', { name: 'Storage' }).click();
+    await page.getByLabel('Storage', { exact: true }).fill('Or freeze them.');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.getByText('Or freeze them.')).toBeVisible();
@@ -384,7 +422,7 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Source', exact: true }).click();
     // The other filters decide the counts, and the most used come first.
     await expect(page.getByRole('group', { name: 'Source' }).getByRole('button')).toHaveText(['Blog1', 'Family1']);
-    await page.getByLabel('Search recipes or paste a link').fill('egg');
+    await page.getByLabel('Search recipes').fill('egg');
     await expect(page.getByRole('group', { name: 'Source' })).toHaveCount(0);
     await expect(page.getByText('2 of 3')).toBeVisible();
     await page.getByRole('button', { name: 'Time', exact: true }).click();
@@ -394,7 +432,7 @@ test.describe('signed in', () => {
     await expect(page.getByRole('heading', { name: 'Pancakes' })).toBeVisible();
     await page.getByRole('link', { name: 'All recipes' }).click();
     await expect(list).toHaveCount(1);
-    await expect(page.getByLabel('Search recipes or paste a link')).toHaveValue('egg');
+    await expect(page.getByLabel('Search recipes')).toHaveValue('egg');
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(list).toHaveCount(3);
   });
@@ -412,6 +450,7 @@ test.describe('signed in', () => {
     const saved = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
     await page.getByLabel('International').check();
     await saved;
+    await openSection(page, 'Appearance');
     const pictures = page.getByRole('switch', { name: 'Show pictures' });
     await expect(pictures).not.toBeChecked();
     const savedToo = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
@@ -494,7 +533,7 @@ test.describe('signed in', () => {
     expect((await page.getByText('onion, diced').boundingBox())!.width).toBe(place!.width);
     await onion.click();
     await expect(onion).toHaveAttribute('aria-pressed', 'false');
-    await page.getByRole('button', { name: 'Add all to grocery list' }).click();
+    await page.getByRole('button', { name: 'Add all to list' }).click();
     await expect(page.getByRole('button', { name: /cup rice/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: /water/ })).toHaveAttribute('aria-pressed', 'false');
     for (let n = 0; n < 4; n += 1) await page.getByRole('button', { name: 'More servings' }).click();
@@ -506,12 +545,14 @@ test.describe('signed in', () => {
 
     await page.getByRole('link', { name: 'All recipes' }).click();
     await page.getByRole('link', { name: 'Chili' }).click();
-    await page.getByRole('button', { name: 'Add all to grocery list' }).click();
-    await expect(page.getByRole('button', { name: 'Take all off the list' })).toBeVisible();
+    await page.getByRole('button', { name: 'Add all to list' }).click();
     await page.getByRole('link', { name: 'See list' }).click();
     await expect(page).toHaveTitle('Grocery list · Scrumptious');
     await expect(page.getByRole('region', { name: 'Produce' }).getByRole('button')).toHaveText(['onion 4']);
     await expect(page.getByRole('region', { name: 'Pantry' }).getByRole('button')).toHaveText(['rice 2 cups']);
+    await page.getByRole('link', { name: 'Chili' }).click();
+    await expect(page.getByRole('heading', { name: 'Chili' })).toBeVisible();
+    await page.getByRole('link', { name: 'See list' }).click();
     await page.getByLabel('Add something else').fill('paper towels');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('region', { name: 'Other' }).getByRole('button')).toHaveText(['paper towels ']);
@@ -527,7 +568,7 @@ test.describe('signed in', () => {
     await context.setOffline(false);
     await expect.poll(kept).toEqual([['ground beef', true], ['onion, diced', true], ['onions, chopped', true], ['paper towels', false], ['rice', false]]);
 
-    await page.getByRole('button', { name: 'Done Shopping' }).click();
+    await page.getByRole('button', { name: 'Done shopping' }).click();
     await expect(page.getByRole('region', { name: 'Produce' })).toHaveCount(0);
     await expect.poll(kept).toHaveLength(2);
     await page.reload();

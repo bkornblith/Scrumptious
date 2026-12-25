@@ -257,7 +257,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
             <div className="picture-row">
               {d.picture && <img src={pictureUrl(d.picture)} alt="Recipe picture" />}
               <PictureButton has={!!d.picture} onPick={(f) => upload(f, (picture) => set({ picture }))} />
-              {d.picture && <button type="button" className="quiet" onClick={() => set({ picture: '' })}>Remove picture</button>}
+              {d.picture && <button type="button" className="quiet" aria-label="Remove picture" onClick={() => set({ picture: '' })}>Remove</button>}
             </div>
           </div>
         </div>
@@ -349,7 +349,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
                               <label><input className="field minutes" type="number" min="0" value={l.minutes} onChange={(e) => setLine(l.key, { minutes: e.target.value })} />min</label>
                               <label><input type="checkbox" checked={l.handsOff} onChange={(e) => setLine(l.key, { handsOff: e.target.checked })} />Hands-off</label>
                               <PictureButton has={!!l.picture} onPick={(f) => upload(f, (picture) => setLine(l.key, { picture }))} />
-                              {l.picture && <button type="button" className="quiet" onClick={() => setLine(l.key, { picture: '' })}>Remove picture</button>}
+                              {l.picture && <button type="button" className="quiet" aria-label="Remove picture" onClick={() => setLine(l.key, { picture: '' })}>Remove</button>}
                             </>
                           )}
                         </div>
@@ -388,7 +388,9 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
 function Handle({ label, ...props }: { label: string } & Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onPointerDown' | 'onKeyDown'>) {
   return (
     <button type="button" className="handle" aria-label={`${label}: drag, or use the arrow keys`} {...props}>
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M2.5 5.5h11M2.5 10.5h11" /></svg>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+        {[3, 8, 13].flatMap((y) => [5.5, 10.5].map((x) => <circle key={`${x} ${y}`} cx={x} cy={y} r="1.4" />))}
+      </svg>
     </button>
   );
 }

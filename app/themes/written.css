@@ -89,7 +89,7 @@
   div.ingredient + div.ingredient { padding-left: 22px; }
   .ingredient-words > :first-child, .ingredient > :first-child:not(.ingredient-words) { font-weight: 400; }
   div.ingredient > span:first-child:not(:empty)::after, .ingredient-words > span:first-child:not(:empty)::after { content: ' '; white-space: pre; }
-  .put { flex-basis: 58px; font-size: 24px; line-height: 32px; }
+  .put { flex-basis: 66px; font-size: 24px; line-height: 32px; }
   .put.on { font-size: 15px; }
   @media (hover: hover) { button.ingredient:hover { background: none; } button.ingredient:hover .ingredient-words { color: var(--act); } }
   .ingredient-section, .ingredient + .ingredient-section { padding: 0; border: 0; font-size: 17px; font-weight: 400; text-decoration: underline; text-underline-offset: 5px; }
@@ -265,7 +265,7 @@
     #section-title { margin: 32px 0; font-size: 22px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; }
     .themes { padding-top: 32px; gap: 20px; }
     .field, .step-fields textarea { font-size: 16px; }
-    .kinds { flex-wrap: wrap; }
+    .kinds { flex-wrap: wrap; gap: 0 16px; }
     .main-picture { height: 224px; }
     .step-picture { flex-basis: 104px; height: 96px; }
     .editor .bar .primary { flex: 0 1 auto; margin: -8px 0 0; }

@@ -8,7 +8,7 @@ import { APP_NAME, duration, hostOf, looksLikeLink } from '@/lib/format';
 import type { RecipeSummary } from '@/lib/types';
 import { Brand } from './Brand';
 import { FilterMenu, type Choice } from './FilterMenu';
-import { DropPhotos, PhotoProgress } from './AddPhotos';
+import { DropPhotos, PhotoProgress, useAddPhotos } from './AddPhotos';
 import { AddRecipe, WaysToAdd } from './AddRecipe';
 import { SettingsLink } from './SettingsLink';
 import { Tabs } from './Tabs';
@@ -56,6 +56,7 @@ const toggled = (list: string[], value: string) => (list.includes(value) ? list.
 export function RecipeList() {
   const router = useRouter();
   const { recipes, loadError, reload, view, setView, importing, importError, importLink, clearImportError, cooks, now } = useLibrary();
+  const addPhotos = useAddPhotos();
   const all = recipes ?? [];
   useEffect(() => {
     document.title = APP_NAME;
@@ -201,7 +202,7 @@ export function RecipeList() {
       {recipes?.length === 0 && !link && (
         <div className="panel first">
           <h2>No recipes yet. Add your first one</h2>
-          <WaysToAdd />
+          <WaysToAdd addPhotos={addPhotos} />
         </div>
       )}
       {all.length > 0 && (

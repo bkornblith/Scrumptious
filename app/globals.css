@@ -86,7 +86,7 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .first { max-width: 420px; }
 .first .choices { margin: 0 -10px; }
 .first .choice { color: var(--act); font-weight: 500; }
-.menu { position: absolute; top: 46px; right: 0; width: 320px; padding: 8px; border: 1px solid var(--edge); border-radius: var(--panel-corner); background: #fff; box-shadow: 0 8px 24px rgb(31 53 84 / .16); display: flex; flex-direction: column; gap: 6px; }
+.menu { position: absolute; z-index: 1; top: 46px; right: 0; width: 320px; padding: 8px; border: 1px solid var(--edge); border-radius: var(--panel-corner); background: #fff; box-shadow: 0 8px 24px rgb(31 53 84 / .16); display: flex; flex-direction: column; gap: 6px; }
 .choices { max-height: min(380px, 60vh); overflow-y: auto; }
 .choice { width: 100%; min-height: var(--control); padding: 4px 10px; border-radius: var(--corner); color: var(--text); display: flex; align-items: center; gap: 10px; }
 .choice:is(button, a, .file):hover { color: var(--text); background: var(--hover); }
@@ -470,5 +470,7 @@ button.ingredient:focus-visible { outline-offset: -2px; }
 }
 @media (max-width: 600px) {
   .menu { top: 50px; }
-  .kinds button { padding: 0 10px; }
+  .kinds button { padding: 0 7px; }
+  /* The settings of the open step reach under its buttons. */
+  .step-options { margin-right: -68px; }
 }
