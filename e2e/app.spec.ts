@@ -121,6 +121,36 @@ test.describe('signed in', () => {
     await expect(page.getByText('to approve')).toHaveCount(0);
   });
 
+  test('drags a step with a held finger without highlighting any text @phone', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Needs a touch screen');
+    await page.goto('/recipes/new');
+    await page.getByLabel('Step 1', { exact: true }).fill('Cook the rice.');
+    for (const [n, text] of [[2, 'Warm the beans.'], [3, 'Serve together.']] as const) {
+      await page.getByRole('button', { name: 'Add step or note' }).click();
+      await page.getByLabel(`Step ${n}`, { exact: true }).fill(text);
+    }
+    const handles = page.locator('.step-row .handle');
+    await handles.nth(0).evaluate((x) => x.scrollIntoView({ block: 'center' }));
+    const [a, b] = [(await handles.nth(0).boundingBox())!, (await handles.nth(1).boundingBox())!];
+    const finger = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y = 0) =>
+      finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: a.x + a.width / 2, y }] });
+    const held = () => page.evaluate(() => {
+      const probe = document.querySelector('.step-row')!;
+      return { text: String(getSelection()), select: getComputedStyle(probe).userSelect };
+    });
+    // Whether the page let the phone treat the touch as its own, which is what starts a highlight.
+    await page.evaluate(() => addEventListener('touchstart', (e) => { document.title = `stopped ${e.defaultPrevented}`; }));
+    await touch('touchStart', a.y + a.height / 2);
+    await page.waitForTimeout(800); // Long enough for a phone to call it a long press.
+    await touch('touchMove', b.y + b.height / 2 + 6);
+    expect(await held()).toEqual({ text: '', select: 'none' });
+    await expect(page).toHaveTitle('stopped true');
+    await touch('touchEnd');
+    await expect(page.locator('.step-row').first()).toContainText('Warm the beans.');
+    expect((await held()).select).toBe('auto'); // Text can be highlighted again afterwards.
+  });
+
   test('imports, cooks and finishes a recipe @phone', async ({ page }) => {
     await importing(page, '/moved');
     await expect(page.getByRole('heading', { name: 'Coconut chickpea curry' })).toBeVisible();
