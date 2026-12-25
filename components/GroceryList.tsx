@@ -40,7 +40,7 @@ export function GroceryList() {
         {items && (
           <div className="groceries-status">
             <span role="status">{left ? `${left} to buy` : lines.length ? 'You have everything' : 'Nothing to buy yet. Open a recipe and tap what you need.'}</span>
-            {left < lines.length && <button className="action" onClick={() => change({ remove: lines.filter((l) => l.done).flatMap((l) => l.ids) })}>Clear checked</button>}
+            {left < lines.length && <button className="action" onClick={() => change({ remove: lines.filter((l) => l.done).flatMap((l) => l.ids) })}>Done Shopping</button>}
           </div>
         )}
         {AISLES.map((aisle) => {
