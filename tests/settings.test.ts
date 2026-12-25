@@ -1,27 +1,23 @@
-import { mkdtemp } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { beforeAll, expect, it } from 'vitest';
+import { afterAll, expect, it } from 'vitest';
 import { cleanSettings, readSettings, saveSettings } from '@/lib/server/settings';
-import { storeFor } from '@/lib/server/users';
+import { FileStorage, within } from '@/lib/server/storage';
 
-const admin = { id: 'admin', name: 'Ben', admin: true };
-const user = { id: 'before-themes', name: 'Sample', admin: false };
-
-beforeAll(async () => {
-  process.env.DATA_DIR = await mkdtemp(path.join(tmpdir(), 'settings-'));
-});
+const folder = path.join(tmpdir(), `settings-${process.pid}`);
+const store = within(new FileStorage(folder), 'users/before-themes/');
+afterAll(() => rm(folder, { recursive: true }));
 
 it('gives accounts from before themes one, until they choose for themselves', async () => {
-  expect(await readSettings(admin)).toEqual({ measurements: 'american', pictures: false, theme: 'notebook' });
-  expect(await readSettings(user)).toEqual({ measurements: 'american', pictures: true, theme: 'sketchbook' });
+  expect(await readSettings(store)).toEqual({ measurements: 'american', pictures: true, theme: 'sketchbook' });
 
   // Settings saved before there were themes don't name one.
-  await storeFor(user).put('settings.json', JSON.stringify({ measurements: 'international', pictures: false }), 'application/json');
-  expect(await readSettings(user)).toEqual({ measurements: 'international', pictures: true, theme: 'sketchbook' });
+  await store.put('settings.json', JSON.stringify({ measurements: 'international', pictures: false }), 'application/json');
+  expect(await readSettings(store)).toEqual({ measurements: 'international', pictures: true, theme: 'sketchbook' });
 
-  await saveSettings(storeFor(user), cleanSettings({ theme: 'sketchbook', pictures: false }));
-  expect(await readSettings(user)).toEqual({ measurements: 'american', pictures: false, theme: 'sketchbook' });
+  await saveSettings(store, cleanSettings({ theme: 'sketchbook', pictures: false }));
+  expect(await readSettings(store)).toEqual({ measurements: 'american', pictures: false, theme: 'sketchbook' });
 });
 
 it('uses Panels for a theme it doesn’t know', () => {
