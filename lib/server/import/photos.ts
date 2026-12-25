@@ -8,7 +8,7 @@ import { UserError } from '../errors';
 import { cleanRecipe, RecipeBook } from '../recipes';
 import type { Storage } from '../storage';
 import { guessCategory } from './guess';
-import { splitIngredient } from './ingredient';
+import { splitIngredient } from '../../ingredient';
 import { askLabels } from './label';
 import { ingredientsFrom, NUMBERED } from './parse';
 import { isHeadingLine } from './sections';

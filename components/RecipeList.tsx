@@ -8,7 +8,9 @@ import { APP_NAME, duration, hostOf, looksLikeLink } from '@/lib/format';
 import type { RecipeSummary } from '@/lib/types';
 import { Brand } from './Brand';
 import { FilterMenu, type Choice } from './FilterMenu';
-import { AddPhotos, DropPhotos, PhotoProgress } from './AddPhotos';
+import { DropPhotos, PhotoProgress, useAddPhotos } from './AddPhotos';
+import { AddRecipe, WaysToAdd } from './AddRecipe';
+import { SettingsLink } from './SettingsLink';
 import { Tabs } from './Tabs';
 import { EVERYTHING, useLibrary, type SortKey, type View } from './Library';
 
@@ -54,6 +56,7 @@ const toggled = (list: string[], value: string) => (list.includes(value) ? list.
 export function RecipeList() {
   const router = useRouter();
   const { recipes, loadError, reload, view, setView, importing, importError, importLink, clearImportError, cooks, now } = useLibrary();
+  const addPhotos = useAddPhotos();
   const all = recipes ?? [];
   useEffect(() => {
     document.title = APP_NAME;
@@ -118,14 +121,14 @@ export function RecipeList() {
             else if (query && rows[0]) router.push(`/recipes/${rows[0].id}`);
           }}
         >
-          <label htmlFor="find" className="hidden">Search recipes or paste a link</label>
+          <label htmlFor="find" className="hidden">Search recipes</label>
           <input
             id="find"
             className="field"
             type="text"
             autoComplete="off"
             autoCapitalize="none"
-            placeholder="Search, or paste a link to add"
+            placeholder="Search recipes"
             value={view.query}
             disabled={importing !== null}
             onChange={(e) => {
@@ -152,13 +155,8 @@ export function RecipeList() {
             )}
           </div>
         )}
-        <AddPhotos />
-        <Link className="action" href="/recipes/new">New recipe</Link>
-        <Link className="action settings-link" href="/settings" aria-label="Settings">
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" />
-          </svg>
-        </Link>
+        <AddRecipe />
+        <SettingsLink />
       </header>
       <PhotoProgress />
       <DropPhotos />
@@ -202,9 +200,12 @@ export function RecipeList() {
         <div className="blank" role="alert">{loadError} <button className="action" onClick={reload}>Try again</button></div>
       )}
       {recipes?.length === 0 && !link && (
-        <div className="blank">No recipes yet. Paste a link above, add photos of your recipes, or write your own.</div>
+        <div className="panel first">
+          <h2>No recipes yet. Add your first one</h2>
+          <WaysToAdd addPhotos={addPhotos} />
+        </div>
       )}
-      {all.length > 0 && !link && (
+      {all.length > 0 && (
         <>
           <div className="row headings">
             <span className="col-title">

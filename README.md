@@ -12,10 +12,10 @@ Scrumptious is a recipe app for people who like to cook. Paste a link, or add a 
 
 ### Save recipes
 
-- **Import from a link.** Paste a recipe's address and Scrumptious saves its ingredients, steps, times and pictures, with a link back to the original.
+- **Import from a link.** Tap Add recipe and paste a recipe's address and Scrumptious saves its ingredients, steps, times and pictures, with a link back to the original.
 - **Import from photos.** Add one or more photos of cookbook pages or recipe cards, or drag them onto the list on a computer. One photo can hold several recipes, and one recipe can run over several photos. You get one list of everything found, answer a question where an amount is hard to read, and save the ones you want together.
 - **Write your own.** Add a family recipe by hand, with a picture for the dish and for each step if you like.
-- **Change anything.** Edit or delete any recipe, including imported ones. The original wording of an imported recipe's instructions is kept, so you can always check it.
+- **Change anything.** Edit or delete any recipe, including imported ones. Ingredients are typed the way you'd write them, such as "1½ cups flour", and you drag ingredients and steps into order. The original wording of an imported recipe's instructions is kept, so you can always check it.
 
 ### Find them again
 
@@ -29,7 +29,7 @@ Scrumptious is a recipe app for people who like to cook. Paste a link, or add a 
 - **See what to do at the same time.** Steps that overlap, such as simmering rice while you fry onions, sit side by side.
 - **Cook for more or fewer people.** Change the servings and the amounts follow.
 - **Use the measurements you know.** Choose American (cups, spoons and pounds) or International (grams and milliliters). Converted amounts that are estimates are marked with ~.
-- **Keep the page simple, or add pictures.** Recipes show only ingredients and steps until you turn pictures on in Settings, under Recipes. Pictures are saved either way.
+- **Keep the page simple, or add pictures.** Recipes show only ingredients and steps until you turn pictures on in Settings, under Appearance. Pictures are saved either way.
 - **Get tips where they help.** Tips sit under the step they belong to, make-ahead notes come before the first step, and storage notes come after the last. Imports leave out tips for other versions of the recipe.
 
 ![Cooking a curry: one step ticked off, a timer running, and two steps side by side](docs/cooking.png)

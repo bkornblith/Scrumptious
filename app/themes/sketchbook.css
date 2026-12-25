@@ -17,26 +17,23 @@
   .settings-page { margin-inline: auto; }
   .settings-page h1 { margin-left: -10px; padding: 0 16px 0 10px; }
   .page { --rings: 84px; }
-  .top { background: var(--rule), url('./sketchbook/paper.jpg') 0 0 / 512px; }
+  .top, .editor > .bar { background: var(--rule), url('./sketchbook/paper.jpg') 0 0 / 512px; }
   .page::before { content: ''; position: absolute; z-index: 2; inset: 8px auto 8px -20px; width: 56px; background: url('./sketchbook/spiral.png') 0 0 / 56px 48px repeat-y; pointer-events: none; }
 
-  h1 { position: relative; font: 46px/64px 'Sacramento', cursive; letter-spacing: .01em; -webkit-text-stroke: .7px; padding: 0 30px; background: url('./sketchbook/marker.webp') 0 34px / 100% 22px no-repeat; }
+  h1 { position: relative; font: 46px/64px 'Sacramento', cursive; letter-spacing: .01em; -webkit-text-stroke: .7px; padding: 0 30px; background: url('./sketchbook/marker.webp') 0 34px / 100% 22px no-repeat, url('./sketchbook/marker.webp') 0 98px / 100% 22px no-repeat, url('./sketchbook/marker.webp') 0 162px / 100% 22px no-repeat; } /* Marker under each line of a long name. */
   .settings-title { width: max-content; }
   #section-title { text-decoration: none; }
   /* Marker behind every heading. */
-  .ingredients-bar::before, .steps::before, .ingredient-section, .ingredient + .ingredient-section, .together-label, .note-label, #section-title, .groceries h2 { background: url('./sketchbook/marker.webp') 0 0 / 100% 100% no-repeat; width: max-content; max-width: 100%; margin-left: -10px; padding: 0 16px 0 10px; text-decoration: none; }
-  .ingredients-bar { justify-content: flex-start; gap: 24px; margin-bottom: 0; }
-  .ingredients-bar::before { content: 'Ingredients'; font-size: 21px; letter-spacing: .04em; }
-  .steps::before { content: 'Directions'; display: block; font-size: 21px; letter-spacing: .04em; }
+  .part h2:not(.ingredient-section), .ingredient-section, .ingredient + .ingredient-section, .together-label, .note-label, #section-title, .groceries h2 { background: url('./sketchbook/marker.webp') 0 0 / 100% 100% no-repeat; width: max-content; max-width: 100%; margin-left: -10px; padding: 0 16px 0 10px; text-decoration: none; }
+  .part h2:not(.ingredient-section) { font-size: 21px; font-weight: 400; letter-spacing: .04em; }
   .serves span { min-width: 84px; }
   .ingredient-section, .ingredient + .ingredient-section { background-size: 100% 22px; background-position: 0 6px; }
-  .ingredients-bar + .ingredient-section { margin-top: 32px; }
   .groceries h2 { background-size: 100% 22px; background-position: 0 6px; }
   .together-label, .note-label { background-size: 100% 20px; background-position: 0 7px; color: var(--text); }
   .ingredient s { color: var(--muted); text-decoration: line-through 2px var(--act); }
   .ingredient ins { color: var(--act); text-decoration: none; }
   .tip, .notes p { font-size: 17px; }
-  .lane + .lane { border-left: 2px solid #e9bcc6; }
+  @container (min-width: 561px) { .lane + .lane { border-left: 2px solid #e9bcc6; } }
 
   /* Pictures come already drawn, on a patch of pink shading that sits a little to the side. */
   .main-picture, .step-picture { border: 0; box-shadow: none; transform: none; object-fit: contain; background: url('./sketchbook/patch.webp') 100% 100% / 84% 82% no-repeat; }
@@ -53,7 +50,7 @@
     .page::before { left: -14px; width: 47px; background-size: 47px 40px; }
     .page::after { content: none; }
     h1 { font-size: 38px; padding: 0 20px; }
-    .settings-title, #section-title { font-size: 21px; letter-spacing: .04em; text-transform: none; }
+    #section-title { font: 38px/64px 'Sacramento', cursive; letter-spacing: .01em; -webkit-text-stroke: .7px; text-transform: none; padding: 0 20px 0 10px; background: url('./sketchbook/marker.webp') 0 34px / 100% 22px no-repeat; }
     .main-picture { height: 288px; margin: 0 0 0 -8px; width: calc(100% + 16px); }
   }
 }

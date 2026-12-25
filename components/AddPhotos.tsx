@@ -8,7 +8,7 @@ import { useLibrary } from './Library';
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** Reads photos, then opens the list to approve if the person is still on the recipe list. */
-function useAddPhotos() {
+export function useAddPhotos() {
   const { photos: { add } } = useLibrary();
   const router = useRouter();
   const path = usePathname();
@@ -21,25 +21,6 @@ function useAddPhotos() {
     await add(files);
     if (files.length && here.current === '/') router.push('/photos');
   }, [add, router]);
-}
-
-export function AddPhotos() {
-  const add = useAddPhotos();
-  return (
-    <label className="action file">
-      Add photos
-      <input
-        className="hidden"
-        type="file"
-        accept="image/*"
-        multiple
-        onChange={(e) => {
-          add([...(e.target.files ?? [])]);
-          e.target.value = ''; // So picking the same photos again still counts.
-        }}
-      />
-    </label>
-  );
 }
 
 /** How far the reading is, and afterwards the way to the list to approve. */

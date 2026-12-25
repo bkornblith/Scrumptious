@@ -1,5 +1,5 @@
-import { measureOf, NUMBER, plainFractions, readQuantity, unitOf } from '../../amounts';
-import type { Ingredient } from '../../types';
+import { measureOf, NUMBER, plainFractions, readQuantity, unitOf, writeMeasure } from './amounts';
+import type { Ingredient } from './types';
 
 const hasMeasure = (text: string) => [...text.matchAll(new RegExp(`${NUMBER}[\\s-]*(fl\\.? oz|[a-zA-Z]+)`, 'g'))].some((m) => measureOf(m[1]));
 
@@ -51,3 +51,6 @@ export function splitIngredient(line: string): Ingredient {
   const { amount, max } = start;
   return { amount, ...(max && { max }), unit: unit ?? '', name: notes.length ? withNote(name, notes.join(', ')) : name };
 }
+
+/** An ingredient as one line that `splitIngredient` reads: "1½ cups flour, sifted". */
+export const ingredientLine = (i: Ingredient) => `${writeMeasure({ ...i, exact: true })} ${i.name}`.trim();

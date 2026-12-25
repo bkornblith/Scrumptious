@@ -34,6 +34,11 @@
   .tabs a:focus-visible { outline-offset: -4px; }
   .tab-count { font-size: 15px; }
   .top { row-gap: 32px; }
+  .top .primary { margin-bottom: -8px; }
+  .add .menu { top: 40px; }
+  .choice { color: var(--act); }
+  .first .choices { margin: 0; }
+  .first .choice { padding: 0; min-height: 32px; font-weight: 400; }
   .filters { gap: 24px; }
   .filter-button, .filter-button.on { height: 32px; padding: 0; border: 0; background: none; color: var(--act); font-weight: 400; }
   .filter-button.on { font-weight: 700; text-decoration: underline; text-underline-offset: 5px; }
@@ -73,9 +78,9 @@
   .columns { grid-template-columns: clamp(300px, 31vw, 460px) minmax(0, 1fr); gap: 0 56px; padding: 32px 0; }
   .ingredients, .steps { padding: 0; border: 0; border-radius: 0; background: none; font-size: 17px; }
   .ingredients { overflow: visible; }
+  .part h2 { width: max-content; }
   .ingredients-bar { min-height: 32px; margin-bottom: 32px; padding: 0; border: 0; }
-  .ingredients-bar:has(+ .to-list) { margin-bottom: 0; }
-  .serves button { position: relative; width: 24px; height: 32px; line-height: 32px; font-size: 22px; }
+  .serves button { position: relative; border: 0; background: none; width: 24px; height: 32px; line-height: 32px; font-size: 22px; }
   .serves button::after { content: ''; position: absolute; inset: -6px -10px; }
   .serves span { min-width: 104px; }
   /* Typed as a line, not as two columns. */
@@ -84,10 +89,9 @@
   div.ingredient + div.ingredient { padding-left: 22px; }
   .ingredient-words > :first-child, .ingredient > :first-child:not(.ingredient-words) { font-weight: 400; }
   div.ingredient > span:first-child:not(:empty)::after, .ingredient-words > span:first-child:not(:empty)::after { content: ' '; white-space: pre; }
-  .put { flex-basis: 58px; font-size: 24px; line-height: 32px; }
+  .put { flex-basis: 66px; font-size: 24px; line-height: 32px; }
   .put.on { font-size: 15px; }
   @media (hover: hover) { button.ingredient:hover { background: none; } button.ingredient:hover .ingredient-words { color: var(--act); } }
-  .to-list { margin-bottom: 32px; padding: 0; border: 0; }
   .ingredient-section, .ingredient + .ingredient-section { padding: 0; border: 0; font-size: 17px; font-weight: 400; text-decoration: underline; text-underline-offset: 5px; }
   .ingredient + .ingredient-section { margin-top: 32px; }
   /* More or fewer servings: the typed amount is crossed out and the new one written in. */
@@ -176,15 +180,18 @@
   .step-fields textarea:focus { background-image: linear-gradient(transparent 25px, var(--act) 25px, var(--act) 26.5px, transparent 26.5px); }
   .labelled label { font-size: 15px; }
   .labelled, .editor, .group, .step-fields { gap: 0; }
-  .editor .bar { justify-content: space-between; }
+  .editor > .bar { justify-content: space-between; margin: 0; padding: 32px 0 0; }
   .editor > .group, .editor section { padding: 0; border: 0; border-radius: 0; background: none; }
   .editor > .group { margin-top: 32px; }
   .fields { gap: 0 32px; }
   .editor .columns { padding: 32px 0 0; }
   h2 { margin: 0; font-size: 17px; line-height: 32px; font-weight: 700; }
   .ingredient-row, .ingredient-row.heading { margin: 0; gap: 0 14px; }
-  .ingredient-row .quiet { min-height: 32px; height: 32px; }
+  .handle, .remove { height: 32px; }
+  [data-sort='moving'] { border-radius: 2px; background: var(--slip); }
   .step-row { padding: 0 0 32px; border: 0; }
+  .step-closed { padding: 0; line-height: 32px; }
+  .step-fields { padding: 0; }
   .step-row > .step-no { padding: 0; }
   .step-row > .step-no:empty::after { content: none; }
   .step-options { gap: 0 20px; font-size: 15px; }
@@ -197,7 +204,8 @@
   /* Recipes from photos */
   .review-title { margin-bottom: 32px; }
   .review-text li + li { margin: 0; }
-  .ask .kinds { gap: 24px; background: none; }
+  .ask { padding: 0; border: 0; }
+  .ask .kinds { gap: 24px; }
   .ask .kinds button { min-height: 32px; padding: 0; }
   .ask-options { margin-top: 0; }
   .review-edit textarea { min-height: 96px; background: linear-gradient(transparent 25px, var(--edge) 25px, var(--edge) 26.5px, transparent 26.5px) 0 0 / 100% 32px repeat local; line-height: 32px; }
@@ -205,8 +213,7 @@
 
   .original { margin: 0 0 32px; }
   .original li + li { margin: 0; }
-  .save-below { margin-bottom: 32px; }
-  .save-below .primary, .panel .primary { margin: -4px 0; }
+  .panel .primary { margin: -4px 0; }
 
   .user { padding: 0; }
   .user + .user { border: 0; }
@@ -234,9 +241,6 @@
     .tabs a { padding-inline: 8px; }
     .tabs { height: 48px; margin: -6px 0 22px; }
     .only-tabs .tabs { margin-bottom: -10px; }
-    .find { flex-basis: 90px; }
-    .top:has(.file) .find { flex-basis: 100%; }
-    .top:has(.file) { row-gap: 0; }
     .filters { margin-top: 32px; justify-content: space-between; }
     .filter { flex: none; }
     .filter-button { height: 32px; }
@@ -261,10 +265,12 @@
     #section-title { margin: 32px 0; font-size: 22px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; }
     .themes { padding-top: 32px; gap: 20px; }
     .field, .step-fields textarea { font-size: 16px; }
-    .kinds { flex-wrap: wrap; }
+    .kinds { flex-wrap: wrap; gap: 0 16px; }
     .main-picture { height: 224px; }
     .step-picture { flex-basis: 104px; height: 96px; }
     .editor .bar .primary { flex: 0 1 auto; margin: -8px 0 0; }
+    .top .settings-link { margin-top: 2px; }
+    .find { flex-basis: 120px; }
     .cook-bar { margin-left: -4px; padding-inline: 14px; }
   }
 }

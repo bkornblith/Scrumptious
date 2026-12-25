@@ -1,6 +1,6 @@
 import type { Ingredient } from '../../types';
 import { attr, parsePage, plain, textOf, walk, type Element } from './html';
-import { splitIngredient } from './ingredient';
+import { splitIngredient } from '../../ingredient';
 import { findSections, isHeadingLine, sectionName } from './sections';
 import { labelled, type Paragraph } from './steps';
 

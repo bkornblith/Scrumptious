@@ -4,7 +4,7 @@ import { webAddress } from '../format';
 import { repairStarts } from '../plan';
 import type { Ingredient, Note, NoteKind, Recipe, RecipeInput, RecipeSummary, Starts, Step } from '../types';
 import { UserError } from './errors';
-import { splitIngredient } from './import/ingredient';
+import { splitIngredient } from '../ingredient';
 import { linesOf, onlyServes, saysNothing } from './import/lines';
 import { SKETCHES, updateJson, type Storage } from './storage';
 

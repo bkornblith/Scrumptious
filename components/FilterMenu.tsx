@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useMenu } from './useMenu';
 
 export type Choice = { value: string; label: string; count: number };
 
@@ -8,38 +9,15 @@ const MANY = 8; // More choices than this get a field to find one.
 
 /** A button that opens a list of choices to filter by. */
 export function FilterMenu({ label, choices, picked, onPick }: { label: string; choices: Choice[]; picked: string[]; onPick: (value: string) => void }) {
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, box, button, onKeyDown } = useMenu();
   const [find, setFind] = useState('');
-  const box = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const outside = (e: Event) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('focusin', outside);
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('focusin', outside);
-    };
-  }, [open]);
 
   const first = choices.find((c) => c.value === picked[0])?.label;
   const wanted = find.trim().toLowerCase();
   const shown = choices.filter((c) => c.label.toLowerCase().includes(wanted));
 
   return (
-    <div
-      className="filter"
-      ref={box}
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape' || !open) return;
-        setOpen(false);
-        button.current?.focus();
-      }}
-    >
+    <div className="filter" ref={box} onKeyDown={onKeyDown}>
       <button
         ref={button}
         className={picked.length ? 'filter-button on' : 'filter-button'}
