@@ -3,7 +3,7 @@ import { isPrivateAddress } from '@/lib/server/import/fetch';
 import { guessCategory, guessStarts } from '@/lib/server/import/guess';
 import { askLabels } from '@/lib/server/import/label';
 import { isRelevant, linesOf, minutesIn, noteKind, onlyServes, settle, type Label } from '@/lib/server/import/lines';
-import { splitIngredient } from '@/lib/server/import/ingredient';
+import { splitIngredient } from '@/lib/ingredient';
 import { isoMinutes, parseRecipe } from '@/lib/server/import/parse';
 import { readSteps, type Question } from '@/lib/server/import/steps';
 import { aroundTime } from '@/lib/times';

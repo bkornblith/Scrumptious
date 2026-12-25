@@ -1,19 +1,21 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type FormEvent } from 'react';
 import { api } from '@/lib/client/api';
-import { amountText, plainFractions, quantity, readQuantity, UNIT_NAMES } from '@/lib/amounts';
-import { APP_NAME, hostOf, pictureUrl, webAddress } from '@/lib/format';
+import { APP_NAME, duration, hostOf, pictureUrl, webAddress } from '@/lib/format';
+import { ingredientLine, splitIngredient } from '@/lib/ingredient';
 import { repairStarts, startOptions } from '@/lib/plan';
 import type { Ingredient, Note, NoteKind, Recipe, Starts, Step } from '@/lib/types';
 import { BackLink } from './BackLink';
+import { ConfirmButton } from './ConfirmButton';
 import { useLibrary } from './Library';
 import { useRecipe } from './useRecipe';
+import { moved, useSort } from './useSort';
 
 type Keyed<T> = T & { row: number };
-/** A line of the ingredient list: an ingredient, or the heading of a section with its name. */
-type IngredientDraft = { amount: string; unit: string; name: string; heading?: boolean };
+/** A line of the ingredient list: an ingredient as it is typed, or the heading of a section with its name. */
+type IngredientDraft = { text: string; heading?: boolean; /** What it was before editing. */ was?: Ingredient };
 type LineKind = 'step' | NoteKind;
 /** A step or a note. A line keeps its step settings while it is a note, so changing it back loses nothing. */
 type LineDraft = Omit<Step, 'minutes'> & { minutes: string; kind: LineKind };
@@ -27,35 +29,28 @@ type Draft = {
 };
 
 let lastRow = 0;
-const row = (i: IngredientDraft = { amount: '', unit: '', name: '' }): Keyed<IngredientDraft> => ({ ...i, row: (lastRow += 1) });
-/** Null when the amount isn't one. "2 cups" typed into the amount alone still works. */
-function ingredientOf({ amount, unit, name }: IngredientDraft): Ingredient | null {
-  const typed = plainFractions(amount);
-  const found = readQuantity(typed);
-  const extra = found ? found.rest : typed.replace(/^an? /i, '');
-  if (extra && unit.trim()) return null;
-  return { ...quantity(found?.amount, found?.max), unit: unit || extra, name };
-}
+const row = (i: IngredientDraft = { text: '' }): Keyed<IngredientDraft> => ({ ...i, row: (lastRow += 1) });
 
-/** Each ingredient goes in the section whose heading is above it. Null for an amount that can't be read. */
-function ingredientsIn(rows: IngredientDraft[]): (Ingredient | null)[] {
+/** Each ingredient goes in the section whose heading is above it. A line nobody changed stays exactly what it was. */
+function ingredientsIn(rows: IngredientDraft[]): Ingredient[] {
   let section = '';
-  return rows.map((r) => {
-    if (r.heading) section = r.name.trim() || section;
-    const found = r.heading ? { amount: null, unit: '', name: '' } : ingredientOf(r);
-    return found && section ? { ...found, section } : found;
+  return rows.flatMap(({ text, heading, was }) => {
+    if (heading) section = text.trim() || section;
+    if (heading || !text.trim()) return [];
+    const { section: _, ...found } = was && text === ingredientLine(was) ? was : splitIngredient(text);
+    return [section ? { ...found, section } : found];
   });
 }
 
 const rowsOf = (ingredients: Ingredient[]) =>
-  ingredients.flatMap(({ unit, name, section, ...q }, n) => [
-    ...(section && section !== ingredients[n - 1]?.section ? [row({ amount: '', unit: '', name: section, heading: true })] : []),
-    row({ amount: amountText(q, unit), unit, name }),
+  ingredients.flatMap((i, n) => [
+    ...(i.section && i.section !== ingredients[n - 1]?.section ? [row({ text: i.section, heading: true })] : []),
+    row({ text: ingredientLine(i), was: i }),
   ]);
 
 const emptyLine = (key: number, kind: LineKind = 'step'): LineDraft => ({ key, kind, text: '', minutes: '', handsOff: false, starts: 'after', picture: '' });
-/** The list with one item swapped with the one above it. */
-const movedUp = <T,>(list: T[], at: number): T[] => [...list.slice(0, at - 1), list[at], list[at - 1], ...list.slice(at + 1)];
+/** Once it is on the page. */
+const focusOn = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
 const numeral = (n: number) => (n ? String(n) : '');
 const nextKey = (lines: { key: number }[]) => Math.max(0, ...lines.map((l) => l.key)) + 1;
 const stepsIn = (lines: LineDraft[]): Step[] =>
@@ -106,15 +101,17 @@ export function NewRecipe() {
 
 function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const router = useRouter();
-  const { recipes, view, save } = useLibrary();
+  const { recipes, view, save, remove } = useLibrary();
   const [d, setDraft] = useState<Draft>(() =>
     recipe ? draftOf(recipe) : {
       title: '', category: view.categories.length === 1 ? view.categories[0] : '', serves: '4', minutes: '', link, picture: '',
       source: recipes?.find((r) => r.source && link && hostOf(r.link) === hostOf(link))?.source ?? hostOf(link),
-      ingredients: [row(), row(), row()], lines: [emptyLine(1)],
+      ingredients: [row()], lines: [emptyLine(1)],
     },
   );
-  const [errors, setErrors] = useState<{ title?: string; link?: string; ingredients?: string; other?: string }>({});
+  const [errors, setErrors] = useState<{ title?: string; link?: string; other?: string }>({});
+  /** The step or note whose settings show. The rest are only their words. */
+  const [opened, setOpened] = useState<number | null>(recipe ? null : 1);
   const [showOriginal, setShowOriginal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploads, setUploads] = useState(0);
@@ -143,8 +140,21 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const setLine = (key: number, part: Partial<LineDraft>) =>
     change((draft) => ({ ...draft, lines: draft.lines.map((x) => (x.key === key ? { ...x, ...part } : x)) }));
 
-  const addRow = (at: number, added: Keyed<IngredientDraft>) =>
+  const addRow = (at: number, added: Keyed<IngredientDraft>) => {
     change((draft) => ({ ...draft, ingredients: [...draft.ingredients.slice(0, at), added, ...draft.ingredients.slice(at)] }));
+    focusOn(`ingredient-${added.row}`);
+  };
+  const openLine = (key: number) => {
+    setOpened(key);
+    focusOn(`line-${key}`);
+  };
+  const addLine = () => {
+    const line = emptyLine(nextKey(d.lines));
+    change((x) => ({ ...x, lines: [...x.lines, line] }));
+    openLine(line.key);
+  };
+  const ingredientOrder = useSort((from, to) => change((x) => ({ ...x, ingredients: moved(x.ingredients, from, to) })));
+  const lineOrder = useSort((from, to) => change((x) => ({ ...x, lines: moved(x.lines, from, to) })));
 
   const upload = async (file: File | undefined, done: (picture: string) => void) => {
     if (!file) return;
@@ -167,16 +177,13 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (saving || uploads) return;
-    const ingredients = ingredientsIn(d.ingredients);
-    const unread = ingredients.indexOf(null);
     const problems = {
       title: d.title.trim() ? undefined : 'Give it a name first.',
       link: !d.link.trim() || webAddress(d.link) ? undefined : 'That doesn’t look like a web address.',
-      ingredients: unread < 0 ? undefined : 'Write each amount as a number, like 2, 1 1/2 or 2-3.',
     };
     setErrors(problems);
-    if (problems.title || problems.link || problems.ingredients) {
-      document.getElementById(problems.title ? 'title' : problems.link ? 'link' : `amount-${d.ingredients[unread].row}`)?.focus();
+    if (problems.title || problems.link) {
+      document.getElementById(problems.title ? 'title' : 'link')?.focus();
       return;
     }
     setSaving(true);
@@ -188,7 +195,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
           ...rest,
           serves: Number(d.serves) || 1,
           minutes: Number(d.minutes) || 0,
-          ingredients: ingredients.filter((i): i is Ingredient => !!i?.name.trim()),
+          ingredients: ingredientsIn(d.ingredients),
           steps: repairStarts(stepsIn(lines)),
           notes: notesIn(lines),
         },
@@ -258,29 +265,35 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
         <div className="columns">
           <section>
             <h2>Ingredients</h2>
-            {d.ingredients.map((i, at) => (
-              <Fragment key={i.row}>
-                {i.heading && at > 0 && <button type="button" className="action" onClick={() => addRow(at, row())}>Add ingredient</button>}
-                <div className={i.heading ? 'ingredient-row heading' : 'ingredient-row'}>
-                  {i.heading ? (
-                    <input className="field strong section-name" type="text" aria-label="Section" placeholder="Section, such as Crust" value={i.name} onChange={(e) => setIngredient(i.row, { name: e.target.value })} />
-                  ) : (
-                    <>
-                      <input id={`amount-${i.row}`} className="field amount" type="text" aria-label="Amount" placeholder="Amount" value={i.amount} onChange={(e) => setIngredient(i.row, { amount: e.target.value })} />
-                      <input className="field unit" type="text" aria-label="Unit" placeholder="Unit" list="units" autoCapitalize="none" value={i.unit} onChange={(e) => setIngredient(i.row, { unit: e.target.value })} />
-                      <input className="field name-field" type="text" aria-label="Ingredient" placeholder="Ingredient" value={i.name} onChange={(e) => setIngredient(i.row, { name: e.target.value })} />
-                    </>
-                  )}
-                  <button type="button" className="quiet" aria-label={i.heading ? 'Move section heading up' : 'Move ingredient up'} disabled={at === 0} onClick={() => change((x) => ({ ...x, ingredients: movedUp(x.ingredients, at) }))}>↑</button>
-                  <button type="button" className="quiet" aria-label={i.heading ? 'Remove section heading' : 'Remove ingredient'} onClick={() => change((x) => ({ ...x, ingredients: x.ingredients.filter((y) => y.row !== i.row) }))}>×</button>
-                </div>
-              </Fragment>
-            ))}
-            <datalist id="units">{UNIT_NAMES.map((u) => <option key={u} value={u} />)}</datalist>
-            <span role="alert" className="error">{errors.ingredients}</span>
+            <div className="sorted" ref={ingredientOrder.list}>
+              {d.ingredients.map((i, at) => (
+                <Fragment key={i.row}>
+                  {i.heading && at > 0 && <button type="button" className="action" onClick={() => addRow(at, row())}>Add ingredient</button>}
+                  <div className={i.heading ? 'ingredient-row heading' : 'ingredient-row'} {...ingredientOrder.row(at)}>
+                    <input
+                      id={`ingredient-${i.row}`}
+                      className={i.heading ? 'field strong' : 'field'}
+                      type="text"
+                      aria-label={i.heading ? 'Section' : 'Ingredient'}
+                      placeholder={i.heading ? 'Section, such as Crust' : '1½ cups flour'}
+                      enterKeyHint="next"
+                      value={i.text}
+                      onChange={(e) => setIngredient(i.row, { text: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                        e.preventDefault(); // Goes on to the next ingredient, and doesn't save yet.
+                        addRow(at + 1, row());
+                      }}
+                    />
+                    <Handle label={i.heading ? 'Move section heading' : 'Move ingredient'} {...ingredientOrder.handle(at)} />
+                    <RemoveButton label={i.heading ? 'Remove section heading' : 'Remove ingredient'} onClick={() => change((x) => ({ ...x, ingredients: x.ingredients.filter((y) => y.row !== i.row) }))} />
+                  </div>
+                </Fragment>
+              ))}
+            </div>
             <div className="add-rows">
               <button type="button" className="action" onClick={() => addRow(d.ingredients.length, row())}>Add ingredient</button>
-              <button type="button" className="action" onClick={() => addRow(d.ingredients.length, row({ amount: '', unit: '', name: '', heading: true }))}>Add section</button>
+              <button type="button" className="action" onClick={() => addRow(d.ingredients.length, row({ text: '', heading: true }))}>Add section</button>
             </div>
           </section>
           <section>
@@ -293,65 +306,98 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
               )}
             </div>
             {showOriginal && <ol className="original">{recipe?.original?.map((text, n) => <li key={n}>{text}</li>)}</ol>}
-            {d.lines.map((l, at) => {
-              const isStep = l.kind === 'step';
-              const i = steps.findIndex((s) => s.key === l.key);
-              const options = isStep ? startOptions(steps, i) : [];
-              const name = isStep ? `Step ${i + 1}` : KINDS.find(([kind]) => kind === l.kind)![1];
-              return (
-                <div key={l.key} className="step-row">
-                  <span className="step-no">{isStep && i + 1}</span>
-                  <div className="step-fields">
-                    <textarea aria-label={name} rows={2} placeholder={isStep ? 'What happens in this step?' : 'What’s good to know?'} value={l.text} onChange={(e) => setLine(l.key, { text: e.target.value })} />
-                    <div className="step-options">
-                      <div className="kinds" role="group" aria-label="What this line is">
-                        {KINDS.map(([kind, label]) => (
-                          <button key={kind} type="button" aria-pressed={l.kind === kind} onClick={() => setLine(l.key, { kind })}>{label}</button>
-                        ))}
+            <div className="sorted" ref={lineOrder.list}>
+              {d.lines.map((l, at) => {
+                const isStep = l.kind === 'step';
+                const i = steps.findIndex((s) => s.key === l.key);
+                const options = isStep ? startOptions(steps, i) : [];
+                const starts = options.find((o) => o.value === l.starts);
+                const kind = KINDS.find(([k]) => k === l.kind)![1];
+                const name = isStep ? `Step ${i + 1}` : kind;
+                const about = isStep
+                  ? [i > 0 && starts && starts.value !== 'after' && starts.label, duration(Number(l.minutes)), l.handsOff && 'hands-off', l.picture && 'picture']
+                  : [kind];
+                return (
+                  <div key={l.key} className="step-row" {...lineOrder.row(at)}>
+                    <span className="step-no">{isStep && i + 1}</span>
+                    {opened !== l.key ? (
+                      <button type="button" className="step-closed" aria-label={`Edit ${name.toLowerCase()}: ${l.text}`} onClick={() => openLine(l.key)}>
+                        <span className={l.text ? undefined : 'muted'}>{l.text || 'Nothing here yet'}</span>
+                        <span className="small">{about.filter(Boolean).join(' · ')}</span>
+                      </button>
+                    ) : (
+                      <div className="step-fields">
+                        <textarea id={`line-${l.key}`} aria-label={name} rows={2} placeholder={isStep ? 'What happens in this step?' : 'What’s good to know?'} value={l.text} onChange={(e) => setLine(l.key, { text: e.target.value })} />
+                        <div className="step-options">
+                          <div className="kinds" role="group" aria-label="What this line is">
+                            {KINDS.map(([k, label]) => (
+                              <button key={k} type="button" aria-pressed={l.kind === k} onClick={() => setLine(l.key, { kind: k })}>{label}</button>
+                            ))}
+                          </div>
+                          {isStep && i > 0 && (
+                            <select
+                              className="field"
+                              aria-label={`When step ${i + 1} starts`}
+                              value={starts ? String(l.starts) : 'after'}
+                              onChange={(e) => setLine(l.key, { starts: options.find((o) => String(o.value) === e.target.value)?.value ?? ('after' as Starts) })}
+                            >
+                              {options.map((o) => <option key={o.value} value={String(o.value)}>{o.label}</option>)}
+                            </select>
+                          )}
+                          {isStep && (
+                            <>
+                              <label><input className="field minutes" type="number" min="0" value={l.minutes} onChange={(e) => setLine(l.key, { minutes: e.target.value })} />min</label>
+                              <label><input type="checkbox" checked={l.handsOff} onChange={(e) => setLine(l.key, { handsOff: e.target.checked })} />Hands-off</label>
+                              <PictureButton has={!!l.picture} onPick={(f) => upload(f, (picture) => setLine(l.key, { picture }))} />
+                              {l.picture && <button type="button" className="quiet" onClick={() => setLine(l.key, { picture: '' })}>Remove picture</button>}
+                            </>
+                          )}
+                        </div>
+                        {isStep && l.picture && <img src={pictureUrl(l.picture)} alt="" />}
                       </div>
-                      {isStep && i > 0 && (
-                        <select
-                          className="field"
-                          aria-label={`When step ${i + 1} starts`}
-                          value={options.some((o) => o.value === l.starts) ? String(l.starts) : 'after'}
-                          onChange={(e) => setLine(l.key, { starts: options.find((o) => String(o.value) === e.target.value)?.value ?? ('after' as Starts) })}
-                        >
-                          {options.map((o) => <option key={o.value} value={String(o.value)}>{o.label}</option>)}
-                        </select>
-                      )}
-                      {isStep && (
-                        <>
-                          <label><input className="field minutes" type="number" min="0" value={l.minutes} onChange={(e) => setLine(l.key, { minutes: e.target.value })} />min</label>
-                          <label><input type="checkbox" checked={l.handsOff} onChange={(e) => setLine(l.key, { handsOff: e.target.checked })} />Hands-off</label>
-                          <PictureButton has={!!l.picture} onPick={(f) => upload(f, (picture) => setLine(l.key, { picture }))} />
-                          {l.picture && <button type="button" className="quiet" onClick={() => setLine(l.key, { picture: '' })}>Remove picture</button>}
-                        </>
-                      )}
-                      {at > 0 && (
-                        <button
-                          type="button"
-                          className="action"
-                          onClick={() => change((x) => ({ ...x, lines: movedUp(x.lines, at) }))}
-                        >
-                          Move up
-                        </button>
-                      )}
-                      <button type="button" className="quiet" onClick={() => change((x) => ({ ...x, lines: x.lines.filter((y) => y.key !== l.key) }))}>Remove</button>
-                    </div>
-                    {isStep && l.picture && <img src={pictureUrl(l.picture)} alt="" />}
+                    )}
+                    <Handle label={`Move ${name.toLowerCase()}`} {...lineOrder.handle(at)} />
+                    <RemoveButton label={`Remove ${name.toLowerCase()}`} onClick={() => change((x) => ({ ...x, lines: x.lines.filter((y) => y.key !== l.key) }))} />
                   </div>
-                </div>
-              );
-            })}
-            <button type="button" className="action" onClick={() => change((x) => ({ ...x, lines: [...x.lines, emptyLine(nextKey(x.lines))] }))}>Add a line</button>
-            <div className="save-below">
-              {errors.other && <span className="error">{errors.other}</span>}
-              <button type="submit" className="primary" disabled={saving || uploads > 0}>{saving ? 'Saving…' : 'Save recipe'}</button>
+                );
+              })}
             </div>
+            <button type="button" className="action" onClick={addLine}>Add step or note</button>
           </section>
         </div>
+        {recipe && (
+          <div className="delete-recipe">
+            <ConfirmButton
+              className="danger"
+              label="Delete recipe"
+              question="Delete this recipe?"
+              confirm="Delete"
+              onConfirm={async () => {
+                await remove(recipe);
+                dirty.current = false;
+              }}
+            />
+          </div>
+        )}
       </form>
     </main>
+  );
+}
+
+/** Drags a line to another place. The arrow keys move it too. */
+function Handle({ label, ...props }: { label: string } & Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onPointerDown' | 'onKeyDown'>) {
+  return (
+    <button type="button" className="handle" aria-label={`${label}: drag, or use the arrow keys`} {...props}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M2.5 5.5h11M2.5 10.5h11" /></svg>
+    </button>
+  );
+}
+
+function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="remove" aria-label={label} onClick={onClick}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+    </button>
   );
 }
 

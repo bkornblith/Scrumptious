@@ -26,7 +26,7 @@ export function RecipeView({ id }: { id: string }) {
 }
 
 function Loaded({ recipe }: { recipe: Recipe }) {
-  const { recipes, cooks, setCook, now, remove, settings, groceries } = useLibrary();
+  const { recipes, cooks, setCook, now, settings, groceries } = useLibrary();
   const [chosenServes, setServes] = useState(0);
   const serves = chosenServes || recipe.serves;
   const cook = cooks[recipe.id] as Cook | undefined;
@@ -83,7 +83,6 @@ function Loaded({ recipe }: { recipe: Recipe }) {
       <div className="bar">
         <BackLink />
         <div className="bar-actions">
-          {!cook && <ConfirmButton className="danger" label="Delete" question="Delete this recipe?" confirm="Delete" onConfirm={() => remove(recipe)} />}
           <Link className="action" href={`/recipes/${recipe.id}/edit`}>Edit</Link>
           {!cook && recipe.steps.length > 0 && (
             <button className="primary" onClick={() => setCook(recipe.id, { done: {}, timers: {}, total: recipe.steps.length })}>Start cooking</button>
@@ -109,70 +108,71 @@ function Loaded({ recipe }: { recipe: Recipe }) {
       </header>
 
       <div className="columns">
-        <section className="ingredients" aria-label="Ingredients">
+        <div className="part">
           {settings.pictures && recipe.picture && <img className="main-picture" src={pictureUrl(recipe.picture, settings.theme === 'sketchbook')} alt={recipe.title} />}
-          <div className="ingredients-bar">
-            <div className="serves">
-              <button aria-label="Fewer servings" disabled={serves === 1} onClick={() => changeServes(serves - 1)}>−</button>
-              <span aria-live="polite">Serves {serves}</span>
-              <button aria-label="More servings" onClick={() => changeServes(serves + 1)}>+</button>
-            </div>
-          </div>
-          {/* Cooking and shopping stay apart: while cooking, ingredients are only for reading. */}
-          {!cook && toBuy.length > 0 && (
-            <div className="to-list">
-              <button className="action" onClick={() => (allOn ? groceries.change({ remove: ids }) : put(toBuy.filter((n) => !onList.has(ids[n]))))}>
-                {allOn ? 'Take all off the list' : 'Add all to grocery list'}
-              </button>
-              <Link className="action" href="/groceries">See list</Link>
-            </div>
-          )}
-          {ingredients.map((i, n) => (
-            <Fragment key={n}>
-              {i.section && i.section !== ingredients[n - 1]?.section && <h2 className="ingredient-section">{i.section}</h2>}
-              <IngredientLine
-                {...i}
-                rewritten={settings.theme !== 'panels' && i.amount !== i.written}
-                onList={onList.has(ids[n])}
-                onTap={cook ? undefined : () => (onList.has(ids[n]) ? groceries.change({ remove: [ids[n]] }) : put([n]))}
-              />
-            </Fragment>
-          ))}
-        </section>
-
-        <section className="steps" aria-label="Steps">
-          <NoteGroup label="Make ahead" notes={ahead} place="before" />
-          {blocks.map((block) => (
-            <div key={block[0][0].step.key} className={block.length > 1 ? 'block together' : 'block'}>
-              {block.length > 1 && <div className="small together-label">At the same time</div>}
-              <div className="lanes">
-                {block.map((lane) => (
-                  <div key={lane[0].step.key} className="lane">
-                    {lane.map((placed) =>
-                      cook ? (
-                        <CookStep
-                          key={placed.step.key}
-                          placed={placed}
-                          tips={tipsOf(placed.step.key)}
-                          needs={needs.get(placed.step.key) ?? []}
-                          uses={uses[placed.index]}
-                          cook={cook}
-                          now={now}
-                          onChange={(change) => setCook(recipe.id, change)}
-                        />
-                      ) : (
-                        <ReadStep key={placed.step.key} placed={placed} tips={tipsOf(placed.step.key)} />
-                      ),
-                    )}
-                  </div>
-                ))}
+          <h2>Ingredients</h2>
+          <section className="ingredients" aria-label="Ingredients">
+            <div className="ingredients-bar">
+              <div className="serves">
+                <button aria-label="Fewer servings" disabled={serves === 1} onClick={() => changeServes(serves - 1)}>−</button>
+                <span aria-live="polite">Serves {serves}</span>
+                <button aria-label="More servings" onClick={() => changeServes(serves + 1)}>+</button>
               </div>
+              {/* Cooking and shopping stay apart: while cooking, ingredients are only for reading. */}
+              {!cook && toBuy.length > 0 && (allOn
+                ? <Link className="action" href={`/groceries?from=${recipe.id}`}>See list</Link>
+                : <button className="action" onClick={() => put(toBuy.filter((n) => !onList.has(ids[n])))}>Add all to list</button>)}
             </div>
-          ))}
-          {recipe.steps.length === 0 && <div className="muted">No steps yet.</div>}
-          <NoteGroup label="Tips" notes={tips} place="after" />
-          <NoteGroup label="Storage" notes={storage} place="after" />
-        </section>
+            {ingredients.map((i, n) => (
+              <Fragment key={n}>
+                {i.section && i.section !== ingredients[n - 1]?.section && <h2 className="ingredient-section">{i.section}</h2>}
+                <IngredientLine
+                  {...i}
+                  rewritten={settings.theme !== 'panels' && i.amount !== i.written}
+                  onList={onList.has(ids[n])}
+                  onTap={cook ? undefined : () => (onList.has(ids[n]) ? groceries.change({ remove: [ids[n]] }) : put([n]))}
+                />
+              </Fragment>
+            ))}
+          </section>
+        </div>
+
+        <div className="part">
+          <h2>Steps</h2>
+          <section className="steps" aria-label="Steps">
+            <NoteGroup label="Make ahead" notes={ahead} place="before" />
+            {blocks.map((block) => (
+              <div key={block[0][0].step.key} className={block.length > 1 ? 'block together' : 'block'}>
+                {block.length > 1 && <div className="small together-label">At the same time</div>}
+                <div className="lanes">
+                  {block.map((lane) => (
+                    <div key={lane[0].step.key} className="lane">
+                      {lane.map((placed) =>
+                        cook ? (
+                          <CookStep
+                            key={placed.step.key}
+                            placed={placed}
+                            tips={tipsOf(placed.step.key)}
+                            needs={needs.get(placed.step.key) ?? []}
+                            uses={uses[placed.index]}
+                            cook={cook}
+                            now={now}
+                            onChange={(change) => setCook(recipe.id, change)}
+                          />
+                        ) : (
+                          <ReadStep key={placed.step.key} placed={placed} tips={tipsOf(placed.step.key)} />
+                        ),
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {recipe.steps.length === 0 && <div className="muted">No steps yet.</div>}
+            <NoteGroup label="Tips" notes={tips} place="after" />
+            <NoteGroup label="Storage" notes={storage} place="after" />
+          </section>
+        </div>
       </div>
 
       {cook && (

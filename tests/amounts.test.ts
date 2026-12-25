@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { forServings, ingredientsByStep, ingredientsIn } from '@/lib/amounts';
-import { splitIngredient } from '@/lib/server/import/ingredient';
+import { splitIngredient } from '@/lib/ingredient';
 import type { Measurements } from '@/lib/types';
 
 const shown = (line: string, to: Measurements, scale = 1) => {

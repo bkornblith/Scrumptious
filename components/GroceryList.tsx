@@ -1,14 +1,19 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { APP_NAME } from '@/lib/format';
 import { AISLES, groceryLines } from '@/lib/groceries';
+import { BackLink } from './BackLink';
 import { Brand } from './Brand';
 import { useLibrary } from './Library';
+import { SettingsLink } from './SettingsLink';
 import { Tabs } from './Tabs';
 
 export function GroceryList() {
-  const { groceries: { items, error, reload, change }, settings } = useLibrary();
+  const { groceries: { items, error, reload, change }, settings, recipes } = useLibrary();
+  const from = useSearchParams().get('from');
+  const recipe = recipes?.find((r) => r.id === from);
   const [own, setOwn] = useState('');
   const lines = useMemo(() => groceryLines(items ?? [], settings.measurements), [items, settings.measurements]);
   const left = lines.filter((l) => !l.done).length;
@@ -21,9 +26,11 @@ export function GroceryList() {
       <header className="top only-tabs">
         <Brand />
         <Tabs at="groceries" />
+        <SettingsLink />
       </header>
       <div className="groceries">
         <h1 className="hidden">Grocery list</h1>
+        {recipe && <BackLink href={`/recipes/${recipe.id}`} label={recipe.title} />}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -40,7 +47,7 @@ export function GroceryList() {
         {items && (
           <div className="groceries-status">
             <span role="status">{left ? `${left} to buy` : lines.length ? 'You have everything' : 'Nothing to buy yet. Open a recipe and tap what you need.'}</span>
-            {left < lines.length && <button className="action" onClick={() => change({ remove: lines.filter((l) => l.done).flatMap((l) => l.ids) })}>Done Shopping</button>}
+            {left < lines.length && <button className="action" onClick={() => change({ remove: lines.filter((l) => l.done).flatMap((l) => l.ids) })}>Done shopping</button>}
           </div>
         )}
         {AISLES.map((aisle) => {

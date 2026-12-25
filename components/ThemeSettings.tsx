@@ -12,24 +12,31 @@ const THEMES: { value: Theme; label: string; about: string }[] = [
 export function ThemeSettings() {
   const { settings, setSettings } = useLibrary();
   return (
-    <fieldset className="settings">
-      <legend>
-        Theme
-        <span className="small">Only changes what you see, on every device you sign in on</span>
-      </legend>
-      <div className="themes">
-        {THEMES.map((t) => (
-          <label key={t.value} className={settings.theme === t.value ? 'theme-card on' : 'theme-card'}>
-            <Preview theme={t.value} />
-            <span className="theme-words">
-              <input type="radio" name="theme" checked={settings.theme === t.value} onChange={() => setSettings({ ...settings, theme: t.value })} />
-              <span>{t.label}<span className="small">{t.about}</span></span>
-            </span>
-          </label>
-        ))}
+    <>
+      <fieldset className="settings">
+        <legend>
+          Theme
+          <span className="small">Only changes what you see, on every device you sign in on</span>
+        </legend>
+        <div className="themes">
+          {THEMES.map((t) => (
+            <label key={t.value} className={settings.theme === t.value ? 'theme-card on' : 'theme-card'}>
+              <Preview theme={t.value} />
+              <span className="theme-words">
+                <input type="radio" name="theme" checked={settings.theme === t.value} onChange={() => setSettings({ ...settings, theme: t.value })} />
+                <span>{t.label}<span className="small">{t.about}</span></span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="settings">
+        <label className="switch">
+          <span>Show pictures<span className="small" id="about-pictures">The recipe’s picture, and one beside each step that has it. They are saved either way</span></span>
+          <input type="checkbox" role="switch" aria-label="Show pictures" aria-describedby="about-pictures" checked={settings.pictures} onChange={(e) => setSettings({ ...settings, pictures: e.target.checked })} />
+        </label>
       </div>
-      {settings.theme === 'sketchbook' && !settings.pictures && <p className="small theme-hint">To see the sketches, turn on Show pictures under Recipes.</p>}
-    </fieldset>
+    </>
   );
 }
 

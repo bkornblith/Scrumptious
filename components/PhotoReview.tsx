@@ -54,7 +54,7 @@ export function PhotoReview() {
       ))}
       <div className="review-foot">
         {error ? <span role="alert" className="error">{error}</span> : open > 0 && <span className="small" role="status">{open === 1 ? 'One recipe has a question' : `${open} recipes have a question`}</span>}
-        {!saving && <ConfirmButton className="action quiet" label="Cancel" question="Leave these recipes out?" confirm="Leave out" onConfirm={() => { clear(); router.push('/'); }} />}
+        {!saving && <ConfirmButton className="danger" label="Discard" question="Discard these recipes?" confirm="Discard" onConfirm={() => { clear(); router.push('/'); }} />}
         {found.length > 0 && <button className="primary" disabled={saving || reading || !kept.length || open > 0} onClick={submit}>{saving ? 'Saving…' : `Save ${count(kept.length, 'recipe')}`}</button>}
       </div>
     </main>

@@ -37,7 +37,7 @@ export function ConfirmButton({ label, question, confirm, className, onConfirm }
       >
         {confirm}
       </button>
-      <button type="button" className="quiet" autoFocus disabled={state === 'busy'} onClick={() => setState('idle')}>Keep</button>
+      <button type="button" className="quiet" autoFocus disabled={state === 'busy'} onClick={() => setState('idle')}>Cancel</button>
     </span>
   );
 }
