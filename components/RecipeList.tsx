@@ -8,6 +8,7 @@ import { APP_NAME, duration, hostOf, looksLikeLink } from '@/lib/format';
 import type { RecipeSummary } from '@/lib/types';
 import { Brand } from './Brand';
 import { FilterMenu, type Choice } from './FilterMenu';
+import { AddPhotos, DropPhotos, PhotoProgress } from './AddPhotos';
 import { Tabs } from './Tabs';
 import { EVERYTHING, useLibrary, type SortKey, type View } from './Library';
 
@@ -151,6 +152,7 @@ export function RecipeList() {
             )}
           </div>
         )}
+        <AddPhotos />
         <Link className="action" href="/recipes/new">New recipe</Link>
         <Link className="action settings-link" href="/settings" aria-label="Settings">
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -158,6 +160,8 @@ export function RecipeList() {
           </svg>
         </Link>
       </header>
+      <PhotoProgress />
+      <DropPhotos />
       {importing && (
         <div className="importing">
           <div className="importing-title">Adding a recipe from {importing.host}</div>
@@ -198,7 +202,7 @@ export function RecipeList() {
         <div className="blank" role="alert">{loadError} <button className="action" onClick={reload}>Try again</button></div>
       )}
       {recipes?.length === 0 && !link && (
-        <div className="blank">No recipes yet. Paste a link above to add your first one, or write your own.</div>
+        <div className="blank">No recipes yet. Paste a link above, add photos of your recipes, or write your own.</div>
       )}
       {all.length > 0 && !link && (
         <>

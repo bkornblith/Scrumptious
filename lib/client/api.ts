@@ -1,3 +1,4 @@
+import type { PhotoRecipe } from '../photos';
 import type { GroceryChange, GroceryItem, ImportUpdate, Recipe, RecipeInput, RecipeSummary, Settings, UserSummary } from '../types';
 
 /** The request never got an answer, so it is worth sending again. */
@@ -74,11 +75,13 @@ export const api = {
   removeUser: (id: string) => call<void>(`/api/users/${id}`, { method: 'DELETE' }),
   import: importLink,
   addPicture: async (file: File) =>
-    (await call<{ picture: string }>('/api/pictures', { method: 'POST', body: await shrink(file) })).picture,
+    (await call<{ picture: string }>('/api/pictures', { method: 'POST', body: await shrink(file, 'image/webp', 0.9) })).picture,
+  readPhoto: async (file: File) => call<PhotoRecipe[]>('/api/photos', { method: 'POST', body: await shrink(file, 'image/jpeg', 0.85) }),
+  savePhotoRecipe: ({ doubts: _, checked: __, ...recipe }: PhotoRecipe) => call<Recipe>('/api/photos/recipe', send('POST', recipe)),
 };
 
 /** Phone photos are bigger than the server accepts, so they are scaled down first. */
-async function shrink(file: File): Promise<Blob> {
+async function shrink(file: File, type: string, quality: number): Promise<Blob> {
   try {
     const image = await createImageBitmap(file);
     const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
@@ -86,7 +89,7 @@ async function shrink(file: File): Promise<Blob> {
     canvas.width = Math.round(image.width * scale);
     canvas.height = Math.round(image.height * scale);
     canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9));
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality));
     return blob ?? file;
   } catch {
     return file; // A format this browser can't draw; the server may still read it.

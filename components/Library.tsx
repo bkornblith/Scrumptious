@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api } from '@/lib/client/api';
 import { useGroceries, type Groceries } from '@/lib/client/groceries';
 import { loadCooks, pruneCook, storeCooks, type Cook, type Cooks } from '@/lib/client/cooking';
+import { usePhotos, type Photos } from '@/lib/client/photos';
 import { keepLast, lastSettings, wearTheme } from '@/lib/client/settings';
 import { hostOf } from '@/lib/format';
 import type { Recipe, RecipeInput, RecipeSummary, Settings } from '@/lib/types';
@@ -37,6 +38,8 @@ type Library = {
   settings: Settings;
   setSettings: (settings: Settings) => void;
   groceries: Groceries;
+  photos: Photos;
+  say: (text: string) => void;
 };
 
 const Context = createContext<Library | null>(null);
@@ -145,6 +148,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setRecipes((all) => all && [summary(recipe), ...all.filter((r) => r.id !== recipe.id)]);
   }, []);
 
+  const photos = usePhotos(remember, setToast);
+
   const open = useCallback(async (id: string) => {
     const recipe = await api.get(id);
     setCache((c) => ({ ...c, [id]: recipe }));
@@ -188,8 +193,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const library = useMemo<Library>(() => ({
     recipes, loadError, reload, view, setView, open, opened: (id) => cache[id], save, remove,
-    importing, importError, importLink, clearImportError: () => setImportError(null), cooks, setCook, now, settings, setSettings, groceries,
-  }), [recipes, loadError, reload, view, setView, open, cache, save, remove, importing, importError, importLink, cooks, setCook, now, settings, setSettings, groceries]);
+    importing, importError, importLink, clearImportError: () => setImportError(null), cooks, setCook, now, settings, setSettings, groceries, photos, say: setToast,
+  }), [recipes, loadError, reload, view, setView, open, cache, save, remove, importing, importError, importLink, cooks, setCook, now, settings, setSettings, groceries, photos]);
 
   return (
     <Context.Provider value={library}>

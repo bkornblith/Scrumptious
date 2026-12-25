@@ -43,7 +43,7 @@ function pictureIn(value: unknown, base: string): string {
   return '';
 }
 
-const NUMBERED = /^(?:step\s*)?\d+\s*[.):-]\s+/i;
+export const NUMBERED = /^(?:step\s*)?\d+\s*[.):-]\s+/i;
 const lines = (value: unknown) => plain(value).split('\n').map((l) => l.replace(NUMBERED, '').trim()).filter((l) => l && !/^step\s*\d+:?$/i.test(l));
 
 /** The name of a step, such as "Make the crust". Often it only repeats how the text begins, and then it is left out. */
@@ -103,7 +103,7 @@ function findRecipe(root: unknown): Json | null {
 }
 
 /** Ingredients with the section each is for, from headings in the list itself or else from the page. */
-function ingredientsFrom(value: unknown, page: Element[]): Ingredient[] {
+export function ingredientsFrom(value: unknown, page: Element[] = []): Ingredient[] {
   let section = '';
   const found = list(value).flatMap((i) => lines(i)).flatMap((line) => {
     if (!isHeadingLine(line)) return [{ line, section }];

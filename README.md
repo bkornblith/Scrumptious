@@ -2,9 +2,9 @@
 
 # Scrumptious
 
-**All your recipes in one place, imported from any website. No ads.**
+**All your recipes in one place, imported from websites and photos. No ads.**
 
-Scrumptious is a recipe app for people who like to cook. Paste a link and it saves the recipe without the rest of the page: just the ingredients, the steps and the pictures. When you're ready to cook, it walks you through the steps and runs the timers.
+Scrumptious is a recipe app for people who like to cook. Paste a link, or add a photo of a cookbook page, and it saves the recipe without the rest of the page: just the ingredients, the steps and the pictures. When you're ready to cook, it walks you through the steps and runs the timers.
 
 ![The recipe list, with search and filters for category, time and source](docs/recipes.png)
 
@@ -13,6 +13,7 @@ Scrumptious is a recipe app for people who like to cook. Paste a link and it sav
 ### Save recipes
 
 - **Import from a link.** Paste a recipe's address and Scrumptious saves its ingredients, steps, times and pictures, with a link back to the original.
+- **Import from photos.** Add one or more photos of cookbook pages or recipe cards, or drag them onto the list on a computer. One photo can hold several recipes, and one recipe can run over several photos. You get one list of everything found, answer a question where an amount is hard to read, and save the ones you want together.
 - **Write your own.** Add a family recipe by hand, with a picture for the dish and for each step if you like.
 - **Change anything.** Edit or delete any recipe, including imported ones. The original wording of an imported recipe's instructions is kept, so you can always check it.
 
@@ -54,6 +55,8 @@ Scrumptious is a recipe app for people who like to cook. Paste a link and it sav
 
 - Some websites block apps from reading their pages. When that happens, Scrumptious says so and lets you type the recipe in instead.
 - Recipe pages rarely say which steps overlap, so Scrumptious only puts steps side by side when the wording is clear, such as "meanwhile". You can set this yourself when you edit a recipe.
+- Photos are read twice, and Scrumptious asks you about the amounts the two readings disagree on. Both can still get the same thing wrong, handwriting above all, so glance over a recipe before you cook from it. The photos themselves aren't kept.
+- Everyone who uses the app shares a limit of 40 photos in 24 hours, which keeps it free.
 
 ## For developers
 
@@ -73,6 +76,7 @@ The code that does the most work:
 
 - `lib/server/import/` reads recipe pages: schema.org data first, then headings and lists. Rules sort the text into steps and notes. If `CLOUDFLARE_AI_TOKEN` is set, Workers AI labels the sentences the rules are unsure of. It usually answers in about a second and never rewrites them. The rules decide if it doesn't answer within 5 seconds.
 - The AI prompt in `label.ts` describes how `steps.ts` makes steps, so change the two together.
+- `lib/server/import/photos.ts` has two of Cloudflare's free models read each photo, and compares their amounts. `lib/photos.ts` puts the recipes of several photos together. A recipe from a photo goes through the same rules and AI as one from a link when it is saved. This needs `CLOUDFLARE_AI_TOKEN`.
 - `lib/plan.ts` works out which steps run at the same time.
 - `lib/amounts.ts` scales and converts amounts.
 - `lib/groceries.ts` adds up the grocery list and sorts it by aisle.

@@ -55,6 +55,70 @@ test.describe('signed in', () => {
     await expect(page.getByText('No recipes yet')).toBeVisible();
   });
 
+  const soup = { title: 'Tomato soup', serves: 'Serves 4', time: '30 minutes', ingredients: ['2 cans tomatoes', '¾ cup cream'], steps: ['Simmer the tomatoes for 20 minutes.', 'Stir in the cream.'], notes: [], doubts: [], checked: true };
+  const unsure = { ...soup, doubts: [{ list: 'ingredients', at: 1, about: 'cream', ask: 'which', options: [{ label: '¾ cup', line: '¾ cup cream' }, { label: '¼ cup', line: '¼ cup cream' }] }] };
+  const bread = { ...soup, title: 'Bread', ingredients: ['3 cups flour'], steps: ['Bake for 40 minutes.'] };
+  const back = { ...soup, title: '', serves: '', time: '', ingredients: [], steps: ['Cool on a rack.'] };
+  /** Answers for the AI: each photo is a different width, which picks what is found in it. */
+  const readAs = (page: Page, answers: Record<number, object[] | string>) => page.route('**/api/photos', async (route) => {
+    const { width } = await sharp(route.request().postDataBuffer()!).metadata();
+    const answer = answers[width];
+    await route.fulfill(typeof answer === 'string' ? { status: 502, json: { error: answer } } : { json: answer });
+  });
+  const photo = async (width: number, name = `${width}.png`) => ({ name, mimeType: 'image/png', buffer: await sharp({ create: { width, height: 40, channels: 3, background: '#eee' } }).png().toBuffer() });
+
+  test('imports recipes from photos @phone', async ({ page }) => {
+    await readAs(page, { 101: [unsure, bread], 102: [back] });
+    await page.getByLabel('Add photos').setInputFiles([await photo(101), await photo(102)]);
+    await expect(page.getByRole('heading', { name: '2 recipes in your 2 photos' })).toBeVisible();
+    const save = page.getByRole('button', { name: /^Save/ });
+    await expect(save).toBeDisabled();
+    await page.getByRole('group', { name: 'cream' }).getByRole('button', { name: '¼ cup' }).click();
+    await expect(save).toHaveText('Save 2 recipes');
+
+    const loaf = page.getByRole('region', { name: 'Bread' });
+    await expect(loaf).toContainText('Photos 1 and 2 · 1 ingredient, 2 steps');
+    await loaf.getByRole('button', { name: 'View' }).click();
+    await loaf.getByRole('button', { name: 'Split into two recipes' }).click();
+    await expect(save).toBeDisabled();
+    await page.getByRole('checkbox', { name: 'Save A recipe without a name' }).uncheck();
+    await loaf.getByRole('button', { name: 'Edit' }).click();
+    await loaf.getByLabel('Name').fill('Rye bread');
+    await loaf.getByLabel('Ingredients, one on each line').fill('3 cups rye flour\n1 tsp salt');
+    await loaf.getByRole('button', { name: 'Done' }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await save.click();
+    await expect(page.getByText('Saved 2 recipes')).toBeVisible();
+    await page.getByRole('link', { name: /Tomato soup/ }).click();
+    await expect(page.getByText('¼ cup')).toBeVisible();
+    const all = (await (await page.request.get('/api/recipes')).json()) as { title: string }[];
+    expect(all.map((r) => r.title).sort()).toEqual(['Rye bread', 'Tomato soup']);
+  });
+
+  test('takes photos dropped on the list, and says which couldn’t be read', async ({ page }) => {
+    await readAs(page, { 101: [bread], 102: [back], 103: 'That photo couldn’t be read.' });
+    const files = await Promise.all([photo(102, 'IMG_10.png'), photo(103, 'IMG_11.png'), photo(101, 'IMG_9.png')]);
+    const data = await page.evaluateHandle((all) => {
+      const transfer = new DataTransfer();
+      for (const f of all) transfer.items.add(new File([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], f.name, { type: 'image/png' }));
+      return transfer;
+    }, files.map((f) => ({ name: f.name, data: f.buffer.toString('base64') })));
+    await page.dispatchEvent('body', 'dragenter', { dataTransfer: data });
+    await expect(page.getByText('Drop to add 3 photos')).toBeVisible();
+    await page.dispatchEvent('body', 'drop', { dataTransfer: data });
+    await expect(page.getByText('Drop to add')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Bread' })).toContainText('Photos 1 and 2');
+    await expect(page.getByText('Photo 3: That photo couldn’t be read.')).toBeVisible();
+
+    // They wait while the person looks at something else, until they are left out.
+    await page.getByRole('link', { name: 'All recipes' }).click();
+    await page.getByRole('link', { name: 'See them' }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Leave out' }).click();
+    await expect(page.getByText('No recipes yet')).toBeVisible();
+    await expect(page.getByText('to approve')).toHaveCount(0);
+  });
+
   test('imports, cooks and finishes a recipe @phone', async ({ page }) => {
     await importing(page, '/moved');
     await expect(page.getByRole('heading', { name: 'Coconut chickpea curry' })).toBeVisible();

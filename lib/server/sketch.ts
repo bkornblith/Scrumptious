@@ -1,6 +1,7 @@
 import sharp from 'sharp';
+import { countOne, usedToday } from './allowance';
 import { readSettings } from './settings';
-import { SKETCHES, storage, updateJson } from './storage';
+import { SKETCHES } from './storage';
 import { storeFor, type User } from './users';
 
 // Has Cloudflare's image AI redraw a photo the way someone would in a recipe journal.
@@ -39,12 +40,12 @@ export async function drawPictures(user: User): Promise<void> {
     for (const key of pictures) {
       const name = key.slice('pictures/'.length);
       if (drawn.has(name)) continue;
-      if (Date.now() - started > TIME || (await drawnToday()) >= A_DAY) return;
+      if (Date.now() - started > TIME || (await usedToday(TIMES)) >= A_DAY) return;
       // Someone else may have deleted or drawn it since the list was made.
       const photo = await store.get(key);
       if (!photo || (await store.get(SKETCHES + name))) continue;
       const answer = await redraw(photo.body);
-      await countOne();
+      await countOne(TIMES);
       await store.put(SKETCHES + name, await cutOut(answer), 'image/webp');
     }
   } catch (error) {
@@ -53,16 +54,6 @@ export async function drawPictures(user: User): Promise<void> {
     drawing.delete(user.id);
   }
 }
-
-// Cloudflare says its free units start again at midnight UTC, but it has refused requests until 24 hours after they were used.
-const recent = (times: number[]) => times.filter((time) => time > Date.now() - 24 * 60 * 60 * 1000);
-
-async function drawnToday(): Promise<number> {
-  const found = await storage().get(TIMES);
-  return found ? recent(JSON.parse(new TextDecoder().decode(found.body))).length : 0;
-}
-
-const countOne = () => updateJson<number[]>(storage(), TIMES, () => [], (times) => [...recent(times), Date.now()]);
 
 export async function redraw(photo: Uint8Array): Promise<Uint8Array> {
   const { data, info } = await sharp(photo).flatten({ background: '#fff' }).resize({ width: LOOK, height: LOOK, fit: 'inside' }).jpeg({ quality: 90 }).toBuffer({ resolveWithObject: true });
