@@ -1,4 +1,4 @@
-/* Sketchbook: worn, torn pages in a ring binder on pink boards, with typed words, charcoal titles and drawn pictures.
+/* Sketchbook: worn, torn pages in a ring binder on pink boards, with typed words and drawn pictures.
    Black ink = the recipe. Berry ink = what you can act on, or have changed. Pink marker = headings.
    Orange stays a timer, green stays done, red stays delete. */
 
@@ -10,12 +10,11 @@
   --hover: transparent; --selected: #f3d5da; --act: #a3215a; --timer: #944800; --done: #3a6a2f; --error: #b3261e;
   --type: 'Typewriter', 'Courier Prime', 'Courier New', Courier, monospace;
   --hand: var(--type);
-  --title: 'Covered By Your Grace', 'Bradley Hand', 'Segoe Print', cursive; --title-size: 56px;
+  --title-size: 36px;
   --slip: #fbf4e4; --shade: 90 40 50; --pencil: #7a3550;
   /* The paper has stains, so each kind of page starts at its own place on it. */
   --spot-x: 0px; --spot-y: 0px;
   --rule: linear-gradient(transparent 25px, rgb(150 128 108 / .34) 25px, rgb(150 128 108 / .34) 26px, transparent 26px);
-  --charcoal: url('./sketchbook/charcoal.webp') 0 0 / 256px;
   --rings: 96px;
 
   body { background: #e2c4c0 url('./sketchbook/boards.jpg') 0 0 / 1024px; }
@@ -35,14 +34,13 @@
   .top, .editor > .bar { top: -16px; padding-top: 16px; border-top: 16px solid transparent; background: var(--rule) 0 -16px / 100% 32px, url('./sketchbook/paper.jpg') calc(var(--spot-x) - var(--rings)) calc(var(--spot-y) - 16px) / 1400px; background-clip: padding-box; }
   @supports (animation-timeline: scroll()) { .top, .editor > .bar { background-image: none; animation: sketchbook-bar linear both; animation-timeline: scroll(root); animation-range: 0 20px; } }
 
-  /* Charcoal is cut to the shape of the letters, with pink marker behind each line. */
-  h1, #section-title { font: 400 var(--title-size)/64px var(--title); letter-spacing: .01em; color: transparent; background: var(--charcoal), url('./sketchbook/marker.webp') 0 36px / 100% 22px no-repeat, url('./sketchbook/marker.webp') 0 100px / 100% 22px no-repeat, url('./sketchbook/marker.webp') 0 164px / 100% 22px no-repeat; -webkit-background-clip: text, border-box, border-box, border-box; background-clip: text, border-box, border-box, border-box; }
+  /* Titles are typed twice over, with pink marker behind each line. */
+  h1, #section-title { font: 700 var(--title-size)/64px var(--type); background: url('./sketchbook/marker.webp') 0 36px / 100% 22px no-repeat, url('./sketchbook/marker.webp') 0 100px / 100% 22px no-repeat, url('./sketchbook/marker.webp') 0 164px / 100% 22px no-repeat; }
   h1 { position: relative; padding: 0 30px; }
   .settings-title { width: max-content; margin-left: -10px; padding: 0 16px 0 10px; }
-  .part h2, .groceries h2, .ingredient-section, .ingredient + .ingredient-section, #section-title { width: max-content; max-width: 100%; margin-left: -10px; padding: 0 16px 0 10px; text-decoration: none; }
-  .part h2, .groceries h2, .ingredient-section, .ingredient + .ingredient-section { font: 400 30px/32px var(--title); letter-spacing: .02em; color: transparent; background: var(--charcoal), url('./sketchbook/marker.webp') 0 8px / 100% 21px no-repeat; -webkit-background-clip: text, border-box; background-clip: text, border-box; }
-  .ingredient-section, .ingredient + .ingredient-section, .groceries h2 { font-size: 25px; }
-  #section-title { --title-size: 30px; line-height: 32px; background: var(--charcoal), url('./sketchbook/marker.webp') 0 8px / 100% 21px no-repeat; -webkit-background-clip: text, border-box; background-clip: text, border-box; }
+  .part h2, .groceries h2, .ingredient-section, .ingredient + .ingredient-section, #section-title { width: max-content; max-width: 100%; margin-left: -10px; padding: 0 16px 0 10px; background: url('./sketchbook/marker.webp') 0 8px / 100% 21px no-repeat; text-decoration: none; }
+  .part h2, #section-title { font: 700 21px/32px var(--type); }
+  .ingredient-section, .ingredient + .ingredient-section, .groceries h2 { font-size: 17px; font-weight: 700; }
   .together-label, .note-label { width: max-content; max-width: 100%; margin-left: -10px; padding: 0 16px 0 10px; background: url('./sketchbook/marker.webp') 0 7px / 100% 20px no-repeat; color: var(--text); text-decoration: none; }
   .serves span { min-width: 84px; }
   .ingredient s { color: var(--muted); text-decoration: line-through 2px var(--act); }
@@ -62,13 +60,13 @@
 }
 @media (max-width: 819px) {
   [data-theme='sketchbook'] {
-    --title-size: 44px; --rings: 57px;
+    --title-size: 28px; --rings: 57px;
     .page, .page.full { width: calc(100% - 34px); margin: 10px 14px 20px 20px; padding-right: 20px; border-image-width: 70px; border-image-outset: 14px; }
     .page::after { width: auto; border-image-width: 56px; -webkit-mask-box-image-width: 56px; }
     .page::before { inset: -10px auto -20px -20px; width: 68px; background-image: url('./sketchbook/ring-phone.webp'), linear-gradient(90deg, #5d5a5e 0, #a5a2a3 1px, #f4f2ee 4px, #d2cfce 6px, #9a9798 9px, #c9c6c5 11px, #77747a 12px, rgb(60 25 32 / .5) 12px, transparent 19px); background-size: 68px 285px, 100% 100%; }
     .top { top: 0; margin-top: 0; padding-top: 32px; border-top: 0; background: none; }
     h1 { padding: 0 20px; }
-    #section-title { --title-size: 44px; line-height: 64px; text-transform: none; background-position: 0 0, 0 36px; }
+    #section-title { font-size: 28px; line-height: 64px; letter-spacing: 0; text-transform: none; background-position: 0 36px; }
     .main-picture { height: 288px; margin: 0 0 0 -8px; width: calc(100% + 16px); }
   }
 }

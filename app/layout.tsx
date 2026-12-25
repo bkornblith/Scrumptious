@@ -5,7 +5,6 @@ import { AROUND, FIRST_THEME } from '@/lib/client/settings';
 import '@fontsource/courier-prime/latin-400.css';
 import '@fontsource/courier-prime/latin-700.css';
 import '@fontsource/cedarville-cursive/latin-400.css';
-import '@fontsource/covered-by-your-grace/latin-400.css';
 import './globals.css';
 import './themes/written.css';
 import './themes/notebook.css';
