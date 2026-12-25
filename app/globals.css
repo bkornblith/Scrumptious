@@ -132,7 +132,6 @@ button.choice:hover { background: var(--hover); }
 .theme-words { padding: 12px 14px; display: flex; gap: 12px; line-height: 24px; }
 .theme-words .small { line-height: 20px; }
 .settings .theme-words input { margin-top: 2px; }
-.theme-hint { margin: 0; padding: 0 16px 14px; }
 .mini { height: 200px; overflow: hidden; display: block; position: relative; font-size: 11px; line-height: 16px; }
 .mini span { display: block; }
 .mini.panels { padding: 14px; background: #e9eff7; color: #1f2328; font-family: Inter, sans-serif; border-bottom: 1px solid #cbd6e4; }
@@ -154,8 +153,7 @@ button.choice:hover { background: var(--hover); }
 .mini.sketchbook .ms { padding: 16px 0 0; }
 .mini.sketchbook .mn { color: #7a3550; }
 /* Side by side is too narrow on a phone. */
-@media (max-width: 600px) { .themes { grid-template-columns: 1fr; } .theme-hint { margin: 0; padding: 0 16px 14px; }
-.mini { height: 176px; } }
+@media (max-width: 600px) { .themes { grid-template-columns: 1fr; } .mini { height: 176px; } }
 @media (prefers-reduced-motion: reduce) { .switch input::before { transition: none; } }
 @media (forced-colors: active) { .switch input { border: 1px solid; } .switch input::before { margin: 2px; background: ButtonText; } }
 .panel { margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }

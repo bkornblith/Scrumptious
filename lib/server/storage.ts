@@ -10,7 +10,7 @@ export type StoredObject = { body: Uint8Array<ArrayBuffer>; etag: string; type: 
 export type Condition = { ifMatch: string } | { ifAbsent: true };
 
 /** Where finished drawings are kept, under their picture's name. Change the number here and in pictureUrl when the drawing changes. */
-export const SKETCHES = 'sketches/2/';
+export const SKETCHES = 'sketches/3/';
 
 export interface Storage {
   get(key: string): Promise<StoredObject | null>;

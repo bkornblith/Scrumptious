@@ -21,7 +21,6 @@
     "@fontsource/sacramento": "^5.3.1",
     "aws4fetch": "^1.0.20",
     "next": "^16.5.3",
-    "onnxruntime-web": "^1.31.1",
     "parse5": "^8.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
