@@ -1,6 +1,8 @@
+import { after } from 'next/server';
 import { UserError } from '@/lib/server/errors';
 import { importRecipe } from '@/lib/server/import';
 import { messageFor, readJson, route } from '@/lib/server/route';
+import { drawPictures } from '@/lib/server/sketch';
 import { storeFor } from '@/lib/server/users';
 import type { ImportUpdate } from '@/lib/types';
 
@@ -30,5 +32,6 @@ export const POST = route(async (request, _, user) => {
       open = false; // The page was closed; the import still finishes.
     },
   });
+  after(() => drawPictures(user));
   return new Response(stream, { headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store, no-transform' } });
 });
