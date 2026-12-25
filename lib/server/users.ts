@@ -3,7 +3,7 @@ import type { UserSummary } from '../types';
 import { UserError } from './errors';
 import { RecipeBook } from './recipes';
 import { cleanSettings, saveSettings } from './settings';
-import { storage, updateJson, within, type Storage } from './storage';
+import { SKETCHES, storage, updateJson, within, type Storage } from './storage';
 
 export type User = { id: string; name: string; admin: boolean };
 /** How a user is kept in users.json. The admin isn't in there. */
@@ -84,6 +84,6 @@ export async function removeUser(id: string): Promise<void> {
     return all.filter((u) => u.id !== id);
   });
   const store = storeFor({ id, admin: false });
-  const keys = [...(await store.list('recipes/')), ...(await store.list('pictures/')), 'index.json', 'settings.json'];
+  const keys = [...(await store.list('recipes/')), ...(await store.list('pictures/')), ...(await store.list(SKETCHES)), 'index.json', 'settings.json'];
   for (let i = 0; i < keys.length; i += 20) await Promise.all(keys.slice(i, i + 20).map((key) => store.delete(key)));
 }

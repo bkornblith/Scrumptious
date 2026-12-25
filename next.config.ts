@@ -2,7 +2,11 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ['sharp', 'undici'],
+  serverExternalPackages: ['sharp', 'undici', 'onnxruntime-web'],
+  // Read from disk while the app runs, so they have to be sent along.
+  outputFileTracingIncludes: {
+    '/api/pictures/[[]key[]]': ['lib/server/u2netp/u2netp.onnx', 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{mjs,wasm}'],
+  },
   async headers() {
     return [
       {

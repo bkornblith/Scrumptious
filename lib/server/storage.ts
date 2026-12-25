@@ -9,6 +9,9 @@ export type StoredObject = { body: Uint8Array<ArrayBuffer>; etag: string; type: 
 /** Write only if the object still has this etag, or only if it doesn't exist yet. */
 export type Condition = { ifMatch: string } | { ifAbsent: true };
 
+/** Where finished drawings are kept, under their picture's name. Change the number here and in pictureUrl when the drawing changes. */
+export const SKETCHES = 'sketches/2/';
+
 export interface Storage {
   get(key: string): Promise<StoredObject | null>;
   /** Resolves to false when the condition no longer holds. */

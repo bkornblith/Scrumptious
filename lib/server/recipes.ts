@@ -6,7 +6,7 @@ import type { Ingredient, Note, NoteKind, Recipe, RecipeInput, RecipeSummary, St
 import { UserError } from './errors';
 import { splitIngredient } from './import/ingredient';
 import { linesOf, onlyServes, saysNothing } from './import/lines';
-import { updateJson, type Storage } from './storage';
+import { SKETCHES, updateJson, type Storage } from './storage';
 
 // Each recipe is its own object, and index.json holds a summary of all of them
 // so the list loads with one read. The recipes are the truth: if the index is
@@ -157,7 +157,7 @@ export class RecipeBook {
   /** Deletes the pictures a recipe no longer uses. */
   private async dropPictures(before: Recipe, keep: string[]) {
     const unused = [...new Set(picturesOf(before))].filter((name) => !keep.includes(name));
-    const results = await Promise.allSettled(unused.map((name) => this.store.delete(`pictures/${name}`)));
+    const results = await Promise.allSettled(unused.flatMap((name) => [this.store.delete(`pictures/${name}`), this.store.delete(SKETCHES + name)]));
     // The recipe itself is already changed, so a leftover file isn't worth an error.
     for (const r of results) if (r.status === 'rejected') console.warn('Left a picture behind:', r.reason);
   }
