@@ -56,6 +56,12 @@ export function RecipeList() {
   useEffect(() => {
     document.title = APP_NAME;
   }, []);
+  // On a home screen there is no reload button, and the app can stay open for days.
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === 'visible') reload(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [reload]);
 
   const link = looksLikeLink(view.query) ? view.query : '';
   const query = link ? '' : view.query.trim().toLowerCase();

@@ -40,7 +40,8 @@ Scrumptious is a recipe app for people who like to cook. Paste a link and it sav
 ### Share the app
 
 - **Give everyone their own account.** Each person has their own recipes, pictures and settings. An admin adds and removes people in Settings, under Users, and everyone else can change their own password under Account.
-- **Use it on any device.** It works in the browser on phones and computers, and you can add it to your home screen.
+- **Use it on any device.** It works in the browser on phones and computers.
+- **Keep it on your iPhone's home screen.** It gets its own icon and opens full screen, like any other app. In Safari, open Scrumptious and tap the three dots, then Share, then Add to Home Screen. Leave Open as Web App on and tap Add. On older iPhones, the Share button is in Safari's toolbar.
 
 ## Good to know about importing
 

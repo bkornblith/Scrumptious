@@ -3,13 +3,14 @@
    brings its paper, binding, writing and colors. */
 [data-theme='notebook'], [data-theme='sketchbook'] {
   --rings: 104px;
+  --foot: max(32px, env(safe-area-inset-bottom, 0px));
 
   body { display: flow-root; min-height: 100vh; font: 17px/32px var(--type); }
 
   .small, .side-label, dt, .note-label { font-size: 15px; }
 
   /* The sheet, the rings through it, and the pages behind it. */
-  .page { position: relative; min-height: calc(100vh - 14px); min-height: calc(100dvh - 14px); margin-top: 14px; padding: 0 64px 32px var(--rings); border-radius: 0 16px 0 0; }
+  .page { position: relative; min-height: calc(100vh - 14px); min-height: calc(100dvh - 14px); margin-top: 14px; padding: 0 64px var(--foot) var(--rings); border-radius: 0 16px 0 0; }
   .page.full { --gutter: 0px; width: calc(100% - 14px); margin: 14px 14px 0 0; }
   .settings-page { max-width: 1100px; }
 
@@ -108,7 +109,7 @@
   .notes.before + .together { margin-top: 0; }
 
   /* A slip of paper tucked in at the bottom. */
-  .cook-bar { z-index: 1; margin: auto 0 -32px -12px; padding: 14px 24px max(14px, env(safe-area-inset-bottom)); border: 0; border-radius: 3px 3px 0 0; background: var(--slip); box-shadow: 0 -1px 2px rgb(var(--shade) / .35), 0 -8px 22px rgb(var(--shade) / .22); }
+  .cook-bar { z-index: 1; margin: auto 0 calc(-1 * var(--foot)) -12px; padding: 14px 24px max(14px, env(safe-area-inset-bottom)); border: 0; border-radius: 3px 3px 0 0; background: var(--slip); box-shadow: 0 -1px 2px rgb(var(--shade) / .35), 0 -8px 22px rgb(var(--shade) / .22); }
   .cook-bar .primary { margin: 0; }
 
   /* Settings */
