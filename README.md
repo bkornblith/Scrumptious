@@ -33,13 +33,20 @@ Scrumptious is a recipe app for people who like to cook. Paste a link and it sav
 
 ![Cooking a curry: one step ticked off, a timer running, and two steps side by side](docs/cooking.png)
 
+### Shop for them
+
+- **Make a grocery list.** Tap any ingredient in a recipe to add it, or add the whole recipe at once. The amounts follow the servings you choose.
+- **Buy each thing once.** The list is sorted by aisle, and when two recipes need onions, you see one line with the total.
+- **Check things off as you shop.** This keeps working when the signal drops, and saves once you're back online if you leave the page open.
+- **Add anything else.** Type in paper towels, or whatever else you need.
+
 ### Make it yours
 
 - **Pick a theme.** Panels is clean and simple. Notebook looks like typed recipes in an old ring binder: tips are handwritten, and changing the servings crosses out the typed amounts and writes in the new ones. Sketchbook is a handwritten page in a pink, gold-bound book. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
 
 ### Share the app
 
-- **Give everyone their own account.** Each person has their own recipes, pictures and settings. An admin adds and removes people in Settings, under Users, and everyone else can change their own password under Account.
+- **Give everyone their own account.** Each person has their own recipes, grocery list, pictures and settings. An admin adds and removes people in Settings, under Users, and everyone else can change their own password under Account.
 - **Use it on any device.** It works in the browser on phones and computers.
 - **Keep it on your iPhone's home screen.** It gets its own icon and opens full screen, like any other app. In Safari, open Scrumptious and tap the three dots, then Share, then Add to Home Screen. Leave Open as Web App on and tap Add. On older iPhones, the Share button is in Safari's toolbar.
 
@@ -57,7 +64,8 @@ Scrumptious is built with Next.js and TypeScript, and runs on Vercel. There is n
 | `recipes/<id>.json` | One recipe. `index.json` summarizes them all, so the list loads in one read, and is rebuilt if it goes missing |
 | `pictures/<id>.webp` | Pictures, shrunk to 1200 pixels at most. They are deleted along with their recipe |
 | `users.json` | Everyone but the admin, with scrypt hashes of their passwords |
-| `users/<id>/` | Each user's own recipes, pictures and settings. The admin's are at the top of the bucket |
+| `groceries.json` | The grocery list |
+| `users/<id>/` | Each user's own recipes, grocery list, pictures and settings. The admin's are at the top of the bucket |
 
 Cooking progress is kept in the browser.
 
@@ -67,6 +75,7 @@ The code that does the most work:
 - The AI prompt in `label.ts` describes how `steps.ts` makes steps, so change the two together.
 - `lib/plan.ts` works out which steps run at the same time.
 - `lib/amounts.ts` scales and converts amounts.
+- `lib/groceries.ts` adds up the grocery list and sorts it by aisle.
 - `app/themes/` has the looks of the Notebook and Sketchbook themes. `written.css` is what they share. They only restyle, so new screens work in them without changes, but check how they look.
 
 Run the checks:

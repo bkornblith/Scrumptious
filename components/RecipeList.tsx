@@ -8,6 +8,7 @@ import { APP_NAME, duration, hostOf, looksLikeLink } from '@/lib/format';
 import type { RecipeSummary } from '@/lib/types';
 import { Brand } from './Brand';
 import { FilterMenu, type Choice } from './FilterMenu';
+import { Tabs } from './Tabs';
 import { EVERYTHING, useLibrary, type SortKey, type View } from './Library';
 
 const TIMES = [
@@ -107,6 +108,7 @@ export function RecipeList() {
     <main className="page full">
       <header className="top">
         <Brand />
+        <Tabs at="recipes" />
         <form
           className="find"
           onSubmit={(e) => {

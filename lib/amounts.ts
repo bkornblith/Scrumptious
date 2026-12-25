@@ -148,7 +148,7 @@ const IN_ML: Record<string, number> = { ml: 1, cl: 10, dl: 100, l: 1000, cup: 24
 const systemOf = (unit: string): Measurements | undefined =>
   METRIC.test(unit) ? 'international' : IN_GRAMS[unit] || IN_ML[unit] ? 'american' : undefined;
 
-type Measure = Quantity & { unit: string; exact: boolean; /** Worked out from a usual weight, not one known for this ingredient. */ guess?: boolean };
+export type Measure = Quantity & { unit: string; exact: boolean; /** Worked out from a usual weight, not one known for this ingredient. */ guess?: boolean };
 
 const times = <T extends Quantity>(q: T, factor: number): T =>
   q.amount === null ? q : { ...q, amount: q.amount * factor, ...(q.max !== undefined && { max: q.max * factor }) };
@@ -201,7 +201,7 @@ function convert(q: Measure, name: string, to: Measurements, size?: Size): Measu
   return result === q ? q : { ...result, exact: false };
 }
 
-function write(q: Measure): string {
+export function writeMeasure(q: Measure): string {
   const many = (q.max ?? q.amount ?? 0) > 1.05;
   return `${q.guess ? '~' : ''}${amountText(q, q.unit, q.exact)} ${many ? (PLURALS[q.unit] ?? q.unit) : q.unit}`.trim();
 }
@@ -214,7 +214,7 @@ const MEASURE_RE = new RegExp(`${RANGE}[\\s-]*(fl\\.? oz|[a-zA-Z]+)\\b`, 'g');
  * What the recipe itself says always beats a conversion, so "1 cup flour (125 g)"
  * is 1 cup or 125 g. The size in "2 cans tomatoes (400 g)" stays the size of one can.
  */
-export function forServings({ amount, max, unit, name }: Ingredient, scale: number, to: Measurements): { amount: string; name: string } {
+export function measureFor({ amount, max, unit, name }: Ingredient, scale: number, to: Measurements): { measure: Measure; name: string } {
   const exact = scale === 1;
   const scaled = (q: Quantity, u: string): Measure => ({ ...times(quantity(q.amount, q.max), scale), unit: u, exact });
   const main = scaled({ amount, max }, unit);
@@ -223,13 +223,13 @@ export function forServings({ amount, max, unit, name }: Ingredient, scale: numb
     const u = measureOf(word);
     return u ? [{ ...quantity(toNumber(low), high ? toNumber(high) : undefined), unit: u }] : [];
   });
-  if (!measures.length) return { amount: write(convert(main, name, to)), name };
+  if (!measures.length) return { measure: convert(main, name, to), name };
 
   const extra = /^plus\b/i.test(note);
   if (measureOf(unit) && !extra && !/\beach\b/i.test(note)) {
     // The note gives the same amount again.
     const own = systemOf(unit) !== undefined && systemOf(unit) !== to ? measures.find((m) => systemOf(m.unit) === to) : undefined;
-    return { amount: write(convert(own ? scaled(own, own.unit) : main, name, to)), name: name.replace(whole, '') };
+    return { measure: convert(own ? scaled(own, own.unit) : main, name, to), name: name.replace(whole, '') };
   }
   const size = extra ? undefined : CONTAINER.test(`${unit} ${name}`) ? 'label' : 'piece';
   const rewritten = note.replace(MEASURE_RE, (all, low, high, word) => {
@@ -238,9 +238,40 @@ export function forServings({ amount, max, unit, name }: Ingredient, scale: numb
     const q = { ...quantity(toNumber(low), high ? toNumber(high) : undefined), unit: u, exact: true };
     const shown = extra ? times({ ...q, exact }, scale) : q;
     const result = convert(shown, name, to, size);
-    return result === q ? all : write(result);
+    return result === q ? all : writeMeasure(result);
   });
-  return { amount: write(convert(main, name, to)), name: name.replace(whole, ` (${rewritten})`) };
+  return { measure: convert(main, name, to), name: name.replace(whole, ` (${rewritten})`) };
+}
+
+/** The same, written out. */
+export function forServings(i: Ingredient, scale: number, to: Measurements): { amount: string; name: string } {
+  const { measure, name } = measureFor(i, scale, to);
+  return { amount: writeMeasure(measure), name };
+}
+
+const SPOONS = { tsp: 5, tbsp: 15 };
+/** Counted, but never bought whole. */
+const LOOSE = ['pinch', 'dash', 'handful'];
+
+/**
+ * How much to buy of something several recipes use, taking the upper end of a range.
+ * Shops sell whole onions and cans, so what is counted rounds up. Amounts that
+ * can't be added, such as cups and grams, stay apart.
+ */
+export function addUp(measures: Measure[]): Measure[] {
+  const known = measures.filter((m) => m.amount !== null);
+  const totals: Measure[] = [];
+  for (const { amount, max, ...m } of known) {
+    const q: Measure = { ...m, amount: max ?? amount };
+    const sizes = [IN_GRAMS, { ...IN_ML, ...SPOONS } as Record<string, number>].find((all) => all[q.unit]);
+    const at = totals.findIndex((t) => t.unit === q.unit || sizes?.[t.unit]);
+    if (at < 0) { totals.push(q); continue; }
+    const t = totals[at];
+    const unit = sizes && sizes[q.unit] > sizes[t.unit] ? q.unit : t.unit;
+    const inUnit = (x: Measure) => (sizes ? (x.amount! * sizes[x.unit]) / sizes[unit] : x.amount!);
+    totals[at] = { amount: inUnit(t) + inUnit(q), unit, exact: false, guess: t.guess || q.guess };
+  }
+  return totals.map((t) => ((!t.unit || COUNTS[t.unit]) && !LOOSE.includes(t.unit) ? { ...t, amount: Math.ceil(t.amount! - 0.01) } : t));
 }
 
 const mainName = (i: { name: string }) =>

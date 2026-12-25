@@ -7,6 +7,8 @@ const SITE = 'http://127.0.0.1:3101';
 async function clear(page: Page) {
   const all = (await (await page.request.get('/api/recipes')).json()) as { id: string }[];
   for (const r of all) await page.request.delete(`/api/recipes/${r.id}`);
+  const list = (await (await page.request.get('/api/groceries')).json()) as { id: string }[];
+  await page.request.patch('/api/groceries', { data: { remove: list.map((i) => i.id) } });
 }
 const add = (page: Page, data: object) => page.request.post('/api/recipes', { data });
 const importing = async (page: Page, path: string) => {
@@ -415,6 +417,64 @@ test.describe('signed in', () => {
     await expect(shown).toHaveJSProperty('naturalWidth', 1000);
   });
 
+  test('puts ingredients on the grocery list, adds them up, and checks them off, even without a connection @phone', async ({ page, context }) => {
+    const ing = (amount: number, unit: string, name: string) => ({ amount, unit, name });
+    const { id } = (await (await add(page, { title: 'Curry', serves: 4, ingredients: [ing(1, '', 'onion, diced'), ing(1, 'cup', 'rice'), ing(2, 'cup', 'water')], steps: [{ key: 1, text: 'Fry the onion.' }] })).json()) as { id: string };
+    await add(page, { title: 'Chili', serves: 4, ingredients: [ing(2, '', 'onions, chopped'), ing(1, 'lb', 'ground beef')], steps: [] });
+    await page.goto(`/recipes/${id}`);
+    const onion = page.getByRole('button', { name: /onion, diced/ });
+    await expect(onion).toHaveAttribute('aria-pressed', 'false');
+    const place = await page.getByText('onion, diced').boundingBox();
+    await onion.click();
+    await expect(onion).toHaveAttribute('aria-pressed', 'true');
+    expect((await page.getByText('onion, diced').boundingBox())!.width).toBe(place!.width);
+    await onion.click();
+    await expect(onion).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Add all to grocery list' }).click();
+    await expect(page.getByRole('button', { name: /cup rice/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: /water/ })).toHaveAttribute('aria-pressed', 'false');
+    for (let n = 0; n < 4; n += 1) await page.getByRole('button', { name: 'More servings' }).click();
+
+    // While cooking, ingredients are only for reading.
+    await page.getByRole('button', { name: 'Start cooking' }).click();
+    await expect(page.getByRole('region', { name: 'Ingredients' }).getByRole('button', { name: /onion|grocery/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Stop cooking' }).click();
+
+    await page.getByRole('link', { name: 'All recipes' }).click();
+    await page.getByRole('link', { name: 'Chili' }).click();
+    await page.getByRole('button', { name: 'Add all to grocery list' }).click();
+    await expect(page.getByRole('button', { name: 'Take all off the list' })).toBeVisible();
+    await page.getByRole('link', { name: 'See list' }).click();
+    await expect(page).toHaveTitle('Grocery list · Scrumptious');
+    await expect(page.getByRole('region', { name: 'Produce' }).getByRole('button')).toHaveText(['onion 4']);
+    await expect(page.getByRole('region', { name: 'Pantry' }).getByRole('button')).toHaveText(['rice 2 cups']);
+    await page.getByLabel('Add something else').fill('paper towels');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('region', { name: 'Other' }).getByRole('button')).toHaveText(['paper towels ']);
+    await expect(page.getByText('4 to buy', { exact: true })).toBeVisible();
+    const kept = async () => ((await (await page.request.get('/api/groceries')).json()) as { name: string; done: boolean }[]).map((i) => [i.name, i.done]).sort();
+    await expect.poll(kept).toHaveLength(5);
+
+    await context.setOffline(true);
+    await page.getByRole('button', { name: /^onion/ }).click();
+    await expect(page.getByText('No connection')).toBeVisible();
+    await page.getByRole('button', { name: /^ground beef/ }).click();
+    await expect(page.getByText('2 to buy', { exact: true })).toBeVisible();
+    await context.setOffline(false);
+    await expect.poll(kept).toEqual([['ground beef', true], ['onion, diced', true], ['onions, chopped', true], ['paper towels', false], ['rice', false]]);
+
+    await page.getByRole('button', { name: 'Clear checked' }).click();
+    await expect(page.getByRole('region', { name: 'Produce' })).toHaveCount(0);
+    await expect.poll(kept).toHaveLength(2);
+    await page.reload();
+    await expect(page.getByText('2 to buy', { exact: true })).toBeVisible();
+    const tabs = page.getByRole('navigation', { name: 'Recipes or grocery list' });
+    await tabs.getByRole('link', { name: 'Recipes' }).click();
+    await expect(page.getByRole('link', { name: 'Chili' })).toBeVisible();
+    await tabs.getByRole('link', { name: /Grocery list/ }).click();
+    await expect(page.getByRole('button', { name: /^rice/ })).toBeVisible();
+  });
+
   test('gives each user their own recipes, which go when the user is deleted @phone', async ({ page, playwright, baseURL }) => {
     for (const u of (await (await page.request.get('/api/users')).json()) as { id: string; admin: boolean }[]) {
       if (!u.admin) await page.request.delete(`/api/users/${u.id}`);
@@ -444,6 +504,8 @@ test.describe('signed in', () => {
     expect(await enter('Anna', 'correct horse')).toBe(401);
     expect(await enter('anna', 'first password')).toBe(200);
     expect(await (await device.get('/api/recipes')).json()).toEqual([]);
+    await page.request.patch('/api/groceries', { data: { put: [{ id: 'milk', name: 'milk' }] } });
+    expect(await (await device.get('/api/groceries')).json()).toEqual([]);
     expect((await device.get(`/api/recipes/${bens.id}`)).status()).toBe(404);
     expect((await device.delete(`/api/recipes/${bens.id}`)).status()).toBe(204); // Deletes nothing: it isn't hers.
     expect((await page.request.get(`/api/recipes/${bens.id}`)).status()).toBe(200);

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from '@/lib/client/api';
+import { useGroceries, type Groceries } from '@/lib/client/groceries';
 import { loadCooks, pruneCook, storeCooks, type Cook, type Cooks } from '@/lib/client/cooking';
 import { keepLast, lastSettings, wearTheme } from '@/lib/client/settings';
 import { hostOf } from '@/lib/format';
@@ -35,6 +36,7 @@ type Library = {
   now: number;
   settings: Settings;
   setSettings: (settings: Settings) => void;
+  groceries: Groceries;
 };
 
 const Context = createContext<Library | null>(null);
@@ -63,6 +65,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState('');
   const [settings, showSettings] = useState<Settings>({ measurements: 'american', pictures: false, theme: 'panels' });
   const busy = useRef(false);
+  const groceries = useGroceries(setToast);
 
   const reload = useCallback(() => {
     setLoadError('');
@@ -185,8 +188,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const library = useMemo<Library>(() => ({
     recipes, loadError, reload, view, setView, open, opened: (id) => cache[id], save, remove,
-    importing, importError, importLink, clearImportError: () => setImportError(null), cooks, setCook, now, settings, setSettings,
-  }), [recipes, loadError, reload, view, setView, open, cache, save, remove, importing, importError, importLink, cooks, setCook, now, settings, setSettings]);
+    importing, importError, importLink, clearImportError: () => setImportError(null), cooks, setCook, now, settings, setSettings, groceries,
+  }), [recipes, loadError, reload, view, setView, open, cache, save, remove, importing, importError, importLink, cooks, setCook, now, settings, setSettings, groceries]);
 
   return (
     <Context.Provider value={library}>
