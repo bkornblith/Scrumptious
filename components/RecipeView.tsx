@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { forServings, ingredientsByStep, plainFractions } from '@/lib/amounts';
+import { idsFor, isWater, itemFor } from '@/lib/groceries';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
 import { APP_NAME, duration, hostOf, pictureUrl } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
@@ -25,7 +26,7 @@ export function RecipeView({ id }: { id: string }) {
 }
 
 function Loaded({ recipe }: { recipe: Recipe }) {
-  const { recipes, cooks, setCook, now, remove, settings } = useLibrary();
+  const { recipes, cooks, setCook, now, remove, settings, groceries } = useLibrary();
   const [chosenServes, setServes] = useState(0);
   const serves = chosenServes || recipe.serves;
   const cook = cooks[recipe.id] as Cook | undefined;
@@ -62,6 +63,18 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   const allDone = doneCount === recipe.steps.length;
   const timers = cook ? recipe.steps.flatMap((s, i) => (cook.timers[s.key] ? [{ no: i + 1, end: cook.timers[s.key] }] : [])) : [];
   const elsewhere = recipes?.find((r) => r.id !== recipe.id && cooks[r.id] && hasTimerUp(cooks[r.id], now));
+
+  const ids = useMemo(() => idsFor(recipe), [recipe]);
+  const onList = new Set(groceries.items?.map((i) => i.id));
+  const toBuy = ids.flatMap((id, n) => (isWater(recipe.ingredients[n]) ? [] : [n]));
+  const allOn = toBuy.every((n) => onList.has(ids[n]));
+  const someOn = ids.some((id) => onList.has(id));
+  const put = (which: number[], servings = serves) => groceries.change({ put: which.map((n) => itemFor(recipe, n, servings)) });
+  const changeServes = (next: number) => {
+    setServes(next);
+    // What is already on the list is for this meal, so it follows.
+    if (someOn) put(ids.flatMap((id, n) => (onList.has(id) ? [n] : [])), next);
+  };
 
   const stop = () => setCook(recipe.id, null);
 
@@ -100,15 +113,29 @@ function Loaded({ recipe }: { recipe: Recipe }) {
           {settings.pictures && recipe.picture && <img className="main-picture" src={pictureUrl(recipe.picture, settings.theme === 'sketchbook')} alt={recipe.title} />}
           <div className="ingredients-bar">
             <div className="serves">
-              <button aria-label="Fewer servings" onClick={() => setServes(Math.max(1, serves - 1))}>−</button>
+              <button aria-label="Fewer servings" disabled={serves === 1} onClick={() => changeServes(serves - 1)}>−</button>
               <span aria-live="polite">Serves {serves}</span>
-              <button aria-label="More servings" onClick={() => setServes(serves + 1)}>+</button>
+              <button aria-label="More servings" onClick={() => changeServes(serves + 1)}>+</button>
             </div>
           </div>
+          {/* Cooking and shopping stay apart: while cooking, ingredients are only for reading. */}
+          {!cook && toBuy.length > 0 && (
+            <div className="to-list">
+              <button className="action" onClick={() => (allOn ? groceries.change({ remove: ids }) : put(toBuy.filter((n) => !onList.has(ids[n]))))}>
+                {allOn ? 'Take all off the list' : 'Add all to grocery list'}
+              </button>
+              <Link className="action" href="/groceries">See list</Link>
+            </div>
+          )}
           {ingredients.map((i, n) => (
             <Fragment key={n}>
               {i.section && i.section !== ingredients[n - 1]?.section && <h2 className="ingredient-section">{i.section}</h2>}
-              <div className="ingredient"><span>{settings.theme !== 'panels' && i.amount !== i.written ? <Rewritten from={i.written} to={i.amount} /> : i.amount}</span><span>{i.name}</span></div>
+              <IngredientLine
+                {...i}
+                rewritten={settings.theme !== 'panels' && i.amount !== i.written}
+                onList={onList.has(ids[n])}
+                onTap={cook ? undefined : () => (onList.has(ids[n]) ? groceries.change({ remove: [ids[n]] }) : put([n]))}
+              />
             </Fragment>
           ))}
         </section>
@@ -162,6 +189,20 @@ function Loaded({ recipe }: { recipe: Recipe }) {
         </div>
       )}
     </main>
+  );
+}
+
+type IngredientLineProps = { amount: string; written: string; name: string; rewritten: boolean; onList: boolean; onTap?: () => void };
+
+/** Tapping an ingredient puts it on the grocery list, or takes it off again. */
+function IngredientLine({ amount, written, name, rewritten, onList, onTap }: IngredientLineProps) {
+  const words = <><span>{rewritten ? <Rewritten from={written} to={amount} /> : amount}</span><span>{name}</span></>;
+  if (!onTap) return <div className="ingredient">{words}</div>;
+  return (
+    <button className="ingredient" aria-pressed={onList} aria-label={`${amount} ${name}, on the grocery list`.trim()} onClick={onTap}>
+      <span className="ingredient-words">{words}</span>
+      <span className={onList ? 'put on' : 'put'}>{onList ? 'on list' : '+'}</span>
+    </button>
   );
 }
 

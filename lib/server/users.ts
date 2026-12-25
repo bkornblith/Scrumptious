@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import type { UserSummary } from '../types';
 import { UserError } from './errors';
+import { GROCERIES } from './groceries';
 import { RecipeBook } from './recipes';
 import { cleanSettings, saveSettings } from './settings';
 import { SKETCHES, storage, updateJson, within, type Storage } from './storage';
@@ -38,7 +39,7 @@ async function readUsers(): Promise<StoredUser[]> {
 }
 const changeUsers = (change: (all: StoredUser[]) => StoredUser[]) => updateJson<StoredUser[]>(storage(), FILE, () => [], change);
 
-/** Where a user's recipes, pictures and settings are. The admin's sit at the top, where they were before there were users. */
+/** Where a user's recipes, pictures, settings and grocery list are. The admin's sit at the top, where they were before there were users. */
 export const storeFor = (user: Pick<User, 'id' | 'admin'>): Storage => (user.admin ? storage() : within(storage(), `users/${user.id}/`));
 
 export const findUser = async (id: string) => (await readUsers()).find((u) => u.id === id);
@@ -76,7 +77,7 @@ export async function setPassword(id: string, password: unknown): Promise<void> 
   });
 }
 
-/** Deletes a user along with their recipes, pictures and settings. */
+/** Deletes a user along with their recipes, pictures, settings and grocery list. */
 export async function removeUser(id: string): Promise<void> {
   // The account goes first, so nothing new is saved while the files are deleted.
   await changeUsers((all) => {
@@ -84,6 +85,6 @@ export async function removeUser(id: string): Promise<void> {
     return all.filter((u) => u.id !== id);
   });
   const store = storeFor({ id, admin: false });
-  const keys = [...(await store.list('recipes/')), ...(await store.list('pictures/')), ...(await store.list(SKETCHES)), 'index.json', 'settings.json'];
+  const keys = [...(await store.list('recipes/')), ...(await store.list('pictures/')), ...(await store.list(SKETCHES)), 'index.json', 'settings.json', GROCERIES];
   for (let i = 0; i < keys.length; i += 20) await Promise.all(keys.slice(i, i + 20).map((key) => store.delete(key)));
 }

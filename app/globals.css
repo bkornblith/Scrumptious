@@ -105,6 +105,32 @@ button.choice:hover { background: var(--hover); }
 .col-minutes { text-align: right; font-variant-numeric: tabular-nums; }
 .top ~ :last-child { margin-bottom: 24px; }
 
+/* The switch between recipes and the grocery list */
+.tabs { flex: none; display: flex; padding: 3px; border-radius: 9px; background: var(--selected); }
+.tabs a { flex: 1 0 auto; min-height: 34px; padding: 0 14px; border-radius: 7px; display: flex; align-items: center; justify-content: center; gap: 7px; color: #0f4a99; white-space: nowrap; }
+.tabs a[aria-current] { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgb(31 53 84 / .2); }
+.tab-count { font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* Grocery list */
+.groceries { width: 100%; max-width: 640px; margin: 0 auto; padding-bottom: 24px; }
+.groceries form { display: flex; gap: 14px; }
+.groceries form .field { height: 44px; flex: 1; font-size: 16px; }
+.groceries-status { min-height: 44px; margin-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--muted); }
+.groceries-status .action { flex: none; }
+.groceries h2 { margin: 14px 0 6px; }
+.grocery-items { border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; }
+.grocery { width: 100%; min-height: 44px; padding: 8px 16px; display: flex; gap: 12px; }
+.grocery + .grocery { border-top: 1px solid #e3eaf2; }
+.grocery:focus-visible { outline-offset: -2px; }
+.box { flex: 0 0 20px; height: 20px; margin-top: 1px; border: 1.75px solid var(--act); border-radius: 5px; display: flex; align-items: center; justify-content: center; }
+.box svg { visibility: hidden; }
+.grocery-name { flex: 1; overflow-wrap: anywhere; }
+.grocery-amount { flex: 0 1 auto; max-width: 50%; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.grocery[aria-pressed='true'] { color: var(--muted); }
+.grocery[aria-pressed='true'] .box { background: var(--done); border-color: var(--done); }
+.grocery[aria-pressed='true'] svg { visibility: visible; }
+.grocery[aria-pressed='true'] .grocery-name { text-decoration: line-through 1.5px var(--done); }
+
 /* Settings */
 .settings-title { flex: none; margin: 10px 0 14px; }
 .settings-columns { display: flex; align-items: flex-start; gap: 28px; }
@@ -201,8 +227,16 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .ingredient-section { margin: 0; padding: 14px 16px 5px; font-size: 14px; font-weight: 600; }
 .ingredient + .ingredient-section { border-top: 1px solid var(--line); }
 .ingredient + .ingredient { border-top: 1px solid #e3eaf2; }
-.ingredient span:first-child { flex: 0 0 84px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.ingredient span:last-child { flex: 1; overflow-wrap: anywhere; }
+button.ingredient { width: 100%; }
+button.ingredient:focus-visible { outline-offset: -2px; }
+.ingredient-words { flex: 1; display: flex; gap: 12px; }
+.ingredient-words > :first-child, .ingredient > :first-child:not(.ingredient-words) { flex: 0 0 84px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ingredient-words > :last-child, .ingredient > :last-child:not(.put) { flex: 1; overflow-wrap: anywhere; }
+/* Always as wide as "on list", so adding something never moves its words. */
+.put { flex: 0 0 44px; text-align: right; white-space: nowrap; font-size: 20px; line-height: 22px; color: var(--act); }
+.put.on { font-size: 13px; }
+@media (hover: hover) { button.ingredient:hover { background: var(--hover); } }
+.to-list { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 0 16px; border-bottom: 1px solid var(--line); }
 /* Steps run down one column. Only steps that happen at the same time sit side by side. */
 .steps { padding: 18px 20px 2px; font-size: 16px; }
 .block { padding-bottom: 20px; }
@@ -331,12 +365,22 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .login label { font-size: 13px; color: var(--muted); }
 .login .primary { margin-top: 6px; }
 
+/* The search and filters take a second row where they don't fit beside the switch. */
+@media (min-width: 820px) and (max-width: 1499px) {
+  .top { flex-wrap: wrap; }
+  .top .tabs { margin-right: auto; }
+  .top .brand { flex: none; }
+  .find { order: 1; flex: 1 1 calc(100% - 424px); }
+  .filters { order: 1; flex: 0 1 400px; justify-content: flex-end; }
+}
 @media (max-width: 819px) {
   .columns, .editor .columns { grid-template: auto 1fr / minmax(0, 1fr); }
   .recipe-head { gap: 14px; }
   /* Filters get a row of their own, and a menu opens across it. */
   .top { position: relative; flex-wrap: wrap; padding-bottom: 12px; }
-  .top .word { display: none; }
+  .top .word, .only-tabs .brand { display: none; }
+  .top .tabs { order: -1; flex: 1 1 100%; }
+  .tabs a { min-height: 40px; }
   .top .brand { padding: 0; }
   .find { flex: 1 1 120px; }
   .filters { order: 1; flex: 1 1 100%; position: relative; }
