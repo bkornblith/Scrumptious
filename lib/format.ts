@@ -30,4 +30,5 @@ export function looksLikeLink(value: string): boolean {
   return /^(https?:\/\/|www\.)|^[\w-]+(\.[\w-]+)+\//i.test(text) && hostOf(text) !== '';
 }
 
-export const pictureUrl = (name: string) => `/api/pictures/${name}`;
+/** Where a picture is, or a pencil sketch of it. */
+export const pictureUrl = (name: string, sketched = false) => `/api/pictures/${name}${sketched ? '?sketch' : ''}`;

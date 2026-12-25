@@ -97,7 +97,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
 
       <div className="columns">
         <section className="ingredients" aria-label="Ingredients">
-          {settings.pictures && recipe.picture && <img className="main-picture" src={pictureUrl(recipe.picture)} alt={recipe.title} />}
+          {settings.pictures && recipe.picture && <img className="main-picture" src={pictureUrl(recipe.picture, settings.theme === 'sketchbook')} alt={recipe.title} />}
           <div className="ingredients-bar">
             <div className="serves">
               <button aria-label="Fewer servings" onClick={() => setServes(Math.max(1, serves - 1))}>−</button>
@@ -108,7 +108,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
           {ingredients.map((i, n) => (
             <Fragment key={n}>
               {i.section && i.section !== ingredients[n - 1]?.section && <h2 className="ingredient-section">{i.section}</h2>}
-              <div className="ingredient"><span>{settings.theme === 'notebook' && i.amount !== i.written ? <Rewritten from={i.written} to={i.amount} /> : i.amount}</span><span>{i.name}</span></div>
+              <div className="ingredient"><span>{settings.theme !== 'panels' && i.amount !== i.written ? <Rewritten from={i.written} to={i.amount} /> : i.amount}</span><span>{i.name}</span></div>
             </Fragment>
           ))}
         </section>
@@ -165,14 +165,14 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   );
 }
 
-/** In the notebook, a new amount is written beside the typed one, with fractions as you would write them. */
+/** Where the recipe is on paper, a new amount is written beside the old one, with fractions as you would write them. */
 function Rewritten({ from, to }: { from: string; to: string }) {
   return <><s>{from}</s> <ins>{plainFractions(to)}</ins></>;
 }
 
 function StepPicture({ placed: { step, index } }: { placed: Placed }) {
   const { settings } = useLibrary();
-  return settings.pictures && step.picture ? <img className="step-picture" src={pictureUrl(step.picture)} alt={`Step ${index + 1}`} loading="lazy" /> : null;
+  return settings.pictures && step.picture ? <img className="step-picture" src={pictureUrl(step.picture, settings.theme === 'sketchbook')} alt={`Step ${index + 1}`} loading="lazy" /> : null;
 }
 
 function NoteGroup({ label, notes, place }: { label: string; notes: Note[]; place: 'before' | 'after' }) {
