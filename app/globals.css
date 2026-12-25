@@ -150,9 +150,8 @@ button.choice:hover { background: var(--hover); }
 .mini.notebook .mn { font: 14px/16px 'Cedarville Cursive', cursive; color: #4a4640; }
 .mini.sketchbook { padding: 0 12px 0 44px; color: #35302f; font: 12px/16px 'Coming Soon', cursive; background: linear-gradient(transparent 12px, #d3cfca 12px, #d3cfca 13px, transparent 13px) 0 0 / 100% 16px, url('./themes/sketchbook/paper.jpg') 0 0 / 512px; }
 .mini.sketchbook::before { content: ''; position: absolute; inset: 0 auto 0 -2px; width: 37px; background: url('./themes/sketchbook/spiral.png') 0 0 / 37px 32px repeat-y; }
-.mini.sketchbook::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 84px; height: 80px; background: url('./themes/sketchbook/two.webp') 0 0 / 100% 100%; }
-.mini.sketchbook .mt { padding-top: 12px; margin-bottom: 4px; font: 27px/32px Sacramento, cursive; }
-.mini.sketchbook .ms { padding: 16px 84px 0 0; }
+.mini.sketchbook .mt { width: max-content; margin: 12px 0 4px -8px; padding: 0 14px 0 8px; font: 27px/32px Sacramento, cursive; background: url('./themes/sketchbook/marker.webp') 0 14px / 100% 14px no-repeat; }
+.mini.sketchbook .ms { padding: 16px 0 0; }
 .mini.sketchbook .mn { color: #7a3550; }
 /* Side by side is too narrow on a phone. */
 @media (max-width: 600px) { .themes { grid-template-columns: 1fr; } .theme-hint { margin: 0; padding: 0 16px 14px; }
