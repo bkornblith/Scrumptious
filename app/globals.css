@@ -15,11 +15,15 @@
   --timer: #a04c00;
   --done: #1c7f41;
   --error: #b3261e;
+  /* Room at the end of a page for the bar iPhones draw across the bottom. */
+  --foot: env(safe-area-inset-bottom, 0px);
 }
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 body {
   margin: 0;
+  /* Clear of the notch when a phone is on its side. */
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   color: var(--text);
   background: var(--ground);
   font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
@@ -48,7 +52,7 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .primary { min-height: 40px; padding: 0 16px; border-radius: 8px; background: var(--act); color: #fff; font-weight: 500; text-align: center; white-space: nowrap; }
 .file { position: relative; cursor: pointer; }
 .file:focus-within { outline: 2px solid var(--act); }
-.page { flex: 1; width: 100%; max-width: 1028px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 14px clamp(16px, 4vw, 44px) 0; display: flex; flex-direction: column; }
+.page { flex: 1; width: 100%; max-width: 1028px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 14px clamp(16px, 4vw, 44px) var(--foot); display: flex; flex-direction: column; }
 .blank { padding: 28px 0; color: var(--muted); }
 
 .importing, .facts, .ingredients, .steps, .editor > .group, .editor section { border: 1px solid var(--line); border-radius: 10px; background: #fff; }
@@ -269,7 +273,7 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .cook.done circle, .cook.up circle { fill: var(--mark); }
 .cook.up text { fill: #fff; }
 .cook.done path { stroke: #fff; }
-.cook-bar { position: sticky; bottom: 0; margin: auto calc(-1 * var(--gutter)) 0; min-height: 60px; padding: 8px var(--gutter) max(8px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.cook-bar { position: sticky; bottom: 0; margin: auto calc(-1 * var(--gutter)) calc(-1 * var(--foot)); min-height: 60px; padding: 8px var(--gutter) max(8px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .cook-bar button { flex: none; }
 .cook-status { display: flex; flex-wrap: wrap; gap: 0 18px; }
 
@@ -319,7 +323,7 @@ h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .kinds button[aria-pressed='true'] { background: var(--selected); color: #0f4a99; font-weight: 600; }
 .kinds button:focus-visible { outline-offset: -3px; }
 
-.toast { position: fixed; z-index: 2; left: 50%; bottom: max(76px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); min-height: 44px; padding: 0 16px; border-radius: 8px; background: #33383e; color: #fff; display: flex; align-items: center; gap: 18px; font-size: 14px; }
+.toast { position: fixed; z-index: 2; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); min-height: 44px; padding: 0 16px; border-radius: 8px; background: #33383e; color: #fff; display: flex; align-items: center; gap: 18px; font-size: 14px; }
 
 .login { max-width: 320px; margin: 0 auto; padding: 22vh 16px 0; }
 .login .brand { padding: 0 0 18px; font-size: 20px; }

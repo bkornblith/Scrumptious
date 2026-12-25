@@ -379,10 +379,29 @@ test.describe('signed in', () => {
     await page.route('**/*.js', (r) => r.abort());
     await page.reload();
     await expect(worn).toHaveAttribute('data-theme', 'notebook');
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#1b1a19');
     await page.unroute('**/*.js');
     await page.evaluate(() => localStorage.clear());
     await page.goto('/');
     await expect(worn).toHaveAttribute('data-theme', 'notebook');
+  });
+
+  test('works from a home screen: fills the screen, keeps the theme around it, and catches up when reopened @phone', async ({ page }) => {
+    const manifest = await (await page.request.get('/manifest.webmanifest')).json();
+    expect(manifest).toMatchObject({ name: 'Scrumptious', display: 'standalone', start_url: '/' });
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', /manifest\.webmanifest/);
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
+    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/);
+    await page.request.put('/api/settings', { data: { theme: 'notebook' } });
+    await page.reload();
+    const around = page.locator('meta[name="theme-color"]');
+    await expect(around).toHaveAttribute('content', '#1b1a19');
+    await add(page, { title: 'Added on the computer', steps: [], ingredients: [] });
+    await expect(page.getByText('No recipes yet')).toBeVisible();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.getByRole('link', { name: 'Added on the computer' }).click();
+    await expect(page.getByRole('heading', { name: 'Added on the computer' })).toBeVisible();
+    await expect(around).toHaveAttribute('content', '#1b1a19');
   });
 
   test('shows the photo in Sketchbook until it is drawn', async ({ page }) => {
