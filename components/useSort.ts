@@ -12,12 +12,24 @@ export function useSort(move: (from: number, to: number) => void) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
+  // Holding a finger still selects the text nearby on a phone. Only stopping the touch itself
+  // prevents that, and React can't, because it listens for touches passively.
+  useEffect(() => {
+    const hold = (e: TouchEvent) => {
+      const handle = (e.target as Element).closest('.handle');
+      if (handle && list.current?.contains(handle) && e.cancelable) e.preventDefault();
+    };
+    document.addEventListener('touchstart', hold, { passive: false });
+    return () => document.removeEventListener('touchstart', hold);
+  }, []);
   const rows = () => [...(list.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])];
 
   const start = (from: number, e: PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
     stop.current?.();
+    if (!getSelection()?.isCollapsed) getSelection()?.removeAllRanges();
+    document.documentElement.classList.add('sorting');
     const began = e.clientY + scrollY;
     let y = e.clientY;
     let to = from;
@@ -33,6 +45,7 @@ export function useSort(move: (from: number, to: number) => void) {
     }, 16);
     const end = () => {
       clearInterval(scroll);
+      document.documentElement.classList.remove('sorting');
       window.removeEventListener('pointermove', follow);
       window.removeEventListener('pointerup', drop);
       window.removeEventListener('pointercancel', end);

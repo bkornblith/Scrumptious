@@ -383,7 +383,9 @@ button.ingredient:focus-visible { outline-offset: -2px; }
 .ingredient-row.heading { margin-top: 8px; }
 .ingredient-row.heading:first-of-type { margin-top: 0; }
 .handle, .remove { flex: 0 0 34px; height: var(--control); color: var(--act); display: flex; align-items: center; justify-content: center; }
-.handle { cursor: grab; touch-action: none; }
+.handle { cursor: grab; touch-action: none; -webkit-touch-callout: none; }
+/* Dragging never highlights text, on the handle or anywhere the finger passes. */
+.handle, .sorting, .sorting * { -webkit-user-select: none; user-select: none; }
 [data-sort] { position: relative; }
 [data-sort='moving'] { z-index: 1; border-radius: var(--corner); background: #fff; box-shadow: 0 6px 18px rgb(31 53 84 / .22); }
 [data-sort='moving'] .handle { cursor: grabbing; }
