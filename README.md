@@ -71,7 +71,7 @@ Cooking progress is kept in the browser.
 
 The code that does the most work:
 
-- `lib/server/import/` reads recipe pages: schema.org data first, then headings and lists. Rules sort the text into steps and notes. If `CLOUDFLARE_AI_TOKEN` is set, Workers AI labels the sentences the rules are unsure of. It never rewrites them, and the rules decide if it doesn't answer within 5 seconds.
+- `lib/server/import/` reads recipe pages: schema.org data first, then headings and lists. Rules sort the text into steps and notes. If `CLOUDFLARE_AI_TOKEN` is set, Workers AI labels the sentences the rules are unsure of. It usually answers in about a second and never rewrites them. The rules decide if it doesn't answer within 5 seconds.
 - The AI prompt in `label.ts` describes how `steps.ts` makes steps, so change the two together.
 - `lib/plan.ts` works out which steps run at the same time.
 - `lib/amounts.ts` scales and converts amounts.

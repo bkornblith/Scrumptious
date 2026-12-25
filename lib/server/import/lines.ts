@@ -7,6 +7,7 @@ export type Label = 'do' | 'wait' | NoteKind | 'skip';
 const PASSIVE = /\b(simmer|bake|baking|roast|chill|refrigerat\w*|freeze|rest|resting|rise|proof|marinat\w*|soak|cool|stand(?! mix)|sit|steep|braise|ferment\w*|pressure cook|high pressure|low pressure|slow cook|manual|set time|vent\w*|program|(?:in|into|to) the (?:oven|fridge|refrigerator|freezer))\b/gi;
 const ACTIVE = /\b(stir|whisk|knead|mix|beat|saut[eé]|toss|turn|flip|cream|swirl|fry|sear|brown|cook|boil|broil|grill|blend|process|pulse|preheat|heat|microwave|toast|reduce|steam|blanch|poach)\b/gi;
 const NOT_A_WAIT = /^\s*(before|ahead|in advance|per side|on each side|each side|a side)/i;
+const FOR = /\bfor (about |around |at least |another )?$/i;
 const OCCASIONALLY = /\b\w+ing (occasionally|halfway|once|from time to time|now and then)[^,.;]*/gi;
 const BUSY = /\b(stirring|whisking|tossing|beating|turning|basting) (often|constantly|frequently|continuously|regularly)|\b(constantly|continuously) (stir|whisk)|\bknead\b/i;
 
@@ -18,7 +19,9 @@ export function waitIn(text: string): number {
   const plain = text.replace(OCCASIONALLY, (m) => ' '.repeat(m.length));
   for (const t of lengthsIn(plain)) {
     const before = plain.slice(0, t.at);
-    if (t.upTo || NOT_A_WAIT.test(plain.slice(t.end)) || /\b(last|final|first|every)\s+$/i.test(before)) continue;
+    // "Add 10 minutes before serving" is a moment. "Cool for 10 minutes before slicing" is a wait.
+    const moment = NOT_A_WAIT.test(plain.slice(t.end)) && !(FOR.test(before) && /^\s*before\b/i.test(plain.slice(t.end)));
+    if (t.upTo || moment || /\b(last|final|first|every)\s+$/i.test(before)) continue;
     const active = lastOf(ACTIVE, before);
     const passive = lastOf(PASSIVE, before);
     if (passive > active) return t.minutes;
@@ -38,6 +41,8 @@ const STORAGE = /\b(leftovers|stays? fresh|will keep (for|well|in|up)|keeps? (we
 const REMARK = /^\(|\b(I|I[’']m|we[’']re|my)\b|^(it[’']s|this|these|there[’']s|the (centers?|\w+ will)|even if|don[’']t|do not worry|for (crispier|easy)|note|tip|if you)\b/i;
 const COMMAND = /^(then |next,? |now |finally,? |meanwhile,? |carefully |gently |lightly )?(add|bake|stir|pour|place|remove|heat|preheat|serve|combine|mix|whisk|fold|cook|simmer|transfer|sprinkle|season|spread|roll|rinse|tip|cover|drain|reduce|return|melt|brush|divide|let|refrigerate|chill|cut|slice|top|garnish|spoon|line|grease|roast|bring|set|knead|beat|toss|press|dip|fry|sear|saut[eé]|warm|whip|blend|cream|put|shape|scrape|sift|squeeze|drizzle|scatter|arrange|scoop|mash|pat|dust|flip|turn|brown|boil|steam|peel|soak|rub|grate|wrap|chop|mince|dice|rest|marinate|proof|cool|freeze|braise|broil|grill|microwave|toast|strain|discard|taste|adjust|prepare|dissolve|repeat) (?!:)/i;
 const OPTIONAL = /\b(if (you|desired|using)|optional|instead)\b/i;
+/** What to do if something happens while cooking: "If the pan starts smoking, lower the heat." */
+const IF_IT_HAPPENS = /^if (it|they|the|your) /i;
 /** Lines that only talk about time: how long something may take, or what to do with leftovers. */
 const ABOUT_TIME = /^depending on\b|\b(can|may|might|could) (also )?take\b|^(the )?(cook|cooking|baking|total|prep|chill|chilling|setting|rising) times? (is|are|will|may|can|depends?|varies)\b/i;
 const REHEAT = /\breheat(ed|ing)?\b/i;
@@ -131,6 +136,7 @@ export function settle(lines: string[], answers: (Label | undefined)[]): { label
     let label = answers[i] ?? guess;
     if (guess === 'tip' && label !== 'skip' && label !== 'do') label = 'tip';
     if (label !== 'do' && label !== 'wait' && guess === 'do' && COMMAND.test(line) && !OPTIONAL.test(line)) label = 'do';
+    if (label === 'skip' && IF_IT_HAPPENS.test(line)) label = 'tip';
     if (onlyServes(line)) label = 'tip';
     else if ((REHEAT.test(line) && FROM_COLD.test(line)) || (THAW.test(line) && settled.at(-1)?.label === 'storage')) label = 'storage';
     else if (ABOUT_TIME.test(line) && (label === 'do' || label === 'wait')) label = 'tip';
