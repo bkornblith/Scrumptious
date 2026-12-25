@@ -116,6 +116,9 @@ describe('settle', () => {
     ['Stir in the cream and simmer for 20 minutes.', 'wait', 20],
     ['Cover and let rise 1 hour 30 minutes.', 'wait', 90],
     ['Cover and refrigerate overnight.', 'wait', 480],
+    ['Let cool for 10 minutes before slicing.', 'wait', 10],
+    ['Let stand for about 10 minutes before serving.', 'wait', 10],
+    ['Take it out of the fridge 30 minutes before baking.', 'do', 30],
     ['Cook the onion for 8 minutes, until soft.', 'do', 8],
     ['Simmer, whisking constantly, 3 minutes.', 'do', 3],
     ['Sear about 2 minutes per side.', 'do', 2],
@@ -131,6 +134,7 @@ describe('settle', () => {
   it('lets the AI move remarks, but not instructions, and never invents a time', () => {
     expect(one('The cakes sink a little as they cool.', 'tip').label).toBe('tip');
     expect(one('Add the onion.', 'tip').label).toBe('do');
+    expect(one('If the pan starts smoking, lower the heat.', 'skip').label).toBe('tip');
     expect(one('Wait until cool.', 'wait')).toEqual({ label: 'do', minutes: 0 });
     expect(one('Lock the lid and set 60 minutes.', 'wait')).toEqual({ label: 'wait', minutes: 60 });
     expect(one('Enjoy!', 'do').label).toBe('tip');
@@ -244,10 +248,16 @@ describe('askLabels', () => {
     return fetched;
   };
   it('asks only about lines the rules can’t settle, and takes nothing but labels', async () => {
-    const fetched = setUp(() => Response.json({ choices: [{ message: { content: '1 tip\n2 tip\n3 delete everything\n4 skip' } }] }));
+    const fetched = setUp(() => Response.json({ choices: [{ message: { content: '1 tip\n2 delete everything\n3 skip' } }] }));
     expect(await askLabels(lines)).toEqual([undefined, 'tip', undefined, 'skip']);
     const { messages } = JSON.parse(String(fetched.mock.calls[0][1].body));
-    expect(messages[1].content).toBe('Step 1:\n- Add the onion.\n2. Onions brown quickly.\nStep 2:\n3. It smells sweet.\nNotes:\n4. Use any onion.');
+    expect(messages[1].content).toBe('Step 1:\n1. [After: Add the onion.] Onions brown quickly.\nStep 2:\n2. It smells sweet.\nNotes:\n3. Use any onion.\n\nAnswer with exactly 3 lines, numbered 1 to 3.');
+  });
+  it('uses none of an answer that lost count, as its labels may belong to other lines', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    setUp(() => Response.json({ choices: [{ message: { content: '1 skip\n2 tip\n3 tip\n4 skip' } }] }));
+    expect(await askLabels(lines)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(warn).toHaveBeenCalledOnce();
   });
   it('leaves it to the rules without a key, or when the allowance is used up', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
