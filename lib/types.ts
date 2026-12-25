@@ -11,10 +11,13 @@ export type Ingredient = {
 };
 
 export type Measurements = 'american' | 'international';
+/** How the app looks. Panels unless someone picks another. */
+export type Theme = 'panels' | 'notebook';
 export type Settings = {
   measurements: Measurements;
   /** Whether recipes show their pictures. They are kept either way. */
   pictures: boolean;
+  theme: Theme;
 };
 
 /**

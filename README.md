@@ -33,6 +33,10 @@ Scrumptious is a recipe app for people who like to cook. Paste a link and it sav
 
 ![Cooking a curry: one step ticked off, a timer running, and two steps side by side](docs/cooking.png)
 
+### Make it yours
+
+- **Pick a theme.** Panels is clean and simple. Notebook looks like typed recipes in an old ring binder: tips are handwritten, and changing the servings crosses out the typed amounts and writes in the new ones. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
+
 ### Share the app
 
 - **Give everyone their own account.** Each person has their own recipes, pictures and settings. An admin adds and removes people in Settings, under Users, and everyone else can change their own password under Account.
@@ -62,6 +66,7 @@ The code that does the most work:
 - The AI prompt in `label.ts` describes how `steps.ts` makes steps, so change the two together.
 - `lib/plan.ts` works out which steps run at the same time.
 - `lib/amounts.ts` scales and converts amounts.
+- `app/notebook/notebook.css` is the Notebook theme. It only restyles, so new screens work in it without changes, but check how they look.
 
 Run the checks:
 

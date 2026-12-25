@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { forServings, ingredientsByStep } from '@/lib/amounts';
+import { forServings, ingredientsByStep, plainFractions } from '@/lib/amounts';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
 import { APP_NAME, duration, hostOf, pictureUrl } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
@@ -32,7 +32,11 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   const blocks = useMemo(() => plan(recipe.steps), [recipe]);
   const needs = useMemo(() => requirements(blocks), [blocks]);
   const ingredients = useMemo(
-    () => recipe.ingredients.map((i) => ({ ...forServings(i, serves / recipe.serves, settings.measurements), section: i.section })),
+    () => recipe.ingredients.map((i) => ({
+      ...forServings(i, serves / recipe.serves, settings.measurements),
+      written: forServings(i, 1, settings.measurements).amount,
+      section: i.section,
+    })),
     [recipe, serves, settings],
   );
 
@@ -104,7 +108,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
           {ingredients.map((i, n) => (
             <Fragment key={n}>
               {i.section && i.section !== ingredients[n - 1]?.section && <h2 className="ingredient-section">{i.section}</h2>}
-              <div className="ingredient"><span>{i.amount}</span><span>{i.name}</span></div>
+              <div className="ingredient"><span>{settings.theme === 'notebook' && i.amount !== i.written ? <Rewritten from={i.written} to={i.amount} /> : i.amount}</span><span>{i.name}</span></div>
             </Fragment>
           ))}
         </section>
@@ -159,6 +163,11 @@ function Loaded({ recipe }: { recipe: Recipe }) {
       )}
     </main>
   );
+}
+
+/** In the notebook, a new amount is written beside the typed one, with fractions as you would write them. */
+function Rewritten({ from, to }: { from: string; to: string }) {
+  return <><s>{from}</s> <ins>{plainFractions(to)}</ins></>;
 }
 
 function StepPicture({ placed: { step, index } }: { placed: Placed }) {

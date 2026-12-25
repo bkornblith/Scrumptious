@@ -106,7 +106,8 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: 'Start cooking' })).toBeVisible();
   });
 
-  test('keeps every step in place while cooking @phone', async ({ page }) => {
+  for (const theme of ['panels', 'notebook']) test(`keeps every step in place while cooking in ${theme} @phone`, async ({ page }) => {
+    await page.request.put('/api/settings', { data: { theme } });
     const text = 'Simmer the rice and onion in the coconut milk until it is thick, stirring now and then';
     const step = (key: number, more: object = {}) => ({ key, text: `${key}. ${text}`, minutes: 0, handsOff: false, starts: 'after', picture: '', ...more });
     const response = await add(page, {
@@ -349,7 +350,7 @@ test.describe('signed in', () => {
     await expect(pictures).not.toBeChecked();
     const savedToo = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
     await pictures.check();
-    expect(await (await savedToo).json()).toEqual({ measurements: 'international', pictures: true });
+    expect(await (await savedToo).json()).toEqual({ measurements: 'international', pictures: true, theme: 'panels' });
     // Another device, which has nothing kept in its browser, gets the same setting.
     await page.evaluate(() => localStorage.clear());
     await page.goto(`/recipes/${id}`);
@@ -357,6 +358,31 @@ test.describe('signed in', () => {
     await page.request.put('/api/settings', { data: { measurements: 'american' } });
     // The recipe itself never changed.
     expect((await (await page.request.get(`/api/recipes/${id}`)).json()).ingredients[0]).toEqual({ amount: 200, unit: 'g', name: 'flour' });
+  });
+
+  test('changes the whole app to the theme someone picks @phone', async ({ page }) => {
+    const { id } = (await (await add(page, { title: 'Rolls', serves: 2, steps: [], ingredients: [{ amount: 3, unit: 'cup', name: 'flour' }, { amount: null, unit: '', name: 'salt' }] })).json()) as { id: string };
+    const worn = page.locator('html');
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await openSection(page, 'Appearance');
+    await expect(page.getByLabel('Panels')).toBeChecked();
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
+    await page.getByLabel('Notebook').check();
+    await expect(worn).toHaveAttribute('data-theme', 'notebook');
+    expect((await (await saved).json()).theme).toBe('notebook');
+    await page.goto(`/recipes/${id}`);
+    await expect(page.locator('.ingredient s')).toHaveCount(0);
+    await page.getByRole('button', { name: 'More servings' }).click();
+    await expect(page.locator('.ingredient s')).toHaveText(['3 cups']);
+    await expect(page.locator('.ingredient ins')).toHaveText(['4 1/2 cups']);
+    // It is there before the app itself has started, and on a device that never had it.
+    await page.route('**/*.js', (r) => r.abort());
+    await page.reload();
+    await expect(worn).toHaveAttribute('data-theme', 'notebook');
+    await page.unroute('**/*.js');
+    await page.evaluate(() => localStorage.clear());
+    await page.goto('/');
+    await expect(worn).toHaveAttribute('data-theme', 'notebook');
   });
 
   test('gives each user their own recipes, which go when the user is deleted @phone', async ({ page, playwright, baseURL }) => {
@@ -393,8 +419,9 @@ test.describe('signed in', () => {
     expect((await page.request.get(`/api/recipes/${bens.id}`)).status()).toBe(200);
     expect((await device.get('/api/users')).status()).toBe(403);
     expect((await device.post('/api/users', { data: { name: 'Eve', password: 'long enough' } })).status()).toBe(403);
+    expect((await (await device.get('/api/settings')).json()).theme).toBe('panels'); // Where everyone new starts.
     await device.put('/api/settings', { data: { measurements: 'international' } });
-    expect(await (await page.request.get('/api/settings')).json()).toEqual({ measurements: 'american', pictures: false });
+    expect(await (await page.request.get('/api/settings')).json()).toEqual({ measurements: 'american', pictures: false, theme: 'panels' });
 
     // A new password from Ben signs her out.
     await anna.getByRole('button', { name: 'Set password' }).click();

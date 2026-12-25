@@ -8,6 +8,7 @@ import { BackLink } from './BackLink';
 /** The menu, in order. A new section needs a line here and a page at its address. */
 const SECTIONS = [
   { href: '/settings/recipes', name: 'Recipes' },
+  { href: '/settings/appearance', name: 'Appearance' },
   { href: '/settings/account', name: 'Account' },
   { href: '/settings/users', name: 'Users', adminOnly: true },
 ];
