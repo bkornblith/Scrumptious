@@ -43,7 +43,7 @@ Scrumptious is a recipe app for people who like to cook. Paste a link, or add a 
 
 ### Make it yours
 
-- **Pick a theme.** Panels is clean and simple. Notebook looks like typed recipes in an old ring binder: tips are handwritten, and changing the servings crosses out the typed amounts and writes in the new ones. Sketchbook is a worn, stained page in a ring binder, typed, with pink marker behind the titles, and it draws the food in your pictures by hand, in ink and colored pencil. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
+- **Pick a theme.** Panels is clean and simple. Notebook looks like typed recipes in an old ring binder: tips are handwritten, and changing the servings crosses out the typed amounts and writes in the new ones. Sketchbook is a loose pile of worn, coffee-stained, hole-punched sheets, typed, with pink marker behind the titles, and it draws the food in your pictures by hand, in ink and colored pencil. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
 
 ### Share the app
 
