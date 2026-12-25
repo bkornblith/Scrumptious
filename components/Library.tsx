@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from '@/lib/client/api';
 import { loadCooks, pruneCook, storeCooks, type Cook, type Cooks } from '@/lib/client/cooking';
+import { keepLast, lastSettings, wearTheme } from '@/lib/client/settings';
 import { hostOf } from '@/lib/format';
 import type { Recipe, RecipeInput, RecipeSummary, Settings } from '@/lib/types';
 
@@ -44,8 +45,6 @@ export function useLibrary(): Library {
   return library;
 }
 
-const SETTINGS = 'scrumptious.settings';
-
 const summary = (r: Recipe): RecipeSummary => ({
   id: r.id, title: r.title, category: r.category, minutes: r.minutes, source: r.source, link: r.link,
   ingredients: r.ingredients.map((i) => i.name), stepCount: r.steps.length,
@@ -62,7 +61,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [cooks, setCooks] = useState<Cooks>({});
   const [now, setNow] = useState(0);
   const [toast, setToast] = useState('');
-  const [settings, showSettings] = useState<Settings>({ measurements: 'american', pictures: false });
+  const [settings, showSettings] = useState<Settings>({ measurements: 'american', pictures: false, theme: 'panels' });
   const busy = useRef(false);
 
   const reload = useCallback(() => {
@@ -74,19 +73,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   // The last known settings show at once, then the saved ones, which every device shares.
   const keepSettings = useCallback((next: Settings) => {
     showSettings(next);
-    try {
-      localStorage.setItem(SETTINGS, JSON.stringify(next));
-    } catch {
-      // Private windows can refuse storage.
-    }
+    keepLast(next);
+    wearTheme(next.theme);
   }, []);
   useEffect(() => {
-    try {
-      const last = JSON.parse(localStorage.getItem(SETTINGS) ?? 'null') as Settings | null;
-      if (last?.measurements) showSettings(last);
-    } catch {
-      // Nothing usable was kept.
-    }
+    const last = lastSettings();
+    if (last?.measurements) keepSettings({ measurements: last.measurements, pictures: last.pictures === true, theme: last.theme ?? 'panels' });
     api.settings().then(keepSettings, () => {}); // The last known ones will do.
   }, [keepSettings]);
   const setSettings = useCallback((next: Settings) => {

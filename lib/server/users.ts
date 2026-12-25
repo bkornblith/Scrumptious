@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import type { UserSummary } from '../types';
 import { UserError } from './errors';
 import { RecipeBook } from './recipes';
+import { cleanSettings, saveSettings } from './settings';
 import { storage, updateJson, within, type Storage } from './storage';
 
 export type User = { id: string; name: string; admin: boolean };
@@ -63,6 +64,7 @@ export async function addUser(nameSent: unknown, password: unknown): Promise<Use
     if ([ADMIN, ...all].some((u) => sameName(u.name, name))) throw new UserError(`There is already a user called ${name}.`, 409);
     return [...all, user];
   });
+  await saveSettings(storeFor({ id: user.id, admin: false }), cleanSettings({}));
   return { id: user.id, name, admin: false, recipes: 0 };
 }
 
