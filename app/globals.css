@@ -193,7 +193,7 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .mini.notebook .mn { font: 14px/16px 'Cedarville Cursive', cursive; color: #4a4640; }
 .mini.sketchbook { padding: 0 12px 0 54px; color: #2f2a28; font: 12px/16px 'Typewriter', 'Courier Prime', monospace; background: linear-gradient(transparent 12px, rgb(150 128 108 / .34) 12px, rgb(150 128 108 / .34) 13px, transparent 13px) 0 0 / 100% 16px, url('./themes/sketchbook/paper.jpg') -520px -400px / 700px; }
 .mini.sketchbook::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 52px; background: url('./themes/sketchbook/ring.webp') 0 -28px / 52px 100px repeat-y, linear-gradient(90deg, #a5a2a3, #f4f2ee 3px, #9a9798 7px, #77747a 9px, #e2c4c0 9px, #cfa9a6 16px, transparent 16px); }
-.mini.sketchbook .mt { width: max-content; margin: 12px 0 4px -8px; padding: 0 14px 0 8px; font: 28px/32px 'Covered By Your Grace', cursive; background: url('./themes/sketchbook/marker.webp') 0 14px / 100% 14px no-repeat; }
+.mini.sketchbook .mt { width: max-content; margin: 12px 0 4px -8px; padding: 0 14px 0 8px; font: 700 18px/32px 'Typewriter', 'Courier Prime', monospace; background: url('./themes/sketchbook/marker.webp') 0 14px / 100% 14px no-repeat; }
 .mini.sketchbook .ms { padding: 16px 0 0; }
 .mini.sketchbook .mn { color: #7a3550; }
 /* Side by side is too narrow on a phone. */
