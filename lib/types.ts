@@ -38,6 +38,25 @@ export type Step = {
   picture: string;
 };
 
+/** Something on the grocery list: an ingredient as its recipe has it, or something typed in. */
+export type GroceryItem = Omit<Ingredient, 'section'> & {
+  id: string;
+  /** The recipe it is for. Missing for something typed in. */
+  recipe?: string;
+  /** How much of the recipe is being made: 2 is twice as much. */
+  scale: number;
+  done: boolean;
+};
+
+/** A change to the list and not the whole of it, so two phones can use one list at the same time. */
+export type GroceryChange = {
+  /** Adds these, or replaces those already there. */
+  put?: GroceryItem[];
+  remove?: string[];
+  /** Checks things off, or back on, by id. */
+  done?: Record<string, boolean>;
+};
+
 export type NoteKind = 'tip' | 'ahead' | 'storage';
 
 /** Something worth knowing that isn't a step: a tip, how far ahead it can be made, or how to keep it. */

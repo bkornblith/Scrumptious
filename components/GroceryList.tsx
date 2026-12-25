@@ -1,0 +1,68 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { APP_NAME } from '@/lib/format';
+import { AISLES, groceryLines } from '@/lib/groceries';
+import { Brand } from './Brand';
+import { useLibrary } from './Library';
+import { Tabs } from './Tabs';
+
+export function GroceryList() {
+  const { groceries: { items, error, reload, change }, settings } = useLibrary();
+  const [own, setOwn] = useState('');
+  const lines = useMemo(() => groceryLines(items ?? [], settings.measurements), [items, settings.measurements]);
+  const left = lines.filter((l) => !l.done).length;
+  useEffect(() => {
+    document.title = `Grocery list · ${APP_NAME}`;
+  }, []);
+
+  return (
+    <main className="page full">
+      <header className="top only-tabs">
+        <Brand />
+        <Tabs at="groceries" />
+      </header>
+      <div className="groceries">
+        <h1 className="hidden">Grocery list</h1>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const name = own.trim();
+            if (name) change({ put: [{ id: crypto.randomUUID(), amount: null, unit: '', name, scale: 1, done: false }] });
+            setOwn('');
+          }}
+        >
+          <label htmlFor="own" className="hidden">Add something else</label>
+          <input id="own" className="field" type="text" autoComplete="off" enterKeyHint="done" maxLength={200} placeholder="Add something else" value={own} onChange={(e) => setOwn(e.target.value)} />
+          <button className="action">Add</button>
+        </form>
+        {!items && error && <div className="blank" role="alert">{error} <button className="action" onClick={reload}>Try again</button></div>}
+        {items && (
+          <div className="groceries-status">
+            <span role="status">{left ? `${left} to buy` : lines.length ? 'You have everything' : 'Nothing to buy yet. Open a recipe and tap what you need.'}</span>
+            {left < lines.length && <button className="action" onClick={() => change({ remove: lines.filter((l) => l.done).flatMap((l) => l.ids) })}>Done Shopping</button>}
+          </div>
+        )}
+        {AISLES.map((aisle) => {
+          const here = lines.filter((l) => l.aisle === aisle);
+          return here.length > 0 && (
+            <section key={aisle} aria-label={aisle}>
+              <h2>{aisle}</h2>
+              <div className="grocery-items">
+                {here.map((l) => (
+                  <button key={l.key} className="grocery" aria-pressed={l.done} onClick={() => change({ done: Object.fromEntries(l.ids.map((id) => [id, !l.done])) })}>
+                    <span className="box">
+                      <svg aria-hidden="true" width="12" height="10" viewBox="0 0 10 8" fill="none" stroke="#fff" strokeWidth="1.8"><path d="M1 4l3 3 5-6" /></svg>
+                    </span>
+                    <span className="grocery-name">{l.name}</span>{' '}
+                    <span className="grocery-amount">{l.amount}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </main>
+  );
+}

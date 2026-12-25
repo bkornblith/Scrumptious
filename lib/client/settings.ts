@@ -2,7 +2,7 @@ import type { Settings, Theme } from '../types';
 
 const KEPT = 'scrumptious.settings';
 /** What phones color around the page. */
-const AROUND: Record<Theme, string> = { panels: '#e9eff7', notebook: '#1b1a19', sketchbook: '#e2c4c0' };
+export const AROUND: Record<Theme, string> = { panels: '#e9eff7', notebook: '#1b1a19', sketchbook: '#e2c4c0' };
 
 /** The settings this browser last had, if any. */
 export function lastSettings(): Partial<Settings> | null {
@@ -27,4 +27,4 @@ export function wearTheme(theme: Theme): void {
 }
 
 /** Runs before anything is drawn, so a page never shows in one theme and then changes to another. */
-export const FIRST_THEME = `try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('${KEPT}')).theme??'panels'}catch{}`;
+export const FIRST_THEME = `try{const t=JSON.parse(localStorage.getItem('${KEPT}')).theme??'panels';document.documentElement.dataset.theme=t;document.querySelector('meta[name="theme-color"]').content=${JSON.stringify(AROUND)}[t]}catch{}`;

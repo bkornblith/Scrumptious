@@ -1,11 +1,14 @@
-import type { ImportUpdate, Recipe, RecipeInput, RecipeSummary, Settings, UserSummary } from '../types';
+import type { GroceryChange, GroceryItem, ImportUpdate, Recipe, RecipeInput, RecipeSummary, Settings, UserSummary } from '../types';
+
+/** The request never got an answer, so it is worth sending again. */
+export class Unreachable extends Error {}
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, init);
   } catch {
-    throw new Error('Can’t reach the server. Check your connection.');
+    throw new Unreachable('Can’t reach the server. Check your connection.');
   }
   if (response.status === 401) {
     window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
@@ -61,6 +64,8 @@ export const api = {
   remove: (id: string) => call<void>(`/api/recipes/${id}`, { method: 'DELETE' }),
   settings: () => call<Settings>('/api/settings'),
   saveSettings: (settings: Settings) => call<Settings>('/api/settings', send('PUT', settings)),
+  groceries: () => call<GroceryItem[]>('/api/groceries'),
+  changeGroceries: (change: GroceryChange) => call<GroceryItem[]>('/api/groceries', send('PATCH', change)),
   changePassword: (current: string, next: string) => call<void>('/api/account/password', send('PUT', { current, next })),
   signOut: () => call<void>('/api/logout', { method: 'POST' }),
   users: () => call<UserSummary[]>('/api/users'),
