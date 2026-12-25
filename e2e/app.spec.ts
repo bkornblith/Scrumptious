@@ -247,6 +247,39 @@ test.describe('signed in', () => {
     }
   });
 
+  test('splits a long page into sheets in Sketchbook, and cuts nothing in two @phone', async ({ page }) => {
+    await page.request.put('/api/settings', { data: { theme: 'sketchbook' } });
+    const response = await add(page, {
+      title: 'Very long one', category: '', minutes: 0, serves: 2, source: '', link: '', picture: '',
+      ingredients: Array.from({ length: 30 }, (_, i) => ({ amount: i + 1, unit: 'cup', name: `rice number ${i + 1}`, section: i < 15 ? 'First' : 'Second' })),
+      steps: Array.from({ length: 30 }, (_, i) => ({ key: i + 1, text: `Stir the rice and onion into the pot, round ${i + 1}`, minutes: 0, handsOff: false, starts: 'after', picture: '' })),
+      notes: [{ kind: 'storage', text: 'Two days in the fridge', after: 30 }],
+    });
+    const { id } = (await response.json()) as { id: string };
+    await page.goto(`/recipes/${id}`);
+    const sheets = page.locator('.sheet');
+    const cut = () => page.evaluate(() => {
+      const sheets = [...document.querySelectorAll('.sheet')].map((s) => s.getBoundingClientRect());
+      return [...document.querySelectorAll('.ingredient, .step, .part h2, .notes p')]
+        .map((el) => el.getBoundingClientRect())
+        .filter((box) => !sheets.some((s) => box.top >= s.top && box.bottom <= s.bottom)).length;
+    });
+    await expect(page.locator('.step')).toHaveCount(30);
+    await expect.poll(() => sheets.count()).toBeGreaterThan(1);
+    expect(await cut()).toBe(0);
+    await page.getByRole('button', { name: 'Start cooking' }).click();
+    await expect(page.locator('.cook')).toHaveCount(30);
+    expect(await cut()).toBe(0);
+    // Typing would be a mess if lines jumped between sheets.
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
+    await expect(sheets).toHaveCount(0);
+    await page.request.put('/api/settings', { data: { theme: 'panels' } });
+    await page.goto(`/recipes/${id}`);
+    await expect(page.locator('.step')).toHaveCount(30);
+    await expect(sheets).toHaveCount(0);
+  });
+
   test('imports a pasted link at once, showing progress, without duplicates', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.evaluate((text) => navigator.clipboard.writeText(text), `${SITE}/curry`);

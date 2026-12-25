@@ -43,7 +43,7 @@ Scrumptious is a recipe app for people who like to cook. Paste a link, or add a 
 
 ### Make it yours
 
-- **Pick a theme.** Panels is clean and simple. Notebook looks like typed recipes in an old ring binder: tips are handwritten, and changing the servings crosses out the typed amounts and writes in the new ones. Sketchbook is a loose pile of worn, coffee-stained, hole-punched sheets, typed, with pink marker behind the titles, and it draws the food in your pictures by hand, in ink and colored pencil. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
+- **Pick a theme.** Panels is clean and simple. Notebook looks like typed recipes in an old ring binder: tips are handwritten, and changing the servings crosses out the typed amounts and writes in the new ones. Sketchbook is a loose pile of worn, coffee-stained, hole-punched sheets, typed, with pink marker behind the titles, and it draws the food in your pictures by hand, in ink and colored pencil. A long page is split into separate sheets, never in the middle of a step or an ingredient. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
 
 ### Share the app
 
@@ -81,6 +81,7 @@ The code that does the most work:
 - `lib/amounts.ts` scales and converts amounts.
 - `lib/groceries.ts` adds up the grocery list and sorts it by aisle.
 - `app/themes/` has the looks of the Notebook and Sketchbook themes. `written.css` is what they share. They only restyle, so new screens work in them without changes, but check how they look.
+- `lib/client/sheets.ts` splits long pages into sheets in Sketchbook. `PIECES` lists what is never cut in two, so add anything new that can make a page long. `lib/sheets.ts` works out where each piece goes.
 - `lib/server/sketch.ts` has Cloudflare's image AI redraw photos by hand for people who use Sketchbook. It works ahead, after a recipe is saved or the recipe list is opened, so a recipe never waits for a drawing. It draws at most 30 pictures in 24 hours, so that importing always has enough of the free allowance. Until a picture is drawn, its photo is shown.
 
 Run the checks:

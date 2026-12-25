@@ -34,13 +34,36 @@
   .page::after { content: ''; position: absolute; z-index: -1; inset: 0; background: url('./sketchbook/mug.webp') var(--mug-x) var(--mug-y) / 220px no-repeat, var(--rule) 0 0 / 100% 32px, linear-gradient(rgb(190 100 110 / .35), rgb(190 100 110 / .35)) calc(var(--rings) - var(--margin)) 0 / 1px 100% no-repeat, url('./sketchbook/paper.jpg') var(--spot-x) var(--spot-y) / 1400px; border: 0 solid transparent; border-image: url('./sketchbook/sheet-edge.webp') 160 / 80px round; -webkit-mask-box-image: url('./sketchbook/sheet-mask.webp') 160 fill / 80px round; }
   /* Three punched holes: near the top, in the middle and near the bottom. */
   .page::before { content: ''; position: absolute; inset: 0 auto 0 var(--hole-x); width: var(--hole); background: url('./sketchbook/hole.webp') 0 100px / 100% auto no-repeat, url('./sketchbook/hole.webp') 0 50% / 100% auto no-repeat, url('./sketchbook/hole.webp') 0 calc(100% - 100px) / 100% auto no-repeat; pointer-events: none; }
-  .page:has(> .top) { --spot-x: -560px; --spot-y: -760px; }
-  .page:has(.groceries) { --spot-x: -900px; --spot-y: -250px; }
+  body:has(.page > .top) { --spot-x: -560px; --spot-y: -760px; }
+  body:has(.groceries) { --spot-x: -900px; --spot-y: -250px; }
   .editor { --spot-x: -300px; --spot-y: -1100px; }
-  .settings-page { --spot-x: -1010px; --spot-y: -1180px; margin-inline: auto; }
+  body:has(.settings-page) { --spot-x: -1010px; --spot-y: -1180px; }
+  .settings-page { margin-inline: auto; }
+
+  /* A long page is cut into sheets, which lie behind it (see lib/client/sheets.ts). Then the page has no paper of its own. */
+  .page[data-sheets] { border-image-source: none; }
+  .page[data-sheets]::before, .page[data-sheets]::after, body:has(.page[data-sheets])::before, body:has(.page[data-sheets])::after { content: none; }
+  .sheets { --pile: 100px; --pile-out: 20px; --torn: 80px; position: absolute; z-index: -1; top: 0; left: 0; height: calc(100vh - 68px); height: calc(100svh - 68px); pointer-events: none; }
+  .sheet, .sheet-shadow, .sheet-cut, .sheet-cut::after, .sheet-paper { position: absolute; inset: 0; border: 0 solid transparent; }
+  .sheet { --lean: -.9deg; }
+  .sheet::before, .sheet::after { content: ''; position: absolute; inset: 6px 0; border: 0 solid transparent; border-image: url('./sketchbook/sheet-loose.webp') 200 fill / var(--pile) / var(--pile-out) round; }
+  .sheet::before { z-index: -1; transform: translateX(-7px) rotate(var(--lean)); }
+  .sheet::after { z-index: -1; transform: translateX(6px) rotate(calc(var(--lean) * -.8)) scaleX(-1); filter: brightness(.95) sepia(.12); }
+  .sheet-shadow { transform: var(--turn, none); border-image: url('./sketchbook/sheet-shadow.webp') 200 / var(--pile) / var(--pile-out) round; }
+  .sheet-cut { -webkit-mask-box-image: url('./sketchbook/sheet-mask.webp') 160 fill / var(--torn) round; }
+  .sheet-cut::after { content: ''; border-image: url('./sketchbook/sheet-edge.webp') 160 / var(--torn) round; }
+  .sheet-paper { transform: var(--turn, none); background: url('./sketchbook/hole.webp') var(--hole-x) 100px / var(--hole) auto no-repeat, url('./sketchbook/hole.webp') var(--hole-x) 50% / var(--hole) auto no-repeat, url('./sketchbook/hole.webp') var(--hole-x) calc(100% - 100px) / var(--hole) auto no-repeat, var(--mug, linear-gradient(transparent, transparent)), var(--rule) 0 0 / 100% 32px, linear-gradient(rgb(190 100 110 / .35), rgb(190 100 110 / .35)) calc(var(--rings) - var(--margin)) 0 / 1px 100% no-repeat, url('./sketchbook/paper.jpg') var(--spot-x) var(--spot-y) / 1400px; }
+  /* Sheets next to each other are turned over differently and show another part of the paper, so no two look the same. */
+  .sheet:nth-child(4n + 1) { --mug: url('./sketchbook/mug.webp') var(--mug-x) var(--mug-y) / 220px no-repeat; }
+  .sheet:nth-child(4n + 2) { --turn: scaleX(-1); --lean: .8deg; --spot-x: -420px; --spot-y: -610px; }
+  .sheet:nth-child(4n + 3) { --turn: scaleY(-1); --lean: -.6deg; --spot-x: -900px; --spot-y: -200px; }
+  .sheet:nth-child(4n + 4) { --turn: rotate(180deg); --lean: 1deg; --spot-x: -150px; --spot-y: -1000px; }
+
   /* These stay in view while the page scrolls, so they need paper of their own. It starts below the torn edge. */
   .top, .editor > .bar { top: -16px; padding-top: 16px; border-top: 16px solid transparent; background: var(--rule) 0 -16px / 100% 32px, url('./sketchbook/paper.jpg') calc(var(--spot-x) - var(--rings)) calc(var(--spot-y) - 16px) / 1400px; background-clip: padding-box; }
   @supports (animation-timeline: scroll()) { .top, .editor > .bar { background-image: none; animation: sketchbook-bar linear both; animation-timeline: scroll(root); animation-range: 0 20px; } }
+  /* Between two sheets there is no paper behind them, so there they are a slip of their own, like the one at the bottom while cooking. */
+  @supports (animation-timeline: scroll()) { .page[data-sheets] > .top { margin-inline: -20px; padding-inline: 20px; animation-name: sketchbook-slip; } }
 
   /* Titles are typed twice over, with pink marker behind each line. */
   h1, #section-title { font: 700 var(--title-size)/64px var(--type); background: url('./sketchbook/marker.webp') 0 36px / 100% 22px no-repeat, url('./sketchbook/marker.webp') 0 100px / 100% 22px no-repeat, url('./sketchbook/marker.webp') 0 164px / 100% 22px no-repeat; }
@@ -74,7 +97,9 @@
     body:has(.page)::before, body:has(.page)::after { border-image-width: 70px; border-image-outset: 14px; }
     body:has(.page)::before { top: 18px; }
     body:has(.page)::after { bottom: 26px; }
-    .page:has(.recipe-head) { --mug-x: calc(100% + 70px); --mug-y: 210px; }
+    body:has(.recipe-head) { --mug-x: calc(100% + 70px); --mug-y: 210px; }
+    .sheets { --pile: 70px; --pile-out: 14px; --torn: 56px; height: calc(100vh - 46px); height: calc(100svh - 46px); }
+    .page[data-sheets] > .top { margin-inline: 0; padding-inline: 0; animation: none; }
     .top { top: 0; margin-top: 0; padding-top: 32px; border-top: 0; background: none; }
     h1 { padding: 0 20px; }
     #section-title { font-size: 28px; line-height: 64px; letter-spacing: 0; text-transform: none; background-position: 0 36px; }
@@ -83,3 +108,4 @@
 }
 /* Until the page scrolls, the page's own paper shows, with its browned edge. */
 @keyframes sketchbook-bar { from { background-image: none; } to { background-image: linear-gradient(transparent 25px, rgb(150 128 108 / .34) 25px, rgb(150 128 108 / .34) 26px, transparent 26px), url('./sketchbook/paper.jpg'); } }
+@keyframes sketchbook-slip { from { background: none; box-shadow: none; } to { background: #fbf4e4; box-shadow: 0 1px 2px rgb(90 40 50 / .35), 0 8px 22px rgb(90 40 50 / .22); } }
