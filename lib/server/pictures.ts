@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import sharp from 'sharp';
 import { UserError } from '@/lib/errors';
+import { loadSharp } from './sharp';
 import type { Storage } from './storage';
 
 // The largest picture on screen is 260 points wide, so this stays sharp on any
@@ -12,6 +12,7 @@ export const newPictureName = () => `${randomUUID()}.webp`;
 
 /** Shrinks a picture to a sensible size, stores it, and returns its name. A name that is taken keeps the picture it has. */
 export async function storePicture(store: Storage, data: Uint8Array, name = newPictureName()): Promise<string> {
+  const sharp = await loadSharp();
   let webp: Buffer;
   try {
     const image = sharp(data, { limitInputPixels: 60_000_000 });

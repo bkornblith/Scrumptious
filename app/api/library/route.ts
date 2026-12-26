@@ -7,9 +7,6 @@ import { drawPictures } from '@/lib/server/sketch';
 import { storeFor } from '@/lib/server/users';
 import { UPDATES_ITSELF, type LibraryAnswer } from '@/lib/types';
 
-// Pictures are drawn after the answer is sent.
-export const maxDuration = 60;
-
 /** One request for everything the app opens with, so it takes one trip and one look at who is asking. */
 export const GET = route(async (request, _, me) => {
   // Apps ask this whenever they come back on screen.

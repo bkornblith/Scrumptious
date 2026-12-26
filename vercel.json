@@ -1,4 +1,7 @@
 {
   "framework": "nextjs",
+  "functions": {
+    "app/api/**/route.ts": { "maxDuration": 60 }
+  },
   "ignoreCommand": "sh scripts/skip-preview.sh"
 }

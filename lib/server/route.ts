@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
-import { COOKIE, sessionToken, userFor } from './auth';
+import { sessionToken, userFor } from './auth';
+import { COOKIE } from '@/lib/cookie';
 import { UserError } from '@/lib/errors';
 import type { User } from './users';
 
