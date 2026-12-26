@@ -599,41 +599,69 @@ test.describe('signed in', () => {
     await add(page, { ...base, title: 'Chili', category: 'Dinner', minutes: 60, source: 'Family' });
     await add(page, { ...base, title: 'Shakshuka', category: 'Breakfast', minutes: 35, source: 'Blog', ingredients: [{ amount: 4, unit: '', name: 'eggs, large' }] });
     await page.reload();
-    const names = () => page.locator('main a.row .col-title').allInnerTexts();
-    const list = page.locator('main a.row');
+    const names = () => page.locator('main .recipe a').allInnerTexts();
+    const list = page.locator('main .recipe');
     await expect(list).toHaveCount(3);
     expect(await names()).toEqual(['Chili', 'Pancakes', 'Shakshuka']);
     await page.getByRole('button', { name: 'Sort by time' }).click();
     await page.getByRole('button', { name: 'Sort by time' }).click();
     expect(await names()).toEqual(['Chili', 'Shakshuka', 'Pancakes']);
-    const category = page.getByRole('button', { name: 'Category', exact: true });
-    await category.click();
-    const menu = page.getByRole('group', { name: 'Category' });
-    await expect(menu.getByRole('button')).toHaveText(['Breakfast2', 'Dinner1']);
-    await menu.getByRole('button', { name: 'Breakfast' }).click();
-    await menu.getByRole('button', { name: 'Dinner' }).click();
-    await expect(page.getByText('Breakfast +1')).toBeVisible();
-    await menu.getByRole('button', { name: 'Dinner' }).click();
-    await page.keyboard.press('Escape');
-    await expect(menu).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Category: Breakfast' })).toBeFocused();
-
-    await page.getByRole('button', { name: 'Source', exact: true }).click();
-    // The other filters decide the counts, and the most used come first.
-    await expect(page.getByRole('group', { name: 'Source' }).getByRole('button')).toHaveText(['Blog1', 'Family1']);
-    await page.getByLabel('Search recipes').fill('egg');
-    await expect(page.getByRole('group', { name: 'Source' })).toHaveCount(0);
-    await expect(page.getByText('2 of 3')).toBeVisible();
-    await page.getByRole('button', { name: 'Time', exact: true }).click();
-    await page.getByRole('button', { name: '30 min or less' }).click();
+    const field = page.getByLabel('Search recipes');
+    const tag = (name: string) => page.getByRole('button', { name: `Remove filter ${name}` });
+    // The field finishes a category, and Enter makes it a tag.
+    await field.fill('bre');
+    await expect(page.locator('.guess')).toHaveText('akfastCategory');
+    await field.press('Enter');
+    await expect(tag('Breakfast')).toBeVisible();
+    await expect(field).toHaveValue('');
+    await expect(list).toHaveCount(2);
+    // The start of a time counts while it is typed. Only the filter is taken, not the other words.
+    await field.fill('egg 30');
     await expect(list).toHaveCount(1);
-    await list.click();
+    await field.press('Tab');
+    await expect(tag('30 min or less')).toBeVisible();
+    await expect(field).toHaveValue('egg ');
+    await expect(field).toBeFocused();
+    await field.fill('');
+    await field.press('Backspace');
+    await expect(tag('30 min or less')).toHaveCount(0);
+    await tag('Breakfast').click();
+    await expect(list).toHaveCount(3);
+
+    // Values in the list filter too, and a second click undoes it.
+    const family = list.filter({ hasText: 'Chili' }).getByRole('button', { name: 'Filter by Family' });
+    await family.click();
+    await expect(page).toHaveURL('/');
+    await expect(list).toHaveCount(2);
+    await family.click();
+    await expect(list).toHaveCount(3);
+    await list.filter({ hasText: 'Shakshuka' }).getByRole('button', { name: 'Filter by Blog' }).click();
+    await tag('Blog').click();
+
+    await field.fill('egg');
+    await expect(page.getByText('2 of 3')).toBeVisible();
+    await list.filter({ hasText: 'Pancakes' }).getByRole('button', { name: 'Filter by 30 min or less' }).click();
+    await expect(list).toHaveCount(1);
+    // Anywhere else on the row opens the recipe.
+    await list.click({ position: { x: 300, y: 20 } });
     await expect(page.getByRole('heading', { name: 'Pancakes' })).toBeVisible();
     await page.getByRole('link', { name: 'All recipes' }).click();
     await expect(list).toHaveCount(1);
     await expect(page.getByLabel('Search recipes')).toHaveValue('egg');
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(list).toHaveCount(3);
+  });
+
+  test('takes a filter with a tap @phone', async ({ page }) => {
+    for (const [title, category] of [['Minestrone', 'Soup'], ['Chili', 'Dinner']]) await add(page, { title, category, minutes: 45, source: 'Family', ingredients: [], steps: [] });
+    await page.reload();
+    const field = page.getByLabel('Search recipes');
+    await field.fill('so');
+    await page.locator('.guess').click();
+    await expect(page.getByRole('button', { name: 'Remove filter Soup' })).toBeVisible();
+    await expect(page.locator('main .recipe')).toHaveCount(1);
+    await expect(field).toHaveValue('');
+    await expect(field).toBeFocused();
   });
 
   test('shows American measurements until the setting says otherwise @phone', async ({ page }) => {
@@ -781,15 +809,26 @@ test.describe('signed in', () => {
     await tabs.getByRole('link', { name: 'Recipes' }).click();
     await expect(page.getByRole('link', { name: 'Chili' })).toBeVisible();
     await expect(page.getByLabel('Search recipes')).toBeVisible();
-    // The switch and the table are in the same place on both.
+    // The switch, the field, the add button and the table are in the same place on both.
     const places = async () => {
       const [bar, table] = [(await tabs.boundingBox())!, (await page.locator('.row.headings').boundingBox())!];
-      return { bar, left: table.x, width: table.width };
+      const add = (await page.getByRole('button', { name: /^Add (recipe|grocery)$/ }).boundingBox())!;
+      const field = (await page.locator('.top .field').boundingBox())!;
+      return { bar, add, field, table: { x: table.x, y: table.y, width: table.width } };
     };
     const onRecipes = await places();
     await tabs.getByRole('link', { name: /Grocery list/ }).click();
     await expect(page.getByRole('button', { name: /^rice/ })).toBeVisible();
     expect(await places()).toEqual(onRecipes);
+    await page.request.put('/api/settings', { data: { theme: 'sketchbook' } });
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'sketchbook');
+    await expect(page.getByRole('button', { name: /^rice/ })).toBeVisible();
+    const drawn = await places();
+    await tabs.getByRole('link', { name: 'Recipes' }).click();
+    await expect(page.getByLabel('Search recipes')).toBeVisible();
+    await expect(page.locator('main .recipe').first()).toBeVisible();
+    expect(await places()).toEqual(drawn);
   });
 
   test('gives each user their own recipes, which go when the user is deleted @phone', async ({ page, playwright, baseURL }) => {

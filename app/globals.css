@@ -66,20 +66,29 @@ a.action, label.action { display: inline-flex; align-items: center; }
 /* Main page */
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; }
 /* Stays in view, reaching both edges so rows pass cleanly beneath it. */
-.top { position: sticky; top: 0; z-index: 1; margin: -14px calc(-1 * var(--gutter)) 0; padding: 14px var(--gutter); background: var(--ground); display: flex; align-items: center; gap: 10px; }
-.top .brand { padding-right: 8px; }
+.top { position: sticky; top: 0; z-index: 1; margin: -14px calc(-1 * var(--gutter)) 0; padding: 14px var(--gutter); background: var(--ground); display: flex; align-items: flex-start; gap: 10px; }
+.top .brand { min-height: var(--control); padding-right: 8px; }
 .top .action { flex: none; padding: 0 6px; }
 .settings-link { margin-right: -6px; }
 .find { flex: 1 1 260px; }
-.filter-button { height: var(--control); }
-.filters { display: flex; gap: 8px; }
-.filter { position: relative; }
-.filter-button { width: 100%; max-width: 230px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--corner); background: #fff; display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; }
-.filter-button span { overflow: hidden; text-overflow: ellipsis; }
-.filter-button svg { flex: none; }
-.filter-button.on { border-color: #8fb4e3; background: var(--selected); color: #0f4a99; font-weight: 600; }
+.search { height: auto; min-height: var(--control); padding: 3px 4px 3px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.search:focus-within { outline: 2px solid var(--act); outline-offset: 1px; }
+.tag { max-width: 100%; height: calc(var(--control) - 10px); padding: 0 10px; border-radius: 5px; background: var(--selected); color: #0f4a99; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+.tag:hover { background: #bdd4f0; }
+.tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag svg { flex: none; }
+/* The rest of a filter's name follows what is typed, behind the text cursor. */
+.typing { flex: 1 1 130px; height: calc(var(--control) - 8px); position: relative; display: flex; align-items: center; white-space: pre; overflow: hidden; }
+.typed { flex: none; visibility: hidden; }
+.typing input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; outline: 0; }
+.typing input::placeholder { text-overflow: ellipsis; }
+.typing input:placeholder-shown { text-overflow: ellipsis; }
+.guess { position: relative; flex: none; height: 100%; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+.guess-kind { padding: 0 8px; border-radius: 5px; background: var(--selected); color: #0f4a99; font-size: 13px; font-weight: 500; line-height: 24px; }
 /* Every way to add a recipe */
 .add { flex: none; position: relative; }
+.add-label { display: grid; justify-items: center; }
+.add-label::after { content: 'Add grocery'; height: 0; overflow: hidden; visibility: hidden; }
 .add .menu { width: 260px; }
 .add-link { padding: 4px; display: flex; flex-direction: column; gap: 10px; }
 .add-link .labelled { flex: none; }
@@ -117,9 +126,6 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .choice { width: 100%; min-height: var(--control); padding: 4px 10px; border-radius: var(--corner); color: var(--text); display: flex; align-items: center; gap: 10px; }
 .choice:is(button, a, .file):hover { color: var(--text); background: var(--hover); }
 .choice:focus-visible { outline-offset: -2px; }
-.choice-label { flex: 1; overflow-wrap: anywhere; }
-.tick { flex: 0 0 16px; height: 16px; border: 1px solid var(--edge); border-radius: 4px; display: flex; align-items: center; justify-content: center; }
-.choice[aria-pressed='true'] .tick { border-color: var(--act); background: var(--act); }
 .cooking { margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
 .cooking a { min-height: var(--control); padding: 6px 16px; border: 1px solid var(--line); border-radius: var(--panel-corner); background: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text); }
 .cooking a:hover { background: var(--hover); }
@@ -137,6 +143,14 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .row.headings { border-width: 1px; border-radius: 10px 10px 0 0; background: var(--head); font-size: 13px; color: var(--muted); }
 .row.headings button { min-height: var(--control); }
 .row.headings .col-title { padding: 0; display: flex; align-items: center; gap: 14px; }
+.row.recipe { position: relative; }
+.recipe .col-title a { color: inherit; }
+/* The whole row opens the recipe, except the values you can filter by. */
+.recipe .col-title a::after { content: ''; position: absolute; inset: 0; }
+.recipe .col-title a:focus-visible { outline: 0; }
+.recipe .col-title a:focus-visible::after { outline: 2px solid var(--act); outline-offset: -2px; }
+.recipe button { position: relative; max-width: 100%; padding: 6px 0; }
+.recipe button:hover { color: var(--act); text-decoration: underline; text-underline-offset: 3px; }
 .row.import { width: 100%; margin-bottom: 14px; border-width: 1px; border-radius: var(--panel-corner); display: block; color: var(--act); font-weight: 500; }
 .row.none { min-height: 64px; display: flex; color: var(--muted); }
 .row.none:hover { background: #fff; }
@@ -155,8 +169,6 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .tab-count { font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* Grocery list: the same table as the recipes, with its columns in the same places. */
-.own { display: flex; gap: 10px; }
-.own .field { flex: 1; }
 .groceries .grocery-for { grid-column: 3 / -1; }
 .groceries section:not(:last-child) .row { border-radius: 0; }
 .aisle { margin: 0; background: var(--head); }
@@ -452,20 +464,16 @@ button.ingredient:focus-visible { outline-offset: -2px; }
 .login label { font-size: 13px; color: var(--muted); }
 .login .primary { margin-top: 6px; }
 
-/* The search and filters take a second row where they don't fit beside the switch. */
-@media (min-width: 820px) and (max-width: 1499px) {
+/* The search takes a second row where it doesn't fit beside the switch. */
+@media (min-width: 820px) and (max-width: 1199px) {
   .top { flex-wrap: wrap; }
   .top .tabs { margin-right: auto; }
-  .top .brand { flex: none; }
-  .find { order: 1; flex: 1 1 calc(100% - 424px); }
-  .filters { order: 1; flex: 0 1 400px; justify-content: flex-end; }
-  .own { flex-basis: 100%; }
+  .find { order: 1; flex-basis: 100%; }
 }
 @media (max-width: 819px) {
   :root { --control: 44px; }
   .columns, .editor .columns { grid-template: auto 1fr / minmax(0, 1fr); }
   .recipe-head { gap: 14px; }
-  /* Filters get a row of their own, and a menu opens across it. */
   .top { position: relative; flex-wrap: wrap; padding-bottom: 12px; }
   .top .brand { display: none; }
   .top .tabs { order: -2; flex: 1 1 calc(100% - 60px); }
@@ -473,10 +481,6 @@ button.ingredient:focus-visible { outline-offset: -2px; }
   .top:has(.working) .tabs { flex-basis: calc(100% - 100px); }
   .working-words { display: none; }
   .find { flex: 1 1 120px; }
-  .filters { order: 1; flex: 1 1 100%; position: relative; }
-  .filter { position: static; flex: 1 1 0; }
-  .filter-button { max-width: none; }
-  .filter .menu { left: 0; width: auto; }
   .row { padding: 7px 14px; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
   .row.headings { padding-block: 0; }
   .col-title { padding: 0; }

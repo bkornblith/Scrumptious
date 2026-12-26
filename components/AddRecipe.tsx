@@ -6,12 +6,15 @@ import { useLibrary } from './Library';
 import { Link } from './Link';
 import { useMenu } from './useMenu';
 
+/** The words on the add button. It is as wide for a recipe as for a grocery, so nothing moves when you switch. */
+export const AddLabel = ({ children }: { children: string }) => <span className="add-label">{children}</span>;
+
 /** Every way to add a recipe, behind one button. */
 export function AddRecipe() {
   const { open, setOpen, box, button, onKeyDown } = useMenu();
   return (
     <div className="add" ref={box} onKeyDown={onKeyDown}>
-      <button ref={button} className="primary" aria-expanded={open} onClick={() => setOpen(!open)}>Add recipe</button>
+      <button ref={button} className="primary" aria-expanded={open} onClick={() => setOpen(!open)}><AddLabel>Add recipe</AddLabel></button>
       {open && <div className="menu" role="group" aria-label="Add recipe"><WaysToAdd onDone={() => setOpen(false)} /></div>}
     </div>
   );
