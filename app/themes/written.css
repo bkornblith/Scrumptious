@@ -68,8 +68,7 @@
   /* Grocery list */
   .grocery { align-items: start; }
   .heading { text-decoration: underline; text-underline-offset: 5px; }
-  .headings :is(.grocery-amount, .grocery-for) { text-decoration: underline; text-underline-offset: 5px; }
-  .grocery-for { font-size: 17px; }
+  .headings .grocery-amount { text-decoration: underline; text-underline-offset: 5px; }
   .aisle { display: block; margin: 32px 0 0; }
   .box { margin-top: 7px; border-radius: 4px; }
   [data-holding]::after { right: 0; border-radius: 3px; font-weight: 400; }

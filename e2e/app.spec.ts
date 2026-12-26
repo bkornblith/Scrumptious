@@ -780,8 +780,8 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Add all to list' }).click();
     await page.getByRole('link', { name: 'See list' }).click();
     await expect(page).toHaveTitle('Grocery list · Scrumptious');
-    await expect(page.getByRole('region', { name: 'Produce' }).getByRole('button')).toHaveText(['onion 4 Curry, Chili']);
-    await expect(page.getByRole('region', { name: 'Pantry' }).getByRole('button')).toHaveText(['rice 2 cups Curry']);
+    await expect(page.getByRole('region', { name: 'Produce' }).getByRole('button')).toHaveText(['onion 4']);
+    await expect(page.getByRole('region', { name: 'Pantry' }).getByRole('button')).toHaveText(['rice 2 cups']);
     await page.getByRole('link', { name: 'Chili' }).click();
     await expect(page.getByRole('heading', { name: 'Chili' })).toBeVisible();
     await page.getByRole('link', { name: 'See list' }).click();

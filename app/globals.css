@@ -169,7 +169,7 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .tab-count { font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* Grocery list: the same table as the recipes, with its columns in the same places. */
-.groceries .grocery-for { grid-column: 3 / -1; }
+.groceries .grocery-amount { grid-column: 2 / -1; }
 .groceries section:not(:last-child) .row { border-radius: 0; }
 .aisle { margin: 0; background: var(--head); }
 .aisle:hover { background: var(--head); }
@@ -180,7 +180,6 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .box svg { visibility: hidden; }
 .grocery-name { flex: 1; overflow-wrap: anywhere; }
 .grocery-amount { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.grocery-for { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .grocery[aria-pressed='true'] { color: var(--muted); }
 .grocery[aria-pressed='true'] .box { background: var(--done); border-color: var(--done); }
 .grocery[aria-pressed='true'] svg { visibility: visible; }
@@ -499,7 +498,7 @@ button.ingredient:focus-visible { outline-offset: -2px; }
   .col-category, .headings .col-source { display: none; }
   .col-source { grid-area: 2 / 1; }
   .col-minutes { grid-area: 1 / 2 / span 2; }
-  .headings .grocery-amount, .groceries .grocery-for { display: none; }
+  .headings .grocery-amount { display: none; }
   .grocery-amount { max-width: 40vw; text-align: right; }
   /* The menu is a page of its own, and so is each section. */
   .settings-columns { display: block; }

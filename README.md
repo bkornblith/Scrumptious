@@ -43,7 +43,7 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 ### Shop for them
 
 - **Make a grocery list.** Tap any ingredient in a recipe to add it, or add the whole recipe at once. The amounts follow the servings you choose.
-- **Buy each thing once.** The list is sorted by aisle, and when two recipes need onions, you see one line with the total. On a computer, each line also says which recipes it is for.
+- **Buy each thing once.** The list is sorted by aisle, and when two recipes need onions, you see one line with the total.
 - **Check things off as you shop.** This keeps working when the signal drops, and saves once you're back online.
 - **Hold to remove.** Press and hold a line until it is red, then let go to take it off. Keep holding, and the red spreads until the whole list is empty.
 - **Add anything else.** Type in paper towels, or whatever else you need.

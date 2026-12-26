@@ -16,7 +16,6 @@ describe('what to buy', () => {
   it('adds up the same thing from several recipes', () => {
     const a = recipe('a', [i(1, '', 'onion, diced'), i(3, 'clove', 'garlic, minced'), i(2, 'tbsp', 'butter, melted'), i(1, 'cup', 'milk'), i(null, '', 'salt')]);
     const b = recipe('b', [i(2, '', 'Onions'), i(4, 'clove', 'garlic'), i(0.5, 'cup', 'butter'), i(0.5, 'cup', 'milk'), i(1, 'tsp', 'salt')]);
-    expect(groceryLines([...all(a), ...all(b)], 'american')[0].recipes).toEqual(['a', 'b']);
     expect(shown([...all(a), ...all(b)])).toEqual(['onion: 3', 'garlic: 7 cloves', 'butter: ⅔ cup', 'milk: 1½ cups', 'salt: 1 tsp']);
   });
 
