@@ -4,7 +4,7 @@ import type { Theme } from '@/lib/types';
 import { useLibrary } from './Library';
 
 const THEMES: { value: Theme; label: string; about: string }[] = [
-  { value: 'panels', label: 'Panels', about: 'White panels on pale blue' },
+  { value: 'panels', label: 'Panels', about: 'White panels on pale blue, and dark when your device is' },
   { value: 'sketchbook', label: 'Sketchbook', about: 'Worn, hole-punched sheets, with pictures as pencil sketches' },
 ];
 

@@ -51,7 +51,7 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 
 ### Make it yours
 
-- **Pick a theme.** Panels is clean and simple. Sketchbook is a loose pile of worn, coffee-stained, hole-punched sheets, typed, with pink marker behind the titles, and it draws the food in your pictures, and the pot and grocery bag you see on empty lists, by hand, in ink and colored pencil. Changing the servings crosses out the typed amounts and adds the new ones beside them. A long page is split into separate sheets, never in the middle of a step or an ingredient. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
+- **Pick a theme.** Panels is clean and simple. It turns dark when your phone or computer does, and light again with it. Sketchbook is a loose pile of worn, coffee-stained, hole-punched sheets, typed, with pink marker behind the titles, and it draws the food in your pictures, and the pot and grocery bag you see on empty lists, by hand, in ink and colored pencil. Changing the servings crosses out the typed amounts and adds the new ones beside them. A long page is split into separate sheets, never in the middle of a step or an ingredient. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
 
 ### Share the app
 
@@ -95,6 +95,7 @@ The code that does the most work:
 - `components/useHold.ts` is press and hold to delete, on both lists.
 - `lib/amounts.ts` scales and converts amounts.
 - `lib/groceries.ts` adds up the grocery list and sorts it by aisle.
+- `app/globals.css` starts with every color of the Panels theme, once for light and once for dark. Use those names, never a color itself, so new screens work in both.
 - `app/themes/` has the look of the Sketchbook theme. `written.css` is the ruled page and `sketchbook.css` is the paper, type and colors on it. They only restyle, so new screens work without changes, but check how they look.
 - `lib/client/sheets.ts` splits long pages into sheets in Sketchbook. `PIECES` lists what is never cut in two, so add anything new that can make a page long. `lib/sheets.ts` works out where each piece goes.
 - `lib/server/sketch.ts` has Cloudflare's image AI redraw photos by hand for people who use Sketchbook. It works ahead, after a recipe is saved or the recipe list is opened, so a recipe never waits for a drawing. It draws at most 30 pictures in 24 hours, so that importing always has enough of the free allowance. Until a picture is drawn, its photo is shown.

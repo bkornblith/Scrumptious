@@ -7,7 +7,7 @@
 
 [data-theme='sketchbook'] {
   --text: #2f2a28; --muted: #6a5b52; --ground: #f3ead5; --head: transparent; --line: #d9c3b8; --edge: #a08c80;
-  --hover: transparent; --selected: #f3d5da; --act: #a3215a; --timer: #944800; --done: #3a6a2f; --error: #b3261e;
+  --hover: transparent; --selected: #f3d5da; --act: #a3215a; --timer: #944800; --done: #3a6a2f; --error: #b3261e; --button: #a3215a;
   --type: 'Typewriter', 'Courier Prime', 'Courier New', Courier, monospace;
   --hand: var(--type);
   --title-size: 36px;
