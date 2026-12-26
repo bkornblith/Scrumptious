@@ -38,6 +38,12 @@ export function route<P = Record<string, never>>(handler: Handler<P>) {
   };
 }
 
+/**
+ * Moves an app from before versions updated themselves to the live one. It takes this answer to mean that it is signed
+ * out, and loads the sign-in page, which sends it back as the live version. It keeps unsent changes and cooking progress.
+ */
+export const moveOldApp = () => Response.json({ error: 'There is a newer version. Please open the app again.' }, { status: 401 });
+
 /** The same, for what only the admin may do. */
 export const adminRoute = <P = Record<string, never>>(handler: Handler<P>) =>
   route<P>(async (request, params, user) => {
