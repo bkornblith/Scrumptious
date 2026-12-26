@@ -16,8 +16,9 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 
 - **Import from a link.** Tap Add recipe and paste a recipe's address and Scrumptious saves its ingredients, steps, times and pictures, with a link back to the original.
 - **Import from photos.** Add one or more photos of cookbook pages or recipe cards, or drag them onto the list on a computer. One photo can hold several recipes, and one recipe can run over several photos. You get one list of everything found, answer a question where an amount is hard to read, and save the ones you want together.
+- **See only ingredients in the ingredient list.** "1 large shallot (, minced)" becomes 1 large shallot, with "Minced" in small print under it. Other names, brands and remarks such as "to taste" are left out.
 - **Write your own.** Add a family recipe by hand, with a picture for the dish and for each step if you like.
-- **Change anything.** Edit or delete any recipe, including imported ones. Ingredients are typed the way you'd write them, such as "1½ cups flour", and you drag ingredients and steps into order. The original wording of an imported recipe's instructions is kept, so you can always check it.
+- **Change anything.** Edit or delete any recipe, including imported ones. Ingredients are typed the way you'd write them, such as "1½ cups flour", and you drag ingredients and steps into order. The original wording of an imported recipe's instructions, and of any ingredient that was shortened, is kept, so you can always check it.
 - **Carry on while it imports.** Look at other recipes, edit one or shop from your list. A small ring shows how far the import is, and you get a link to the new recipe when it's ready.
 
 ### Find them again
@@ -42,7 +43,7 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 
 ### Shop for them
 
-- **Make a grocery list.** Tap any ingredient in a recipe to add it, or add the whole recipe at once. The amounts follow the servings you choose.
+- **Make a grocery list.** Tap any ingredient in a recipe to add it, or add the whole recipe at once. The amounts follow the servings you choose, and prep such as "minced" stays in the recipe.
 - **Buy each thing once.** The list is sorted by aisle, and when two recipes need onions, you see one line with the total.
 - **Check things off as you shop.** This keeps working when the signal drops, and saves once you're back online.
 - **Hold to remove.** Press and hold a line until it is red, then let go to take it off. Keep holding, and the red spreads until the whole list is empty.
@@ -85,6 +86,7 @@ The code that does the most work:
 - `lib/client/store.ts` holds everything on screen. A change shows at once, waits on the device, and is sent in order. The server gives every saved recipe a new version, so a device only asks for the ones it doesn't have. `lib/client/device.ts` is the storage: raise its `VERSION` when the server starts reading saved recipes differently, so old copies are replaced.
 - `components/Screens.tsx` has every page of the app. Link with `components/Link.tsx` or `go()`, not with Next's own, so that changing pages never waits for the server. A new page also goes in `lib/pages.ts`.
 - `lib/server/import/` reads recipe pages: schema.org data first, then headings and lists. Rules sort the text into steps and notes. If `CLOUDFLARE_AI_TOKEN` is set, Workers AI labels the sentences the rules are unsure of. It usually answers in about a second and never rewrites them. The rules decide if it doesn't answer within 5 seconds.
+- `lib/ingredient.ts` splits an ingredient into its amount, name and prep. `lib/server/import/ingredients.ts` has the same AI say which remarks beside an ingredient the cook needs, when the rules don't know. Without an answer they are all kept. Its prompt goes with those rules, so change the two together.
 - The AI prompt in `label.ts` describes how `steps.ts` makes steps, so change the two together.
 - `lib/server/import/photos.ts` has two of Cloudflare's free models read each photo, and compares their amounts. `lib/photos.ts` puts the recipes of several photos together. A recipe from a photo goes through the same rules and AI as one from a link when it is saved. This needs `CLOUDFLARE_AI_TOKEN`.
 - `lib/plan.ts` works out which steps run at the same time.

@@ -98,6 +98,7 @@
   .put { flex-basis: 66px; font-size: 24px; line-height: 32px; }
   .put.on { font-size: 15px; }
   @media (hover: hover) { button.ingredient:hover { background: none; } button.ingredient:hover .ingredient-words { color: var(--act); } }
+  .prep { font-size: 15px; line-height: 32px; text-indent: 0; }
   .ingredient-section, .ingredient + .ingredient-section { padding: 0; border: 0; font-size: 17px; font-weight: 400; text-decoration: underline; text-underline-offset: 5px; }
   .ingredient + .ingredient-section { margin-top: 32px; }
   /* More or fewer servings: the typed amount is crossed out and the new one written in. */

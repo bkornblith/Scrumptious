@@ -23,9 +23,10 @@ const picture = (value: unknown) => (typeof value === 'string' && PICTURE_NAME.t
 export function cleanIngredient(i: Record<string, unknown>): Ingredient {
   const name = text(i.name, 500);
   const section = text(i.section, 80);
+  const prep = text(i.prep, 500);
   if (typeof i.amount === 'string') return name ? splitIngredient(`${text(i.amount, 80)} ${name}`) : { amount: null, unit: '', name };
   const unit = text(i.unit, 40);
-  return { ...quantity(i.amount, i.max), unit: unitOf(unit) ?? unit, name, ...(section && { section }) };
+  return { ...quantity(i.amount, i.max), unit: unitOf(unit) ?? unit, name, ...(prep && { prep }), ...(section && { section }) };
 }
 
 const NOTE_KINDS: NoteKind[] = ['tip', 'ahead', 'storage'];
@@ -66,7 +67,7 @@ export function cleanRecipe(value: unknown): RecipeInput {
   const title = text(raw.title, 300);
   if (!title) throw new UserError('Give it a name first.');
 
-  const original = (Array.isArray(raw.original) ? raw.original : []).slice(0, 300).map((x) => text(x, 5000)).filter(Boolean);
+  const original = (Array.isArray(raw.original) ? raw.original : []).slice(0, 600).map((x) => text(x, 5000)).filter(Boolean);
   const used = new Set<number>();
   const steps = items(raw.steps, 300)
     .map((s) => {

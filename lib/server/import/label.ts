@@ -1,3 +1,4 @@
+import { askAI, hasAI, MODEL, TIMEOUT } from './ai';
 import type { Label } from './lines';
 import type { Question } from './steps';
 
@@ -6,10 +7,7 @@ import type { Question } from './steps';
 // is only asked about lines the rules in lines.ts are unsure of. Without a key, without an
 // answer in time or past the daily allowance, the rules do it alone.
 // The prompt describes what steps.ts does with the labels. Change the two together.
-// Chosen by comparing five free models on 15 recipes: the fewest mistakes, and about 1 second and 32 neurons a recipe.
-const MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
 const PART = 12;
-const TIMEOUT = 5_000;
 const MAX_LINES = 80;
 /** Enough of a long note to tell what it is about. */
 const MAX_LENGTH = 300;
@@ -54,33 +52,15 @@ function question(lines: Question[], asked: number[]): string {
 /** One answer per line, undefined where there is none. Long recipes are asked about in parts, all at once, to be quick. */
 export async function askLabels(lines: Question[], model = MODEL): Promise<(Label | undefined)[]> {
   const answers: (Label | undefined)[] = lines.map(() => undefined);
-  const { CLOUDFLARE_AI_TOKEN: token, R2_ACCOUNT_ID: account } = process.env;
   const unsure = lines.flatMap((line, i) => (line.unsure ? [i] : [])).slice(0, MAX_LINES);
-  if (!token || !account || !unsure.length) return answers;
+  if (!hasAI() || !unsure.length) return answers;
 
-  const url = `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`;
   const signal = AbortSignal.timeout(TIMEOUT);
   const parts = Math.ceil(unsure.length / PART);
   const ask = async (_: unknown, part: number) => {
     const asked = unsure.slice(Math.round((part * unsure.length) / parts), Math.round(((part + 1) * unsure.length) / parts));
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: question(lines, asked) }],
-        max_tokens: 200,
-        temperature: 0,
-      }),
-      cache: 'no-store',
-      signal,
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error(`Cloudflare AI answered ${response.status}`);
-    }
-    const body = (await response.json()) as { choices?: { message?: { content?: string | null } }[] };
-    const found = [...(body.choices?.[0]?.message?.content ?? '').matchAll(ANSWER)];
+    const answer = await askAI(PROMPT, question(lines, asked), signal, model);
+    const found = [...answer.matchAll(ANSWER)];
     // An answer with other numbers has lost count, so its labels may belong to other lines.
     if (found.some(([, no]) => asked[Number(no) - 1] === undefined)) throw new Error('the answer lost count of the lines');
     for (const [, no, label] of found) answers[asked[Number(no) - 1]] = label.toLowerCase() as Label;
