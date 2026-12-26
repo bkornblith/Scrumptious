@@ -185,6 +185,18 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .grocery[aria-pressed='true'] svg { visibility: visible; }
 .grocery[aria-pressed='true'] .grocery-name { text-decoration: line-through 1.5px var(--done); }
 
+/* Press and hold a row to delete it (see components/useHold.ts). It fills with red meanwhile.
+   Nothing on the page can be highlighted, or a held finger would highlight the words nearby. */
+.page:has([data-hold]) { -webkit-user-select: none; user-select: none; }
+.page:has([data-hold]) input { -webkit-user-select: text; user-select: text; }
+[data-hold] { position: relative; }
+[data-hold], [data-hold] a { -webkit-touch-callout: none; }
+[data-hold] a { -webkit-user-drag: none; }
+[data-hold]::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--error) 20%, transparent); transform: scaleX(var(--held, 0)); transform-origin: left; pointer-events: none; }
+[data-hold]:not([data-holding])::before { transition: transform .2s ease-out; }
+[data-holding]::after { content: attr(data-holding); position: absolute; z-index: 1; right: 12px; top: 50%; transform: translateY(-50%); padding: 0 10px; border-radius: var(--corner); background: var(--error); color: #fff; font-size: 13px; font-weight: 500; line-height: 26px; white-space: nowrap; pointer-events: none; }
+[data-leaving] { overflow: hidden; pointer-events: none; }
+
 /* Settings */
 .settings-title { flex: none; margin: 10px 0 14px; }
 .settings-columns { display: flex; align-items: flex-start; gap: 28px; }

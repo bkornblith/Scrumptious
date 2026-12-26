@@ -381,7 +381,8 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
               confirm="Delete"
               onConfirm={() => {
                 dirty.current = false;
-                remove(recipe);
+                go('/');
+                remove(recipe.id);
               }}
             />
           </div>

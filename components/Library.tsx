@@ -33,7 +33,7 @@ type Library = {
   copies: Record<string, Recipe>;
   /** Shows the recipe as saved at once, and sends it after. Throws when something in it isn't right. */
   save: (input: RecipeInput, id?: string) => Recipe;
-  remove: (recipe: Recipe) => void;
+  remove: (id: string) => void;
   importing: Progress | null;
   importError: { message: string; link: string } | null;
   importLink: (link: string) => Promise<void>;
@@ -156,10 +156,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     return recipe;
   }, [setCook]);
 
-  const remove = useCallback((recipe: Recipe) => {
-    go('/');
-    store.change({ kind: 'remove', id: recipe.id });
-    setCook(recipe.id, null);
+  const remove = useCallback((id: string) => {
+    store.change({ kind: 'remove', id });
+    setCook(id, null);
   }, [setCook]);
 
   const importLink = useCallback(async (link: string) => {

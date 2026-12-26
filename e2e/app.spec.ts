@@ -831,6 +831,73 @@ test.describe('signed in', () => {
     expect(await places()).toEqual(drawn);
   });
 
+  test('deletes a recipe, a grocery or the whole grocery list by holding a row @phone', async ({ page, isMobile }) => {
+    const finger = isMobile ? await page.context().newCDPSession(page) : null;
+    const down = async (row: Locator) => {
+      await row.scrollIntoViewIfNeeded();
+      const box = (await row.boundingBox())!;
+      const at = { x: box.x + 60, y: box.y + box.height / 2 };
+      if (finger) await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+      else {
+        await page.mouse.move(at.x, at.y);
+        await page.mouse.down();
+      }
+      return at;
+    };
+    const up = () => (finger ? finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) : page.mouse.up());
+    const slide = ({ x, y }: { x: number; y: number }) => (finger ? finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 40 }] }) : page.mouse.move(x, y + 40));
+    const saved = async () => {
+      const { recipes, groceries } = await library(page.request);
+      return [recipes.map((r) => r.title).sort(), groceries.map((i) => i.name).sort()];
+    };
+
+    for (const title of ['Chili', 'Curry', 'Pancakes']) await add(page, { title, ingredients: [], steps: [{ key: 1, text: 'Cook it.' }] });
+    await page.request.patch('/api/groceries', { data: { put: ['carrots', 'eggs', 'milk', 'rice'].map((name) => ({ id: name, name })) } });
+    await page.goto('/');
+    const recipes = page.locator('.row.recipe');
+    const curry = recipes.filter({ hasText: 'Curry' });
+    await expect(recipes).toHaveCount(3);
+
+    // Letting go early, or sliding away, leaves it alone, and doesn't open it either.
+    await down(curry);
+    await expect(curry).toHaveAttribute('data-holding', 'Keep holding to delete');
+    await up();
+    await expect(curry).not.toHaveAttribute('data-holding');
+    await slide(await down(curry));
+    await page.waitForTimeout(1300);
+    await up();
+    await expect(recipes).toHaveCount(3);
+    await expect(page).toHaveURL('/');
+
+    // Held long enough, it goes before the finger does.
+    await down(curry);
+    await expect(recipes).toHaveText([/Chili/, /Pancakes/]);
+    await up();
+    await expect(page).toHaveURL('/');
+    expect(await page.evaluate(() => String(getSelection()))).toBe('');
+    await expect.poll(saved).toEqual([['Chili', 'Pancakes'], ['carrots', 'eggs', 'milk', 'rice']]);
+    // A tap still opens a recipe.
+    await recipes.first().getByRole('link').click();
+    await expect(page.getByRole('heading', { name: 'Chili' })).toBeVisible();
+
+    await page.goto('/groceries');
+    const groceries = page.locator('.row.grocery');
+    const eggs = groceries.filter({ hasText: 'eggs' });
+    await expect(groceries).toHaveCount(4);
+    await down(eggs);
+    await expect(eggs).toHaveAttribute('data-holding', 'Let go to remove');
+    await expect(page.getByText('Keep holding to empty the whole list')).toBeVisible();
+    await up();
+    await expect(eggs).toHaveCount(0);
+    await expect(page.getByText('3 to buy', { exact: true })).toBeVisible(); // And nothing else was checked off.
+    await expect.poll(saved).toEqual([['Chili', 'Pancakes'], ['carrots', 'milk', 'rice']]);
+
+    await down(groceries.filter({ hasText: 'milk' }));
+    await expect(page.getByRole('heading', { name: 'Nothing to buy yet' })).toBeVisible();
+    await up();
+    await expect.poll(saved).toEqual([['Chili', 'Pancakes'], []]);
+  });
+
   test('gives each user their own recipes, which go when the user is deleted @phone', async ({ page, playwright, baseURL }) => {
     for (const u of (await (await page.request.get('/api/users')).json()) as { id: string; admin: boolean }[]) {
       if (!u.admin) await page.request.delete(`/api/users/${u.id}`);
