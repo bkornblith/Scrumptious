@@ -93,6 +93,9 @@ export type Recipe = RecipeInput & {
 
 export type Me = { id: string; name: string; admin: boolean };
 
+/** Sent when asking for the library, by every app that moves to new versions by itself. */
+export const UPDATES_ITSELF = 'x-updates-itself';
+
 /** Everything the app opens with. The recipes themselves follow, as far as the device doesn't have them yet. */
 export type LibraryAnswer = { me: Me; recipes: RecipeSummary[]; groceries: GroceryItem[]; settings: Settings };
 

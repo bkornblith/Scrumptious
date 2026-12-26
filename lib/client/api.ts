@@ -1,4 +1,5 @@
 import type { PhotoRecipe } from '../photos';
+import { UPDATES_ITSELF } from '../types';
 import type { GroceryChange, GroceryItem, ImportUpdate, LibraryAnswer, Recipe, Settings, UserSummary } from '../types';
 import { forgetCopies } from './device';
 
@@ -68,7 +69,7 @@ const sendOn = (method: string, body: unknown): RequestInit => {
 };
 
 export const api = {
-  library: () => call<LibraryAnswer>('/api/library'),
+  library: () => call<LibraryAnswer>('/api/library', { headers: { [UPDATES_ITSELF]: 'yes' } }),
   get: (id: string) => call<Recipe>(`/api/recipes/${id}`),
   some: (ids: string[]) => call<Recipe[]>('/api/recipes/some', send('POST', { ids })),
   save: ({ id, version: _, ...recipe }: Recipe) => call<Recipe>(`/api/recipes/${id}`, sendOn('PUT', recipe)),

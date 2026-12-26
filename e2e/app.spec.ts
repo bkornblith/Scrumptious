@@ -5,7 +5,8 @@ import sharp from 'sharp';
 const SITE = 'http://127.0.0.1:3101';
 
 type Library = { recipes: { id: string; title: string }[]; groceries: { id: string; name: string; done: boolean }[]; settings: object };
-const library = async (request: APIRequestContext) => (await (await request.get('/api/library')).json()) as Library;
+const askLibrary = (request: APIRequestContext) => request.get('/api/library', { headers: { 'x-updates-itself': 'yes' } });
+const library = async (request: APIRequestContext) => (await (await askLibrary(request)).json()) as Library;
 async function clear(page: Page) {
   const { recipes, groceries } = await library(page.request);
   for (const r of recipes) await page.request.delete(`/api/recipes/${r.id}`);
@@ -22,7 +23,7 @@ test('needs the password', async ({ page, request }) => {
     const response = await request.get(file, { maxRedirects: 0 });
     expect(response.status(), file).toBe(200);
   }
-  expect((await request.get('/api/library')).status()).toBe(401);
+  expect((await askLibrary(request)).status()).toBe(401);
   expect((await request.post('/api/import', { data: { link: SITE } })).status()).toBe(401);
   await page.goto('/recipes/new');
   await expect(page).toHaveURL('/login?next=%2Frecipes%2Fnew');
@@ -943,7 +944,7 @@ test.describe('signed in', () => {
     await anna.getByLabel('New password for Anna').fill('second password');
     await anna.getByRole('button', { name: 'Save password' }).click();
     await expect(anna.getByText('Password set')).toBeVisible();
-    expect((await device.get('/api/library')).status()).toBe(401);
+    expect((await askLibrary(device)).status()).toBe(401);
     expect(await enter('Anna', 'second password')).toBe(200);
 
     // Ben signs out, and Anna uses the same browser.
@@ -969,7 +970,7 @@ test.describe('signed in', () => {
     await expect(page.getByText('Password changed')).toBeVisible();
     // This browser stays signed in; the other device doesn't.
     expect((await library(page.request)).recipes).toHaveLength(1);
-    expect((await device.get('/api/library')).status()).toBe(401);
+    expect((await askLibrary(device)).status()).toBe(401);
     expect(await enter('Anna', 'third password')).toBe(200);
 
     await page.request.post('/api/login', { data: { name: 'Ben', password: 'correct horse' } });
@@ -981,7 +982,7 @@ test.describe('signed in', () => {
     await anna.getByRole('button', { name: 'Delete' }).click();
     await anna.getByRole('group', { name: 'Delete Anna and their 1 recipe?' }).getByRole('button', { name: 'Delete' }).click();
     await expect(anna).toHaveCount(0);
-    expect((await device.get('/api/library')).status()).toBe(401);
+    expect((await askLibrary(device)).status()).toBe(401);
     expect(await enter('Anna', 'third password')).toBe(401);
     expect((await page.request.get(`/api/recipes/${bens.id}`)).status()).toBe(200);
     await device.dispose();
@@ -1045,5 +1046,34 @@ test.describe('signed in', () => {
     await expect(page.getByRole('heading', { name: 'Slower stew' })).toBeVisible();
     expect(await loadsIn(1)).toBe(1);
     await expect(page.getByRole('heading', { name: 'Slower stew' })).toBeVisible();
+  });
+
+  test('moves an app from before that to the live version when it is reopened @phone', async ({ page }) => {
+    const steps = [1, 2].map((key) => ({ key, text: `Stir, part ${key}.`, minutes: 0, handsOff: false, starts: 'after' }));
+    const { id } = await (await add(page, { title: 'Old stew', steps, ingredients: [{ amount: 2, unit: 'cups', name: 'stock' }] })).json();
+    await page.goto(`/recipes/${id}`);
+    await page.getByRole('button', { name: /stock, on the grocery list/ }).click();
+    await page.getByRole('button', { name: 'Start cooking' }).click();
+    await page.getByRole('button', { name: 'Stir, part 1.' }).click();
+    let loads = 0;
+    page.on('load', () => { loads += 1; });
+    // Old apps don't say that they update themselves. After one answer, the live version is there, which does.
+    await page.route('**/api/library', async (route) => {
+      const { 'x-updates-itself': _, ...headers } = await route.request().allHeaders();
+      await route.continue({ headers });
+    }, { times: 1 });
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(() => loads).toBeGreaterThan(0);
+    await expect(page).toHaveURL(`/recipes/${id}`);
+    await expect(page.getByText('1 of 2 done')).toBeVisible();
+    await expect.poll(async () => (await library(page.request)).groceries.map((g) => g.name)).toEqual(['stock']);
+
+    // Those from before everything came in one request ask this instead.
+    expect((await page.request.get('/api/groceries')).status()).toBe(401);
+    // The sign-in page only ever leads to a page of the app.
+    for (const [next, to] of [['/groceries', '/groceries'], ['https://example.com/', '/'], ['//example.com', '/']]) {
+      await page.goto(`/login?next=${encodeURIComponent(next)}`);
+      await expect(page).toHaveURL(to);
+    }
   });
 });
