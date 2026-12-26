@@ -6,6 +6,7 @@ import { APP_NAME } from '@/lib/format';
 import { AISLES, groceryLines } from '@/lib/groceries';
 import { AddLabel } from './AddRecipe';
 import { BackLink } from './BackLink';
+import { Blank } from './Blank';
 import { Brand } from './Brand';
 import { useLibrary } from './Library';
 import { SettingsLink } from './SettingsLink';
@@ -50,12 +51,13 @@ export function GroceryList() {
       <h1 className="hidden">Grocery list</h1>
       {recipe && <BackLink href={`/recipes/${recipe.id}`} label={recipe.title} />}
       {!items && loadError && <div className="blank" role="alert">{loadError} <button className="action" onClick={reload}>Try again</button></div>}
-      {items && (
+      {items && lines.length === 0 && <Blank drawing="bag" title="Nothing to buy yet" hint="Open a recipe and tap what you need." />}
+      {lines.length > 0 && (
         <div className="groceries">
           <div className="row headings">
             <span className="col-title">
               <span className="heading">Name</span>
-              {lines.length > 0 && <span role="status">{left ? `${left} to buy` : 'You have everything'}</span>}
+              <span role="status">{left ? `${left} to buy` : 'You have everything'}</span>
               {left < lines.length && <button className="action" onClick={() => change({ remove: lines.filter((l) => l.done).flatMap((l) => l.ids) })}>Done shopping</button>}
             </span>
             <span className="grocery-amount">Amount</span>
@@ -81,7 +83,6 @@ export function GroceryList() {
               </section>
             );
           })}
-          {lines.length === 0 && <div className="row none">Nothing to buy yet. Open a recipe and tap what you need.</div>}
         </div>
       )}
     </main>

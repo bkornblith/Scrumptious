@@ -56,6 +56,28 @@ test.describe('signed in', () => {
     await expect(page.getByText('No recipes yet')).toBeVisible();
   });
 
+  test('shows a drawing on empty lists, in the style of the theme @phone', async ({ page }) => {
+    const drawing = page.locator('.blank-drawing');
+    for (const theme of ['panels', 'sketchbook']) {
+      await page.request.put('/api/settings', { data: { theme } });
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(page.getByRole('heading', { name: 'No recipes yet' })).toBeVisible();
+      await expect(drawing.locator('svg')).toBeVisible({ visible: theme === 'panels' });
+      await expect(drawing).toHaveCSS('background-image', theme === 'panels' ? 'none' : /blank-pot/);
+      const place = await drawing.boundingBox();
+      await page.getByRole('link', { name: 'Grocery list' }).click();
+      await expect(page.getByRole('heading', { name: 'Nothing to buy yet' })).toBeVisible();
+      expect(await drawing.boundingBox()).toEqual(place);
+    }
+    await page.request.put('/api/settings', { data: { theme: 'panels' } });
+
+    await page.getByLabel('Add something else').fill('paper towels');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: /paper towels/ })).toBeVisible();
+    await expect(drawing).toHaveCount(0);
+  });
+
   const soup = { title: 'Tomato soup', serves: 'Serves 4', time: '30 minutes', ingredients: ['2 cans tomatoes', '¾ cup cream'], steps: ['Simmer the tomatoes for 20 minutes.', 'Stir in the cream.'], notes: [], doubts: [], checked: true };
   const unsure = { ...soup, doubts: [{ list: 'ingredients', at: 1, about: 'cream', ask: 'which', options: [{ label: '¾ cup', line: '¾ cup cream' }, { label: '¼ cup', line: '¼ cup cream' }] }] };
   const bread = { ...soup, title: 'Bread', ingredients: ['3 cups flour'], steps: ['Bake for 40 minutes.'] };
