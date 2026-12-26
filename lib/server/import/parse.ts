@@ -102,10 +102,20 @@ function findRecipe(root: unknown): Json | null {
   return best;
 }
 
+/** Ingredients are meant to be text, but some sites give each as an object, or all of them inside one. */
+const ingredientLines = (value: unknown): string[] => list(value).flatMap((i) => {
+  if (!isObject(i)) return lines(i);
+  if (i.itemListElement) return ingredientLines(i.itemListElement);
+  if (isObject(i.item)) return ingredientLines(i.item);
+  const amount = i.amount ?? i.quantity ?? i.requiredQuantity ?? i.value;
+  const parts = isObject(amount) ? [amount.value, amount.unitText] : [amount, i.unitText];
+  return lines([...parts, i.name ?? i.text].map((part) => plain(part)).filter(Boolean).join(' '));
+});
+
 /** Ingredients with the section each is for, from headings in the list itself or else from the page. */
 export function ingredientsFrom(value: unknown, page: Element[] = []): Ingredient[] {
   let section = '';
-  const found = list(value).flatMap((i) => lines(i)).flatMap((line) => {
+  const found = ingredientLines(value).flatMap((line) => {
     if (!isHeadingLine(line)) return [{ line, section }];
     section = sectionName(line);
     return [];
@@ -133,20 +143,33 @@ function fromData(r: Json, base: string, page: Element[]): Omit<FoundRecipe, 'si
   };
 }
 
-/** Reads schema.org microdata into the same shape as JSON-LD. */
-function microdata(page: Element[]): Json | null {
-  const root = page.find((el) => /schema\.org\/Recipe$/i.test(attr(el, 'itemtype')));
-  if (!root) return null;
-  const data: Record<string, unknown[]> = {};
-  for (const el of walk(root)) {
-    for (const prop of attr(el, 'itemprop').split(/\s+/).filter(Boolean)) {
-      const value = attr(el, 'content') || attr(el, 'datetime') || (el.tagName === 'img' ? attr(el, 'src') : textOf(el));
-      if (value) (data[prop] ??= []).push(value);
+/** Older sites say what each part of the page is by its class: h-recipe, and hRecipe before it. */
+const CLASSES: Record<string, string> = {
+  'p-name': 'name', fn: 'name', 'p-ingredient': 'recipeIngredient', ingredient: 'recipeIngredient', 'e-instructions': 'recipeInstructions', instructions: 'recipeInstructions',
+  'p-yield': 'recipeYield', yield: 'recipeYield', 'dt-duration': 'totalTime', duration: 'totalTime', 'u-photo': 'image', photo: 'image',
+};
+/** The ways a page can mark up the recipe it shows: schema.org as microdata or RDFa, and recipe classes. */
+const MARKUP: { isRecipe: (el: Element) => boolean; props: (el: Element) => string[] }[] = [
+  { isRecipe: (el) => /schema\.org\/Recipe\/?(\s|$)/i.test(attr(el, 'itemtype')), props: (el) => attr(el, 'itemprop').split(/\s+/) },
+  { isRecipe: (el) => /(^|[\s:/])Recipe(\s|$)/.test(attr(el, 'typeof')), props: (el) => attr(el, 'property').split(/\s+/).map((p) => p.replace(/^.*[:/]/, '')) },
+  { isRecipe: (el) => /(^|\s)h-?recipe(\s|$)/.test(attr(el, 'class')), props: (el) => attr(el, 'class').split(/\s+/).map((c) => (Object.hasOwn(CLASSES, c) ? CLASSES[c] : '')) },
+];
+
+/** Reads a recipe marked up in the page itself into the same shape as JSON-LD. */
+function fromMarkup(page: Element[]): Json | null {
+  for (const { isRecipe, props } of MARKUP) {
+    const root = page.find(isRecipe);
+    if (!root) continue;
+    const data: Record<string, unknown[]> = {};
+    for (const el of walk(root)) {
+      for (const prop of props(el).filter(Boolean)) {
+        const value = attr(el, 'content') || attr(el, 'datetime') || (el.tagName === 'img' ? attr(el, 'src') : textOf(el));
+        if (value) (data[prop] ??= []).push(value);
+      }
     }
+    if (data.recipeIngredient || data.ingredients) return { ...data, name: data.name?.[0], totalTime: data.totalTime?.[0], prepTime: data.prepTime?.[0], cookTime: data.cookTime?.[0] };
   }
-  return data.name && (data.recipeIngredient || data.ingredients)
-    ? { ...data, name: data.name[0], totalTime: data.totalTime?.[0], prepTime: data.prepTime?.[0], cookTime: data.cookTime?.[0] }
-    : null;
+  return null;
 }
 
 /** Last resort: the lists that follow an "Ingredients" and an "Instructions" heading. */
@@ -164,17 +187,18 @@ function fromHeadings(page: Element[], title: string): Json | null {
   };
   const recipeIngredient = after(/^(the )?ingredients\b/i);
   const recipeInstructions = after(/^(instructions|directions|method|steps|preparation|how to make)\b/i);
-  return title && recipeIngredient.length && recipeInstructions.length ? { name: title, recipeIngredient, recipeInstructions } : null;
+  return recipeIngredient.length || recipeInstructions.length ? { name: title, recipeIngredient, recipeInstructions } : null;
 }
 
 function readJsonLd(text: string): unknown {
-  const body = text.trim().replace(/^<!--|-->$/g, '').replace(/^\/\/\s*<!\[CDATA\[|\/\/\s*\]\]>$/g, '');
+  // Comments around it and a comma after the last item are common mistakes too.
+  const body = text.trim().replace(/^<!--|-->$/g, '').replace(/^\/\/\s*<!\[CDATA\[|\/\/\s*\]\]>$/g, '').replace(/;\s*$/, '');
   try {
     return JSON.parse(body);
   } catch {
     try {
       // Raw line breaks inside strings are a common mistake on recipe sites.
-      return JSON.parse(body.replace(/"(?:[^"\\]+|\\[\s\S])*"/g, (s) => s.replace(/[\r\n]+/g, '\\n').replace(/[\u0000-\u001f]/g, ' ')));
+      return JSON.parse(body.replace(/"(?:[^"\\]+|\\[\s\S])*"|,(?=\s*[\]}])/g, (s) => (s === ',' ? '' : s.replace(/[\r\n]+/g, '\\n').replace(/[\u0000-\u001f]/g, ' '))));
     } catch {
       return null;
     }
@@ -192,10 +216,14 @@ export function parseRecipe(html: string, url: string): FoundRecipe | null {
 
   const scripts = page.filter((e) => e.tagName === 'script' && /ld\+json/i.test(attr(e, 'type')));
   const linked = scripts.map((e) => readJsonLd(e.childNodes.map((n) => ('value' in n ? n.value : '')).join('')));
-  const data = findRecipe(linked) ?? microdata(page) ?? fromHeadings(page, title);
-  if (!data) return null;
-
-  const found = fromData(data, url, page);
+  // The copy of the recipe that sites hide in the page for search engines comes first. What it leaves out is taken
+  // from the page itself. Headings alone only count as a recipe when they have both ingredients and steps.
+  const marked = findRecipe(linked) ?? fromMarkup(page);
+  const rest = [marked && fromMarkup(page), fromHeadings(page, title)].flatMap((d) => (d ? [fromData(d, url, page)] : []));
+  const found = marked ? fromData(marked, url, page) : rest.find((r) => r.title && r.ingredients.length && r.steps.length);
+  if (!found) return null;
+  if (!found.ingredients.length) found.ingredients = rest.find((r) => r.ingredients.length)?.ingredients ?? [];
+  if (!found.steps.length) found.steps = rest.find((r) => r.steps.length)?.steps ?? [];
   if (!found.ingredients.length && !found.steps.length) return null;
   return {
     ...found,

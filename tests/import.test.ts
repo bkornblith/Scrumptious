@@ -38,6 +38,23 @@ describe('parseRecipe', () => {
       <li itemprop="recipeIngredient">2 slices bread</li><div itemprop="recipeInstructions"><ol><li>Toast it.</li><li>Butter it.</li></ol></div></div>`, URL_);
     expect(found).toMatchObject({ title: 'Toast', minutes: 5, ingredients: [{ amount: 2, unit: 'slice', name: 'bread' }], steps: [{ text: 'Toast it.' }, { text: 'Butter it.' }] });
   });
+  it('reads RDFa and recipe classes', () => {
+    const rdfa = parseRecipe('<div vocab="https://schema.org/" typeof="Recipe"><h2 property="name">Toast</h2><li property="recipeIngredient">2 slices bread</li><p property="schema:recipeInstructions">Toast it.</p></div>', URL_);
+    expect(rdfa).toMatchObject({ title: 'Toast', ingredients: [{ amount: 2, unit: 'slice', name: 'bread' }], steps: [{ text: 'Toast it.' }] });
+    const classes = parseRecipe('<div class="h-recipe card"><h2 class="p-name">Tea</h2><li class="p-ingredient">1 cup water</li><div class="e-instructions"><p>Boil.</p><p>Pour.</p></div></div>', URL_);
+    expect(classes).toMatchObject({ title: 'Tea', ingredients: [{ amount: 1, unit: 'cup', name: 'water' }], steps: [{ text: 'Boil.' }, { text: 'Pour.' }] });
+  });
+  it('takes what the hidden copy leaves out from the page', () => {
+    const page = (data: object, body: string) => parseRecipe(ld(data).replace('</body>', `${body}</body>`), URL_);
+    const lists = '<h2>Ingredients</h2><ul><li>1 onion</li></ul><h2>Method</h2><ol><li>Cook it.</li></ol>';
+    expect(page({ '@type': 'Recipe', name: 'Stew' }, lists)).toMatchObject({ title: 'Stew', ingredients: [{ name: 'onion' }], steps: [{ text: 'Cook it.' }] });
+    expect(page({ '@type': 'Recipe', name: 'Stew', recipeIngredient: ['2 leeks'] }, lists)).toMatchObject({ ingredients: [{ name: 'leeks' }], steps: [{ text: 'Cook it.' }] });
+    expect(page({ '@type': 'Article', name: 'News' }, '<h2>Ingredients</h2><ul><li>1 onion</li></ul>')).toBeNull();
+  });
+  it('reads ingredients given as objects, and data with a comma too many', () => {
+    const found = parseRecipe(ld('{"@type":"Recipe","name":"Cake","recipeIngredient":[{"@type":"HowToSupply","name":"flour","requiredQuantity":{"value":200,"unitText":"g"}},{"name":"2 eggs"},],}'), URL_);
+    expect(found?.ingredients).toEqual([{ amount: 200, unit: 'g', name: 'flour' }, { amount: 2, unit: '', name: 'eggs' }]);
+  });
   it('falls back to headings and lists', () => {
     const found = parseRecipe('<h1>Gran’s stew</h1><h2>Ingredients</h2><h3>Base</h3><ul><li>1 onion</li></ul><h2>Method</h2><ol><li>Cook it.</li></ol><h2>Comments</h2><ul><li>Yum</li></ul>', URL_);
     expect(found).toMatchObject({ title: 'Gran’s stew', ingredients: [{ amount: 1, unit: '', name: 'onion' }], steps: [{ text: 'Cook it.' }] });
