@@ -77,7 +77,7 @@ export function GroceryList() {
                     <button key={l.key} className="row grocery" data-hold={l.key} aria-pressed={l.done} onClick={() => change({ done: Object.fromEntries(l.ids.map((id) => [id, !l.done])) })}>
                       <span className="col-title">
                         <span className="box">
-                          <svg aria-hidden="true" width="12" height="10" viewBox="0 0 10 8" fill="none" stroke="#fff" strokeWidth="1.8"><path d="M1 4l3 3 5-6" /></svg>
+                          <svg aria-hidden="true" width="12" height="10" viewBox="0 0 10 8" fill="none" strokeWidth="1.8"><path d="M1 4l3 3 5-6" /></svg>
                         </span>
                         <span className="grocery-name">{l.name}</span>
                       </span>{' '}

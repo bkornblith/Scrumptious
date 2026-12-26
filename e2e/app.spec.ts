@@ -724,6 +724,31 @@ test.describe('signed in', () => {
     await expect(worn).toHaveAttribute('data-theme', 'sketchbook');
   });
 
+  test('turns dark and light with the device in Panels, and never in Sketchbook @phone', async ({ page }) => {
+    const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const around = page.locator('meta[name="theme-color"]').first();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect.poll(ground).toBe('rgb(16, 22, 31)');
+    await expect(around).toHaveAttribute('content', '#10161f');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect.poll(ground).toBe('rgb(233, 239, 247)');
+    await expect(around).toHaveAttribute('content', '#e9eff7');
+    // The sign-in page too, on a device that has no settings yet.
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.context().clearCookies();
+    await page.evaluate(() => localStorage.clear());
+    await page.goto('/login');
+    expect(await ground()).toBe('rgb(16, 22, 31)');
+    await expect(around).toHaveAttribute('content', '#10161f');
+
+    await page.request.post('/api/login', { data: { name: 'Ben', password: 'correct horse' } });
+    await page.request.put('/api/settings', { data: { theme: 'sketchbook' } });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'sketchbook');
+    await expect(around).toHaveAttribute('content', '#e2c4c0');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('normal');
+  });
+
   test('works from a home screen: fills the screen, keeps the theme around it, and catches up when reopened @phone', async ({ page }) => {
     const manifest = await (await page.request.get('/manifest.webmanifest')).json();
     expect(manifest).toMatchObject({ name: 'Scrumptious', display: 'standalone', start_url: '/' });
