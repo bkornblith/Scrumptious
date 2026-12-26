@@ -5,6 +5,7 @@ import { forServings, ingredientsByStep, plainFractions } from '@/lib/amounts';
 import { idsFor, isWater, itemFor } from '@/lib/groceries';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
 import { carried, useCarry } from '@/lib/client/update';
+import { onlyIngredient } from '@/lib/ingredient';
 import { APP_NAME, duration, hostOf, pictureUrl } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
 import { aroundTime } from '@/lib/times';
@@ -36,11 +37,10 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   const blocks = useMemo(() => plan(recipe.steps), [recipe]);
   const needs = useMemo(() => requirements(blocks), [blocks]);
   const ingredients = useMemo(
-    () => recipe.ingredients.map((i) => ({
+    () => recipe.ingredients.map((i) => onlyIngredient(i)).map((i) => ({
       ...forServings(i, serves / recipe.serves, settings.measurements),
       written: forServings(i, 1, settings.measurements).amount,
       section: i.section,
-      prep: i.prep,
     })),
     [recipe, serves, settings],
   );
@@ -197,14 +197,14 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   );
 }
 
-type IngredientLineProps = { amount: string; written: string; name: string; prep?: string; rewritten: boolean; onList: boolean; onTap?: () => void };
+type IngredientLineProps = { amount: string; written: string; name: string; rewritten: boolean; onList: boolean; onTap?: () => void };
 
 /** Tapping an ingredient puts it on the grocery list, or takes it off again. */
-function IngredientLine({ amount, written, name, prep, rewritten, onList, onTap }: IngredientLineProps) {
-  const words = <><span>{rewritten ? <Rewritten from={written} to={amount} /> : amount}</span><span>{name}{prep && <span className="prep">{prep}</span>}</span></>;
+function IngredientLine({ amount, written, name, rewritten, onList, onTap }: IngredientLineProps) {
+  const words = <><span>{rewritten ? <Rewritten from={written} to={amount} /> : amount}</span><span>{name}</span></>;
   if (!onTap) return <div className="ingredient">{words}</div>;
   return (
-    <button className="ingredient" aria-pressed={onList} aria-label={`${amount} ${name}${prep ? `, ${prep}` : ''}, on the grocery list`.trim()} onClick={onTap}>
+    <button className="ingredient" aria-pressed={onList} aria-label={`${amount} ${name}, on the grocery list`.trim()} onClick={onTap}>
       <span className="ingredient-words">{words}</span>
       <span className={onList ? 'put on' : 'put'}>{onList ? 'on list' : '+'}</span>
     </button>
