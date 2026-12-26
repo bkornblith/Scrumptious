@@ -857,7 +857,8 @@ test.describe('signed in', () => {
     expect(await places()).toEqual(drawn);
   });
 
-  test('deletes a recipe, a grocery or the whole grocery list by holding a row @phone', async ({ page, isMobile }) => {
+  /** Presses rows with a finger on phones, and with the mouse on computers. */
+  const holding = async (page: Page, isMobile: boolean) => {
     const finger = isMobile ? await page.context().newCDPSession(page) : null;
     const down = async (row: Locator) => {
       await row.scrollIntoViewIfNeeded();
@@ -876,9 +877,13 @@ test.describe('signed in', () => {
       const { recipes, groceries } = await library(page.request);
       return [recipes.map((r) => r.title).sort(), groceries.map((i) => i.name).sort()];
     };
+    return { down, up, slide, saved };
+  };
 
+  test('deletes a recipe by holding its row @phone', async ({ page, isMobile }) => {
+    const { down, up, slide, saved } = await holding(page, isMobile);
     for (const title of ['Chili', 'Curry', 'Pancakes']) await add(page, { title, ingredients: [], steps: [{ key: 1, text: 'Cook it.' }] });
-    await page.request.patch('/api/groceries', { data: { put: ['carrots', 'eggs', 'milk', 'rice'].map((name) => ({ id: name, name })) } });
+    await page.request.patch('/api/groceries', { data: { put: [{ id: 'milk', name: 'milk' }] } });
     await page.goto('/');
     const recipes = page.locator('.row.recipe');
     const curry = recipes.filter({ hasText: 'Curry' });
@@ -901,11 +906,16 @@ test.describe('signed in', () => {
     await up();
     await expect(page).toHaveURL('/');
     expect(await page.evaluate(() => String(getSelection()))).toBe('');
-    await expect.poll(saved).toEqual([['Chili', 'Pancakes'], ['carrots', 'eggs', 'milk', 'rice']]);
+    await expect.poll(saved).toEqual([['Chili', 'Pancakes'], ['milk']]);
     // A tap still opens a recipe.
     await recipes.first().getByRole('link').click();
     await expect(page.getByRole('heading', { name: 'Chili' })).toBeVisible();
+  });
 
+  test('deletes a grocery, or the whole grocery list, by holding a row @phone', async ({ page, isMobile }) => {
+    const { down, up, saved } = await holding(page, isMobile);
+    await add(page, { title: 'Chili', ingredients: [], steps: [{ key: 1, text: 'Cook it.' }] });
+    await page.request.patch('/api/groceries', { data: { put: ['carrots', 'eggs', 'milk', 'rice'].map((name) => ({ id: name, name })) } });
     await page.goto('/groceries');
     const groceries = page.locator('.row.grocery');
     const eggs = groceries.filter({ hasText: 'eggs' });
@@ -916,18 +926,22 @@ test.describe('signed in', () => {
     await up();
     await expect(eggs).toHaveCount(0);
     await expect(page.getByText('3 to buy', { exact: true })).toBeVisible(); // And nothing else was checked off.
-    await expect.poll(saved).toEqual([['Chili', 'Pancakes'], ['carrots', 'milk', 'rice']]);
+    await expect.poll(saved).toEqual([['Chili'], ['carrots', 'milk', 'rice']]);
 
     await down(groceries.filter({ hasText: 'milk' }));
     await expect(page.getByRole('heading', { name: 'Nothing to buy yet' })).toBeVisible();
     await up();
-    await expect.poll(saved).toEqual([['Chili', 'Pancakes'], []]);
+    await expect.poll(saved).toEqual([['Chili'], []]);
   });
 
-  test('gives each user their own recipes, which go when the user is deleted @phone', async ({ page, playwright, baseURL }) => {
+  const removeUsers = async (page: Page) => {
     for (const u of (await (await page.request.get('/api/users')).json()) as { id: string; admin: boolean }[]) {
       if (!u.admin) await page.request.delete(`/api/users/${u.id}`);
     }
+  };
+
+  test('gives each user their own recipes and a password that Ben can change @phone', async ({ page, playwright, baseURL }) => {
+    await removeUsers(page);
     const bens = (await (await add(page, { title: 'Ben’s chili' })).json()) as { id: string };
     await page.getByRole('link', { name: 'Settings' }).click();
     await openSection(page, 'Account');
@@ -971,8 +985,19 @@ test.describe('signed in', () => {
     await expect(anna.getByText('Password set')).toBeVisible();
     expect((await askLibrary(device)).status()).toBe(401);
     expect(await enter('Anna', 'second password')).toBe(200);
+  });
+
+  test('changes user in the same browser, and deletes a user with their recipes @phone', async ({ page, playwright, baseURL }) => {
+    await removeUsers(page);
+    const bens = (await (await add(page, { title: 'Ben’s chili' })).json()) as { id: string };
+    expect((await page.request.post('/api/users', { data: { name: 'Anna', password: 'second password' } })).ok()).toBe(true);
+    const anna = page.getByRole('listitem', { name: 'Anna' });
+    const device = await playwright.request.newContext({ baseURL });
+    const enter = async (name: string, password: string) => (await device.post('/api/login', { data: { name, password } })).status();
+    expect(await enter('Anna', 'second password')).toBe(200);
 
     // Ben signs out, and Anna uses the same browser.
+    await page.getByRole('link', { name: 'Settings' }).click();
     await openSection(page, 'Account');
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.getByLabel('Username').fill('Anna');
