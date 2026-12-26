@@ -2,7 +2,7 @@
 
 # Scrumptious
 
-**All your recipes in one place, imported from websites and photos. No ads.**
+**All your recipes in one place, imported from wherever or created by you.**
 
 Scrumptious is a recipe app for people who like to cook. Paste a link, or add a photo of a cookbook page, and it saves the recipe without the rest of the page: just the ingredients, the steps and the pictures. When you're ready to cook, it walks you through the steps and runs the timers.
 
