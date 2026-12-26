@@ -264,6 +264,8 @@ a.action, label.action { display: inline-flex; align-items: center; }
 /* Recipe */
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .bar-actions { display: flex; align-items: center; gap: 20px; }
+.working { gap: 8px; }
+.working svg { flex: none; }
 .back { gap: 6px; }
 .back svg { margin-left: -4px; }
 .elsewhere { align-self: flex-start; min-height: 40px; display: flex; align-items: center; }
@@ -428,6 +430,7 @@ button.ingredient:focus-visible { outline-offset: -2px; }
 .kinds button:focus-visible { outline-offset: -3px; }
 
 .toast { position: fixed; z-index: 2; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); min-height: 44px; padding: 0 16px; border-radius: var(--corner); background: #33383e; color: #fff; display: flex; align-items: center; gap: 18px; }
+.toast a { flex: none; min-height: 44px; display: inline-flex; align-items: center; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 .login { max-width: 320px; margin: 0 auto; padding: 22vh 16px 0; }
 .login .brand { padding: 0 0 18px; font-size: 18px; }
@@ -448,7 +451,9 @@ button.ingredient:focus-visible { outline-offset: -2px; }
   .top { position: relative; flex-wrap: wrap; padding-bottom: 12px; }
   .top .brand { display: none; }
   .top .tabs { order: -2; flex: 1 1 calc(100% - 60px); }
-  .top .settings-link { order: -1; }
+  .top .settings-link, .top .working { order: -1; }
+  .top:has(.working) .tabs { flex-basis: calc(100% - 100px); }
+  .working-words { display: none; }
   .find { flex: 1 1 120px; }
   .row { padding: 7px 14px; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
   .row.headings { padding-block: 0; }

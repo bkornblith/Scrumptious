@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { useMemo } from 'react';
 import { groceryLines } from '@/lib/groceries';
 import { useLibrary } from './Library';
+import { Link } from './Link';
 
 /** Switches between the recipes and the grocery list. It is in the same place on both. */
 export function Tabs({ at }: { at: 'recipes' | 'groceries' }) {

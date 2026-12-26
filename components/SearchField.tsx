@@ -6,11 +6,10 @@ import { labelOf, type Filter, type Guess } from '@/lib/filter';
 const KINDS = { category: 'Category', source: 'Source', time: 'Time' };
 
 /** The search field. Filters sit in it as tags, and it finishes a filter you start to type. Enter, Tab or a tap takes it. */
-export function SearchField({ value, onChange, onPaste, disabled, tags, guess, onTake, onDrop }: {
+export function SearchField({ value, onChange, onPaste, tags, guess, onTake, onDrop }: {
   value: string;
   onChange: (value: string) => void;
   onPaste: (e: ClipboardEvent<HTMLInputElement>) => void;
-  disabled: boolean;
   tags: Filter[];
   guess: Guess | null;
   onTake: (guess: Guess) => void;
@@ -47,7 +46,6 @@ export function SearchField({ value, onChange, onPaste, disabled, tags, guess, o
           placeholder={tags.length ? 'Narrow further' : 'Search or filter by category, source or time'}
           aria-describedby="find-guess"
           value={value}
-          disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           onPaste={onPaste}
           onKeyDown={(e) => {
@@ -60,7 +58,7 @@ export function SearchField({ value, onChange, onPaste, disabled, tags, guess, o
             }
           }}
         />
-        {guess && !disabled && (
+        {guess && (
           <button type="button" className="guess" tabIndex={-1} aria-label={`Filter by ${labelOf(guess.filter)}`} onMouseDown={(e) => e.preventDefault()} onClick={() => onTake(guess)}>
             <span>{guess.rest}</span>
             <span className="guess-kind">{KINDS[guess.filter.kind]}</span>

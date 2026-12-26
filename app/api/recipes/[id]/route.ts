@@ -1,5 +1,6 @@
 import { after } from 'next/server';
-import { cleanRecipe, RecipeBook } from '@/lib/server/recipes';
+import { cleanRecipe } from '@/lib/recipe';
+import { RecipeBook } from '@/lib/server/recipes';
 import { readJson, route } from '@/lib/server/route';
 import { drawPictures } from '@/lib/server/sketch';
 import { storeFor } from '@/lib/server/users';

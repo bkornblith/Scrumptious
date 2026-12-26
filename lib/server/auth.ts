@@ -33,6 +33,12 @@ export async function sessionToken(user: User): Promise<string> {
   return `${user.id}.${digest(found.hash, 'signed in')}`;
 }
 
+const isAdmin = (cookie: string | undefined) =>
+  !adminPassword() /* Only possible in development. */ || (cookie !== undefined && same(cookie, digest(adminPassword(), 'signed in')));
+
+/** Whether this looks like someone's cookie, without reading who the users are. */
+export const mayBeSignedIn = (cookie: string | undefined): boolean => missingSettings().length === 0 && (/^[\w-]+\.[\w-]+$/.test(cookie ?? '') || isAdmin(cookie));
+
 export async function userFor(cookie: string | undefined): Promise<User | null> {
   if (missingSettings().length) return null;
   const [id, signature] = cookie?.split('.') ?? [];
@@ -40,6 +46,5 @@ export async function userFor(cookie: string | undefined): Promise<User | null> 
     const found = await findUser(id);
     if (found && same(signature, digest(found.hash, 'signed in'))) return { id, name: found.name, admin: false };
   }
-  if (!adminPassword()) return ADMIN; // Only possible in development.
-  return cookie !== undefined && same(cookie, digest(adminPassword(), 'signed in')) ? ADMIN : null;
+  return isAdmin(cookie) ? ADMIN : null;
 }

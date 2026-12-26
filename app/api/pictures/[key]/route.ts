@@ -1,5 +1,5 @@
-import { UserError } from '@/lib/server/errors';
-import { PICTURE_NAME } from '@/lib/server/recipes';
+import { UserError } from '@/lib/errors';
+import { PICTURE_NAME } from '@/lib/recipe';
 import { route } from '@/lib/server/route';
 import { SKETCHES } from '@/lib/server/storage';
 import { storeFor } from '@/lib/server/users';

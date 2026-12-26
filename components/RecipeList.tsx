@@ -1,18 +1,18 @@
 'use client';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo } from 'react';
 import { hasTimerUp } from '@/lib/client/cooking';
+import { go } from '@/lib/client/navigate';
 import { APP_NAME, duration, hostOf, looksLikeLink } from '@/lib/format';
 import { allPicked, guessFilter, labelOf, matching, picked, timeFilter, toggled, type Filter, type Filters, type Row } from '@/lib/filter';
 import { Brand } from './Brand';
-import { DropPhotos, PhotoProgress, useAddPhotos } from './AddPhotos';
+import { DropPhotos, PhotoProgress } from './AddPhotos';
 import { AddRecipe, WaysToAdd } from './AddRecipe';
 import { SearchField } from './SearchField';
 import { SettingsLink } from './SettingsLink';
 import { Tabs } from './Tabs';
 import { EVERYTHING, useLibrary, type SortKey, type View } from './Library';
+import { Link } from './Link';
 
 function sorted(rows: Row[], { sort, direction }: View): Row[] {
   const compare = (a: Row, b: Row) => {
@@ -24,19 +24,11 @@ function sorted(rows: Row[], { sort, direction }: View): Row[] {
 }
 
 export function RecipeList() {
-  const router = useRouter();
   const { recipes, loadError, reload, view, setView, importing, importError, importLink, clearImportError, cooks, now } = useLibrary();
-  const addPhotos = useAddPhotos();
   const all = recipes ?? [];
   useEffect(() => {
     document.title = APP_NAME;
   }, []);
-  // On a home screen there is no reload button, and the app can stay open for days.
-  useEffect(() => {
-    const back = () => { if (document.visibilityState === 'visible') reload(); };
-    document.addEventListener('visibilitychange', back);
-    return () => document.removeEventListener('visibilitychange', back);
-  }, [reload]);
 
   const link = looksLikeLink(view.query) ? view.query : '';
   const query = link ? '' : view.query.trim().toLowerCase();
@@ -90,13 +82,12 @@ export function RecipeList() {
           onSubmit={(e) => {
             e.preventDefault();
             if (link) importLink(link);
-            else if (query && rows[0]) router.push(`/recipes/${rows[0].id}`);
+            else if (query && rows[0]) go(`/recipes/${rows[0].id}`);
           }}
         >
           <label htmlFor="find" className="hidden">Search recipes</label>
           <SearchField
             value={view.query}
-            disabled={importing !== null}
             tags={tags}
             guess={guess}
             onTake={({ filter, before }) => setView({ ...toggled(filters, filter), query: before && `${before} ` })}
@@ -109,7 +100,6 @@ export function RecipeList() {
               const text = e.clipboardData.getData('text');
               if (!looksLikeLink(text)) return;
               e.preventDefault();
-              setView({ query: text.trim() });
               importLink(text.trim());
             }}
           />
@@ -161,7 +151,7 @@ export function RecipeList() {
       {recipes?.length === 0 && !link && (
         <div className="panel first">
           <h2>No recipes yet. Add your first one</h2>
-          <WaysToAdd addPhotos={addPhotos} />
+          <WaysToAdd />
         </div>
       )}
       {all.length > 0 && (
@@ -176,7 +166,7 @@ export function RecipeList() {
           </div>
           {rows.map((r) => (
             <div key={r.id} className="row recipe">
-              <span className="col-title"><Link href={`/recipes/${r.id}`} prefetch={false}>{r.title}</Link> {r.hit && <span className="small">{r.hit}</span>}</span>
+              <span className="col-title"><Link href={`/recipes/${r.id}`}>{r.title}</Link> {r.hit && <span className="small">{r.hit}</span>}</span>
               {value('category', r.category, r.category ? { kind: 'category', value: r.category } : null)}
               {value('source', r.source, r.source ? { kind: 'source', value: r.source } : null)}
               {value('minutes', duration(r.minutes), timeFilter(r.minutes))}

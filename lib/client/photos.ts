@@ -16,8 +16,8 @@ export type Photos = {
   found: Found[];
   saving: boolean;
   error: string;
-  /** Resolves once they are all read. */
-  add: (files: File[]) => Promise<void>;
+  /** Resolves once they are all read, with how many recipes there are to approve. Null when there was nothing to read, or it was all thrown away. */
+  add: (files: File[]) => Promise<number | null>;
   retry: (photo: number) => Promise<void>;
   change: (key: number, recipe: PhotoRecipe) => void;
   keep: (key: number, keep: boolean) => void;
@@ -47,7 +47,7 @@ export function usePhotos(onSaved: (recipe: Recipe) => void, say: (text: string)
   }, []);
 
   /** Reads the photos at these places, and puts what is in them at the end of the list. */
-  const read = useCallback(async (places: number[]) => {
+  const read = useCallback(async (places: number[]): Promise<number | null> => {
     const now = round.current;
     const answers = new Map<number, PhotoRecipe[]>();
     const mark = (place: number, part: Partial<Photo>) => show(all.current.map((p, i) => (i === place ? { ...p, ...part } : p)));
@@ -66,23 +66,24 @@ export function usePhotos(onSaved: (recipe: Recipe) => void, say: (text: string)
       }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, work));
-    if (round.current !== now) return;
+    if (round.current !== now) return null;
     const next = gather([...answers].sort(([a], [b]) => a - b).map(([photo, recipes]) => ({ photo, recipes })), lastKey.current);
     lastKey.current += [...answers.values()].flat().length;
     setFound((before) => [...before, ...next]);
+    return next.length;
   }, [show]);
 
-  const add = useCallback(async (files: File[]) => {
+  const add = useCallback(async (files: File[]): Promise<number | null> => {
     const chosen = files.filter(isPhoto);
     if (!chosen.length) {
       if (files.length) say('Those aren’t photos. Try JPEG or PNG files.');
-      return;
+      return null;
     }
     const room = chosen.slice(0, MOST);
     if (room.length < chosen.length) say(`Reading the first ${MOST} photos. Add the rest after these.`);
     const first = all.current.length;
     show([...all.current, ...room.map((file): Photo => ({ file, url: URL.createObjectURL(file), state: 'reading' }))]);
-    await read(room.map((_, i) => first + i));
+    return read(room.map((_, i) => first + i));
   }, [read, say, show]);
 
   const retry = useCallback(async (place: number) => {

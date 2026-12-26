@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { AwsClient } from 'aws4fetch';
-import { UserError } from './errors';
+import { UserError } from '@/lib/errors';
 
 export type StoredObject = { body: Uint8Array<ArrayBuffer>; etag: string; type: string };
 
@@ -153,11 +153,11 @@ export const within = (store: Storage, prefix: string): Storage => ({
   list: async (under) => (await store.list(prefix + under)).map((key) => key.slice(prefix.length)),
 });
 
-/** Changes a JSON file, starting over if someone else changed it meanwhile. */
-export async function updateJson<T>(store: Storage, key: string, whenMissing: () => T | Promise<T>, change: (value: T) => T): Promise<T> {
+/** Changes a JSON file, starting over if someone else changed it meanwhile. `first` is the file when it is already being read. */
+export async function updateJson<T>(store: Storage, key: string, whenMissing: () => T | Promise<T>, change: (value: T) => T, first?: Promise<StoredObject | null>): Promise<T> {
   for (let attempt = 0; attempt < 10; attempt += 1) {
     if (attempt) await new Promise((r) => setTimeout(r, Math.random() * 100 * attempt));
-    const current = await store.get(key);
+    const current = await (attempt || !first ? store.get(key) : first);
     const next = change(current ? JSON.parse(new TextDecoder().decode(current.body)) : await whenMissing());
     const condition = current ? { ifMatch: current.etag } : { ifAbsent: true as const };
     if (await store.put(key, JSON.stringify(next), 'application/json', condition)) return next;

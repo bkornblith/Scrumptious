@@ -1,26 +1,23 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { store } from '@/lib/client/store';
 import type { Recipe } from '@/lib/types';
 import { useLibrary } from './Library';
 
-/**
- * The recipe with this id: at once if it has been open before, then refreshed.
- * `fresh` says the server's copy has arrived, which editing must wait for.
- */
-export function useRecipe(id: string): { recipe?: Recipe; fresh: boolean; error: string } {
-  const { opened, open } = useLibrary();
+/** The recipe with this id. It is nearly always on the device; if not, it is asked for. */
+export function useRecipe(id: string): { recipe?: Recipe; error: string } {
+  const recipe = useLibrary().copies[id];
   const [error, setError] = useState('');
-  const [fresh, setFresh] = useState(false);
-  const recipe = opened(id);
+  const missing = !recipe;
   useEffect(() => {
+    if (!missing) return;
     let current = true;
     setError('');
-    setFresh(false);
-    open(id).then(() => current && setFresh(true), (e: Error) => current && setError(e.message));
+    store.fetchOne(id).catch((e: Error) => current && setError(e.message));
     return () => {
       current = false;
     };
-  }, [id, open]);
-  return { recipe, fresh, error };
+  }, [id, missing]);
+  return { recipe, error };
 }

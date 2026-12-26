@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import type { UserSummary } from '../types';
-import { UserError } from './errors';
+import { UserError } from '@/lib/errors';
 import { GROCERIES } from './groceries';
 import { RecipeBook } from './recipes';
 import { cleanSettings, saveSettings } from './settings';

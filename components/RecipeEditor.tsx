@@ -1,8 +1,8 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type FormEvent } from 'react';
 import { api } from '@/lib/client/api';
+import { go, useParam } from '@/lib/client/navigate';
 import { APP_NAME, duration, hostOf, pictureUrl, webAddress } from '@/lib/format';
 import { ingredientLine, splitIngredient } from '@/lib/ingredient';
 import { repairStarts, startOptions } from '@/lib/plan';
@@ -12,6 +12,7 @@ import { ConfirmButton } from './ConfirmButton';
 import { useLibrary } from './Library';
 import { useRecipe } from './useRecipe';
 import { moved, useSort } from './useSort';
+import { Working } from './Working';
 
 type Keyed<T> = T & { row: number };
 /** A line of the ingredient list: an ingredient as it is typed, or the heading of a section with its name. */
@@ -85,8 +86,8 @@ const draftOf = (r: Recipe): Draft => ({
 });
 
 export function EditRecipe({ id }: { id: string }) {
-  const { recipe, fresh, error } = useRecipe(id);
-  if (recipe && fresh) return <Editor recipe={recipe} />;
+  const { recipe, error } = useRecipe(id);
+  if (recipe) return <Editor key={id} recipe={recipe} />;
   return (
     <main className="page full">
       <div className="bar"><BackLink /></div>
@@ -96,11 +97,11 @@ export function EditRecipe({ id }: { id: string }) {
 }
 
 export function NewRecipe() {
-  return <Editor link={useSearchParams().get('link') ?? ''} />;
+  const link = useParam('link') ?? '';
+  return <Editor key={link} link={link} />;
 }
 
 function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
-  const router = useRouter();
   const { recipes, view, save, remove } = useLibrary();
   const [d, setDraft] = useState<Draft>(() =>
     recipe ? draftOf(recipe) : {
@@ -113,7 +114,6 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   /** The step or note whose settings show. The rest are only their words. */
   const [opened, setOpened] = useState<number | null>(recipe ? null : 1);
   const [showOriginal, setShowOriginal] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [uploads, setUploads] = useState(0);
   const dirty = useRef(false);
 
@@ -124,6 +124,14 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
+  }, [recipe]);
+
+  // It opens with this device's copy. A newer one that arrives shows too, until something is changed here.
+  const shown = useRef(recipe);
+  useEffect(() => {
+    if (!recipe || recipe === shown.current) return;
+    if (!dirty.current && JSON.stringify({ ...recipe, version: '' }) !== JSON.stringify({ ...shown.current, version: '' })) setDraft(draftOf(recipe));
+    shown.current = recipe;
   }, [recipe]);
 
   const names = (pick: 'category' | 'source') => [...new Set((recipes ?? []).map((r) => r[pick]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -171,12 +179,12 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
 
   const leave = () => {
     dirty.current = false;
-    router.push(recipe ? `/recipes/${recipe.id}` : '/');
+    go(recipe ? `/recipes/${recipe.id}` : '/');
   };
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (saving || uploads) return;
+    if (uploads) return;
     const problems = {
       title: d.title.trim() ? undefined : 'Give it a name first.',
       link: !d.link.trim() || webAddress(d.link) ? undefined : 'That doesn’t look like a web address.',
@@ -186,11 +194,10 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
       document.getElementById(problems.title ? 'title' : 'link')?.focus();
       return;
     }
-    setSaving(true);
     const lines = d.lines.filter((l) => l.text.trim() || (l.kind === 'step' && l.picture));
     const { lines: _, ...rest } = d;
     try {
-      const saved = await save(
+      const saved = save(
         {
           ...rest,
           serves: Number(d.serves) || 1,
@@ -202,10 +209,9 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
         recipe?.id,
       );
       dirty.current = false;
-      router.push(`/recipes/${saved.id}`);
+      go(`/recipes/${saved.id}`);
     } catch (error) {
       setErrors({ other: (error as Error).message });
-      setSaving(false);
     }
   };
 
@@ -217,8 +223,9 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
         <div className="bar">
           <button type="button" className="action" onClick={leave}>Cancel</button>
           {errors.other && <span role="alert" className="error">{errors.other}</span>}
-          <button type="submit" className="primary" disabled={saving || uploads > 0}>
-            {uploads ? 'Adding picture…' : saving ? 'Saving…' : 'Save'}
+          <Working />
+          <button type="submit" className="primary" disabled={uploads > 0}>
+            {uploads ? 'Adding picture…' : 'Save'}
           </button>
         </div>
 
@@ -372,9 +379,9 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
               label="Delete recipe"
               question="Delete this recipe?"
               confirm="Delete"
-              onConfirm={async () => {
-                await remove(recipe);
+              onConfirm={() => {
                 dirty.current = false;
+                remove(recipe);
               }}
             />
           </div>
