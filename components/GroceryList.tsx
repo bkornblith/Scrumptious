@@ -16,6 +16,7 @@ export function GroceryList() {
   const recipe = recipes?.find((r) => r.id === from);
   const [own, setOwn] = useState('');
   const lines = useMemo(() => groceryLines(items ?? [], settings.measurements), [items, settings.measurements]);
+  const titles = useMemo(() => new Map(recipes?.map((r) => [r.id, r.title])), [recipes]);
   const left = lines.filter((l) => !l.done).length;
   useEffect(() => {
     document.title = `Grocery list · ${APP_NAME}`;
@@ -23,15 +24,11 @@ export function GroceryList() {
 
   return (
     <main className="page full">
-      <header className="top only-tabs">
+      <header className="top">
         <Brand />
         <Tabs at="groceries" />
-        <SettingsLink />
-      </header>
-      <div className="groceries">
-        <h1 className="hidden">Grocery list</h1>
-        {recipe && <BackLink href={`/recipes/${recipe.id}`} label={recipe.title} />}
         <form
+          className="find own"
           onSubmit={(e) => {
             e.preventDefault();
             const name = own.trim();
@@ -41,35 +38,47 @@ export function GroceryList() {
         >
           <label htmlFor="own" className="hidden">Add something else</label>
           <input id="own" className="field" type="text" autoComplete="off" enterKeyHint="done" maxLength={200} placeholder="Add something else" value={own} onChange={(e) => setOwn(e.target.value)} />
-          <button className="action">Add</button>
+          <button className="primary">Add</button>
         </form>
-        {!items && error && <div className="blank" role="alert">{error} <button className="action" onClick={reload}>Try again</button></div>}
-        {items && (
-          <div className="groceries-status">
-            <span role="status">{left ? `${left} to buy` : lines.length ? 'You have everything' : 'Nothing to buy yet. Open a recipe and tap what you need.'}</span>
-            {left < lines.length && <button className="action" onClick={() => change({ remove: lines.filter((l) => l.done).flatMap((l) => l.ids) })}>Done shopping</button>}
+        <SettingsLink />
+      </header>
+      <h1 className="hidden">Grocery list</h1>
+      {recipe && <BackLink href={`/recipes/${recipe.id}`} label={recipe.title} />}
+      {!items && error && <div className="blank" role="alert">{error} <button className="action" onClick={reload}>Try again</button></div>}
+      {items && (
+        <div className="groceries">
+          <div className="row headings">
+            <span className="col-title">
+              <span className="heading">Name</span>
+              {lines.length > 0 && <span role="status">{left ? `${left} to buy` : 'You have everything'}</span>}
+              {left < lines.length && <button className="action" onClick={() => change({ remove: lines.filter((l) => l.done).flatMap((l) => l.ids) })}>Done shopping</button>}
+            </span>
+            <span className="grocery-amount">Amount</span>
+            <span className="grocery-for">Recipe</span>
           </div>
-        )}
-        {AISLES.map((aisle) => {
-          const here = lines.filter((l) => l.aisle === aisle);
-          return here.length > 0 && (
-            <section key={aisle} aria-label={aisle}>
-              <h2>{aisle}</h2>
-              <div className="grocery-items">
+          {AISLES.map((aisle) => {
+            const here = lines.filter((l) => l.aisle === aisle);
+            return here.length > 0 && (
+              <section key={aisle} aria-label={aisle}>
+                <h2 className="row aisle">{aisle}</h2>
                 {here.map((l) => (
-                  <button key={l.key} className="grocery" aria-pressed={l.done} onClick={() => change({ done: Object.fromEntries(l.ids.map((id) => [id, !l.done])) })}>
-                    <span className="box">
-                      <svg aria-hidden="true" width="12" height="10" viewBox="0 0 10 8" fill="none" stroke="#fff" strokeWidth="1.8"><path d="M1 4l3 3 5-6" /></svg>
-                    </span>
-                    <span className="grocery-name">{l.name}</span>{' '}
-                    <span className="grocery-amount">{l.amount}</span>
+                  <button key={l.key} className="row grocery" aria-pressed={l.done} onClick={() => change({ done: Object.fromEntries(l.ids.map((id) => [id, !l.done])) })}>
+                    <span className="col-title">
+                      <span className="box">
+                        <svg aria-hidden="true" width="12" height="10" viewBox="0 0 10 8" fill="none" stroke="#fff" strokeWidth="1.8"><path d="M1 4l3 3 5-6" /></svg>
+                      </span>
+                      <span className="grocery-name">{l.name}</span>
+                    </span>{' '}
+                    <span className="grocery-amount">{l.amount}</span>{' '}
+                    <span className="grocery-for">{l.recipes.flatMap((id) => titles.get(id) ?? []).join(', ')}</span>
                   </button>
                 ))}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+              </section>
+            );
+          })}
+          {lines.length === 0 && <div className="row none">Nothing to buy yet. Open a recipe and tap what you need.</div>}
+        </div>
+      )}
     </main>
   );
 }

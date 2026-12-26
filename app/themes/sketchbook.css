@@ -67,7 +67,7 @@
 
   /* Titles are typed twice over, with pink marker behind each line. */
   h1, #section-title { font: 700 var(--title-size)/64px var(--type); background: url('./sketchbook/marker.webp') 0 36px / 100% 22px no-repeat, url('./sketchbook/marker.webp') 0 100px / 100% 22px no-repeat, url('./sketchbook/marker.webp') 0 164px / 100% 22px no-repeat; }
-  h1 { position: relative; padding: 0 30px; }
+  h1:not(.hidden) { position: relative; padding: 0 30px; }
   .settings-title { width: max-content; margin-left: -10px; padding: 0 16px 0 10px; }
   .part h2, .groceries h2, .ingredient-section, .ingredient + .ingredient-section, #section-title { width: max-content; max-width: 100%; margin-left: -10px; padding: 0 16px 0 10px; background: url('./sketchbook/marker.webp') 0 8px / 100% 21px no-repeat; text-decoration: none; }
   .part h2, #section-title { font: 700 21px/32px var(--type); }
@@ -101,7 +101,7 @@
     .sheets { --pile: 70px; --pile-out: 14px; --torn: 56px; height: calc(100vh - 46px); height: calc(100svh - 46px); }
     .page[data-sheets] > .top { margin-inline: 0; padding-inline: 0; animation: none; }
     .top { top: 0; margin-top: 0; padding-top: 32px; border-top: 0; background: none; }
-    h1 { padding: 0 20px; }
+    h1:not(.hidden) { padding: 0 20px; }
     #section-title { font-size: 28px; line-height: 64px; letter-spacing: 0; text-transform: none; background-position: 0 36px; }
     .main-picture { height: 288px; margin: 0 0 0 -8px; width: calc(100% + 16px); }
   }
