@@ -249,6 +249,8 @@ export const store = {
     taken += 1;
     save(withRecipe(state.saved, recipe));
   },
+  /** Whether the page can load again without losing a change or sending one twice. Changes that wait on the device are fine. */
+  safe: () => !sending && unstored.size === 0,
   /** Sends what is left, and says whether everything is sent. */
   async finish(): Promise<boolean> {
     await send();

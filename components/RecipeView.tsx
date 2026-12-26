@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { forServings, ingredientsByStep, plainFractions } from '@/lib/amounts';
 import { idsFor, isWater, itemFor } from '@/lib/groceries';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
+import { carried, useCarry } from '@/lib/client/update';
 import { APP_NAME, duration, hostOf, pictureUrl } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
 import { aroundTime } from '@/lib/times';
@@ -28,7 +29,8 @@ export function RecipeView({ id }: { id: string }) {
 
 function Loaded({ recipe }: { recipe: Recipe }) {
   const { recipes, cooks, setCook, now, settings, groceries } = useLibrary();
-  const [chosenServes, setServes] = useState(0);
+  const [chosenServes, setServes] = useState(() => carried<number>('serves') ?? 0);
+  useCarry('serves', chosenServes);
   const serves = chosenServes || recipe.serves;
   const cook = cooks[recipe.id] as Cook | undefined;
   const blocks = useMemo(() => plan(recipe.steps), [recipe]);

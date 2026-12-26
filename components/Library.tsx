@@ -7,6 +7,7 @@ import { go, staying } from '@/lib/client/navigate';
 import { usePhotos, type Photos } from '@/lib/client/photos';
 import { keepLast, lastSettings, wearTheme } from '@/lib/client/settings';
 import { seen, store } from '@/lib/client/store';
+import { carried, keepUpdated, useBusy, useCarry } from '@/lib/client/update';
 import { count, hostOf } from '@/lib/format';
 import { cleanRecipe } from '@/lib/recipe';
 import type { GroceryChange, GroceryItem, Me, Recipe, RecipeInput, RecipeSummary, Settings } from '@/lib/types';
@@ -75,6 +76,17 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const say = useCallback<Library['say']>((text, link) => setToast({ text, link }), []);
 
   useEffect(() => store.start(say), [say]);
+
+  // A newer version of the app takes over by itself, and opens as this one was.
+  useEffect(keepUpdated, []);
+  useBusy(importing !== null || toast !== null);
+  useCarry('view', view);
+  useCarry('importError', importError);
+  useEffect(() => {
+    const before = carried<View>('view');
+    if (before) changeView({ ...EVERYTHING, ...before });
+    setImportError(carried<Library['importError']>('importError') ?? null);
+  }, []);
 
   // The last known settings show at once, then the saved ones, which every device shares.
   const settings = known ?? last;
