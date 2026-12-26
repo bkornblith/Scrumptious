@@ -26,7 +26,11 @@ test('needs the password', async ({ page, request }) => {
   expect((await askLibrary(request)).status()).toBe(401);
   expect((await request.post('/api/import', { data: { link: SITE } })).status()).toBe(401);
   await page.goto('/recipes/new');
-  await expect(page).toHaveURL('/login?next=%2Frecipes%2Fnew');
+  await expect(page).toHaveURL(/\/login\?next=(\/|%2F)recipes(\/|%2F)new$/);
+  // A cookie that no longer counts gets the form too, and isn't repeated in any answer.
+  const old = await request.get('/login?next=/groceries', { maxRedirects: 0, headers: { cookie: 'scrumptious=out-of-date' } });
+  expect(old.status()).toBe(200);
+  expect(JSON.stringify(old.headers()) + (await old.text())).not.toContain('out-of-date');
   await page.getByLabel('Username').fill('ben');
   await page.getByLabel('Password').fill('wrong');
   await page.getByRole('button', { name: 'Sign in' }).click();

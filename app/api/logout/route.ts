@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { COOKIE } from '@/lib/server/auth';
+import { COOKIE } from '@/lib/cookie';
 
 export async function POST() {
   (await cookies()).delete(COOKIE);

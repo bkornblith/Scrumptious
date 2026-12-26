@@ -1,4 +1,3 @@
-import sharp from 'sharp';
 import { amountText, measureOf, plainFractions } from '../../amounts';
 import type { Doubt, PhotoRecipe } from '../../photos';
 import { lengthsIn } from '../../times';
@@ -7,6 +6,7 @@ import { countOne, usedToday } from '../allowance';
 import { UserError } from '@/lib/errors';
 import { cleanRecipe } from '../../recipe';
 import { RecipeBook } from '../recipes';
+import { loadSharp } from '../sharp';
 import type { Storage } from '../storage';
 import { guessCategory } from './guess';
 import { splitIngredient } from '../../ingredient';
@@ -95,6 +95,7 @@ async function ask({ model, options }: Reader, image: string): Promise<Reading[]
 
 async function prepare(photo: Uint8Array): Promise<string> {
   try {
+    const sharp = await loadSharp();
     const jpeg = await sharp(photo, { limitInputPixels: 60_000_000 }).rotate().resize({ width: SIZE, height: SIZE, fit: 'inside', withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 85 }).toBuffer();
     return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
   } catch {

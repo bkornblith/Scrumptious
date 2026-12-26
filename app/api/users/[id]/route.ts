@@ -3,8 +3,6 @@ import { removeUser, setPassword } from '@/lib/server/users';
 
 type Params = { id: string };
 
-export const maxDuration = 60;
-
 export const PUT = adminRoute<Params>(async (request, { id }) => {
   const body = (await readJson(request)) as { password?: unknown } | null;
   await setPassword(id, body?.password);

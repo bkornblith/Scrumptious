@@ -6,8 +6,6 @@ import { drawPictures } from '@/lib/server/sketch';
 import { storeFor } from '@/lib/server/users';
 import type { ImportUpdate } from '@/lib/types';
 
-export const maxDuration = 60;
-
 /** Answers with one JSON object per line, so the app can show how far the import is. */
 export const POST = route(async (request, _, user) => {
   const body = (await readJson(request)) as { link?: unknown } | null;

@@ -7,9 +7,6 @@ import { storeFor } from '@/lib/server/users';
 
 type Params = { id: string };
 
-// Pictures are drawn after the answer is sent.
-export const maxDuration = 60;
-
 export const GET = route<Params>(async (_, { id }, user) => Response.json(await new RecipeBook(storeFor(user)).get(id)));
 
 export const PUT = route<Params>(async (request, { id }, user) => {

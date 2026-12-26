@@ -1,8 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { COOKIE } from '../cookie';
 import { missingSettings } from './storage';
 import { ADMIN, checkPassword, findUser, type User } from './users';
 
-export const COOKIE = 'scrumptious';
 
 const digest = (secret: string, message: string) => createHmac('sha256', secret).update(message).digest('base64url');
 const same = (a: string, b: string) => {
@@ -35,9 +35,6 @@ export async function sessionToken(user: User): Promise<string> {
 
 const isAdmin = (cookie: string | undefined) =>
   !adminPassword() /* Only possible in development. */ || (cookie !== undefined && same(cookie, digest(adminPassword(), 'signed in')));
-
-/** Whether this looks like someone's cookie, without reading who the users are. */
-export const mayBeSignedIn = (cookie: string | undefined): boolean => missingSettings().length === 0 && (/^[\w-]+\.[\w-]+$/.test(cookie ?? '') || isAdmin(cookie));
 
 export async function userFor(cookie: string | undefined): Promise<User | null> {
   if (missingSettings().length) return null;

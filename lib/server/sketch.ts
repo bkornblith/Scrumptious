@@ -1,6 +1,6 @@
-import sharp from 'sharp';
 import { countOne, usedToday } from './allowance';
 import { readSettings } from './settings';
+import { loadSharp } from './sharp';
 import { SKETCHES } from './storage';
 import { storeFor, type User } from './users';
 
@@ -56,6 +56,7 @@ export async function drawPictures(user: User): Promise<void> {
 }
 
 export async function redraw(photo: Uint8Array): Promise<Uint8Array> {
+  const sharp = await loadSharp();
   const { data, info } = await sharp(photo).flatten({ background: '#fff' }).resize({ width: LOOK, height: LOOK, fit: 'inside' }).jpeg({ quality: 90 }).toBuffer({ resolveWithObject: true });
   const scale = SIZE / Math.max(info.width, info.height);
   const side = (length: number) => String(Math.max(256, Math.round((length * scale) / 16) * 16));
@@ -79,6 +80,7 @@ export async function redraw(photo: Uint8Array): Promise<Uint8Array> {
 
 /** Clears the white around a drawing, so the page shows behind it, and trims what is left. */
 export async function cutOut(drawing: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  const sharp = await loadSharp();
   const { data, info } = await sharp(drawing).removeAlpha().toColorspace('srgb').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width, height } = info;
   const lightness = (i: number) => Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
