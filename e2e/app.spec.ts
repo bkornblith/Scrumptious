@@ -753,16 +753,16 @@ test.describe('signed in', () => {
   });
 
   test('puts ingredients on the grocery list, adds them up, and checks them off, even without a connection @phone', async ({ page, context }) => {
-    const ing = (amount: number, unit: string, name: string) => ({ amount, unit, name });
-    const { id } = (await (await add(page, { title: 'Curry', serves: 4, ingredients: [ing(1, '', 'onion, diced'), ing(1, 'cup', 'rice'), ing(2, 'cup', 'water')], steps: [{ key: 1, text: 'Fry the onion.' }] })).json()) as { id: string };
-    await add(page, { title: 'Chili', serves: 4, ingredients: [ing(2, '', 'onions, chopped'), ing(1, 'lb', 'ground beef')], steps: [] });
+    const ing = (amount: number, unit: string, name: string, prep = '') => ({ amount, unit, name, prep });
+    const { id } = (await (await add(page, { title: 'Curry', serves: 4, ingredients: [ing(1, '', 'onion', 'diced'), ing(1, 'cup', 'rice'), ing(2, 'cup', 'water')], steps: [{ key: 1, text: 'Fry the onion.' }] })).json()) as { id: string };
+    await add(page, { title: 'Chili', serves: 4, ingredients: [ing(2, '', 'onions', 'chopped'), ing(1, 'lb', 'ground beef')], steps: [] });
     await page.goto(`/recipes/${id}`);
     const onion = page.getByRole('button', { name: /onion, diced/ });
     await expect(onion).toHaveAttribute('aria-pressed', 'false');
-    const place = await page.getByText('onion, diced').boundingBox();
+    const place = await page.getByRole('region', { name: 'Ingredients' }).getByText('onion').boundingBox();
     await onion.click();
     await expect(onion).toHaveAttribute('aria-pressed', 'true');
-    expect((await page.getByText('onion, diced').boundingBox())!.width).toBe(place!.width);
+    expect((await page.getByRole('region', { name: 'Ingredients' }).getByText('onion').boundingBox())!.width).toBe(place!.width);
     await onion.click();
     await expect(onion).toHaveAttribute('aria-pressed', 'false');
     await page.getByRole('button', { name: 'Add all to list' }).click();
@@ -798,7 +798,7 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: /^ground beef/ }).click();
     await expect(page.getByText('2 to buy', { exact: true })).toBeVisible();
     await context.setOffline(false);
-    await expect.poll(kept).toEqual([['ground beef', true], ['onion, diced', true], ['onions, chopped', true], ['paper towels', false], ['rice', false]]);
+    await expect.poll(kept).toEqual([['ground beef', true], ['onion', true], ['onions', true], ['paper towels', false], ['rice', false]]);
 
     await page.getByRole('button', { name: 'Done shopping' }).click();
     await expect(page.getByRole('region', { name: 'Produce' })).toHaveCount(0);

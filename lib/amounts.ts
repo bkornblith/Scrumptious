@@ -159,7 +159,7 @@ const roundTo = <T extends Quantity>(q: T, part: number): T => {
 
 /** What a weight in a note tells: the size printed on a can, or the weight of each piece. */
 type Size = 'label' | 'piece';
-const CONTAINER = /\b(cans?|tins?|jars?|packages?|packets?|packs?|box(es)?|bags?|cartons?|tubs?|bottles?|containers?)\b/i;
+export const CONTAINER = /\b(pkgs?|cans?|tins?|jars?|packages?|packets?|packs?|box(es)?|bags?|cartons?|tubs?|bottles?|containers?)\b/i;
 
 function toAmerican(q: Measure, name: string, size?: Size): Measure {
   const plain = name.toLowerCase();
@@ -214,8 +214,10 @@ const MEASURE_RE = new RegExp(`${RANGE}[\\s-]*(fl\\.? oz|[a-zA-Z]+)\\b`, 'g');
  * What the recipe itself says always beats a conversion, so "1 cup flour (125 g)"
  * is 1 cup or 125 g. The size in "2 cans tomatoes (400 g)" stays the size of one can.
  */
-export function measureFor({ amount, max, unit, name }: Ingredient, scale: number, to: Measurements): { measure: Measure; name: string } {
+export function measureFor({ amount, max, unit, name, prep }: Ingredient, scale: number, to: Measurements): { measure: Measure; name: string } {
   const exact = scale === 1;
+  // Chopped chocolate goes in a cup, a bar of it doesn't.
+  const what = prep ? `${name}, ${prep}` : name;
   const scaled = (q: Quantity, u: string): Measure => ({ ...times(quantity(q.amount, q.max), scale), unit: u, exact });
   const main = scaled({ amount, max }, unit);
   const [whole, note = ''] = name.match(NOTE) ?? [''];
@@ -223,13 +225,13 @@ export function measureFor({ amount, max, unit, name }: Ingredient, scale: numbe
     const u = measureOf(word);
     return u ? [{ ...quantity(toNumber(low), high ? toNumber(high) : undefined), unit: u }] : [];
   });
-  if (!measures.length) return { measure: convert(main, name, to), name };
+  if (!measures.length) return { measure: convert(main, what, to), name };
 
   const extra = /^plus\b/i.test(note);
   if (measureOf(unit) && !extra && !/\beach\b/i.test(note)) {
     // The note gives the same amount again.
     const own = systemOf(unit) !== undefined && systemOf(unit) !== to ? measures.find((m) => systemOf(m.unit) === to) : undefined;
-    return { measure: convert(own ? scaled(own, own.unit) : main, name, to), name: name.replace(whole, '') };
+    return { measure: convert(own ? scaled(own, own.unit) : main, what, to), name: name.replace(whole, '') };
   }
   const size = extra ? undefined : CONTAINER.test(`${unit} ${name}`) ? 'label' : 'piece';
   const rewritten = note.replace(MEASURE_RE, (all, low, high, word) => {
@@ -237,10 +239,10 @@ export function measureFor({ amount, max, unit, name }: Ingredient, scale: numbe
     if (!u) return all;
     const q = { ...quantity(toNumber(low), high ? toNumber(high) : undefined), unit: u, exact: true };
     const shown = extra ? times({ ...q, exact }, scale) : q;
-    const result = convert(shown, name, to, size);
+    const result = convert(shown, what, to, size);
     return result === q ? all : writeMeasure(result);
   });
-  return { measure: convert(main, name, to), name: name.replace(whole, ` (${rewritten})`) };
+  return { measure: convert(main, what, to), name: name.replace(whole, ` (${rewritten})`) };
 }
 
 /** The same, written out. */

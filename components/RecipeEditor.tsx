@@ -5,7 +5,7 @@ import { api } from '@/lib/client/api';
 import { go, useParam } from '@/lib/client/navigate';
 import { useBusy } from '@/lib/client/update';
 import { APP_NAME, duration, hostOf, pictureUrl, webAddress } from '@/lib/format';
-import { ingredientLine, splitIngredient } from '@/lib/ingredient';
+import { ingredientLine, readIngredient } from '@/lib/ingredient';
 import { repairStarts, startOptions } from '@/lib/plan';
 import type { Ingredient, Note, NoteKind, Recipe, Starts, Step } from '@/lib/types';
 import { BackLink } from './BackLink';
@@ -39,7 +39,7 @@ function ingredientsIn(rows: IngredientDraft[]): Ingredient[] {
   return rows.flatMap(({ text, heading, was }) => {
     if (heading) section = text.trim() || section;
     if (heading || !text.trim()) return [];
-    const { section: _, ...found } = was && text === ingredientLine(was) ? was : splitIngredient(text);
+    const { section: _, ...found } = was && text === ingredientLine(was) ? was : readIngredient(text);
     return [section ? { ...found, section } : found];
   });
 }

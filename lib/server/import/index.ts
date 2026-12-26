@@ -7,6 +7,7 @@ import { RecipeBook } from '../recipes';
 import type { Storage } from '../storage';
 import { download, HttpError } from './fetch';
 import { guessCategory } from './guess';
+import { askRemarks, tidyIngredients } from './ingredients';
 import { askLabels } from './label';
 import { parseRecipe } from './parse';
 import { labelled, readSteps } from './steps';
@@ -67,8 +68,9 @@ export async function importRecipe(store: Storage, link: string, report: Report)
   const found = parseRecipe(decodePage(page.body, page.type), page.url);
   if (!found) throw new UserError(`Couldn’t find a recipe on that ${host} page.`, 422);
 
-  // The AI reads the steps while the pictures are copied.
+  // The AI reads the steps and ingredients while the pictures are copied.
   const reading = readSteps(found.steps, found.notes, found.title, askLabels);
+  const tidying = tidyIngredients(found.ingredients, askRemarks);
 
   // Steps often repeat the main picture, so each address is only copied once.
   const copies = new Map<string, Promise<string>>();
@@ -92,6 +94,7 @@ export async function importRecipe(store: Storage, link: string, report: Report)
   const [main, ...rest] = await Promise.all(wanted.map(copyOnce));
   report('Sorting the steps', 0.92);
   const { steps, notes, pictureOf } = await reading;
+  const { ingredients, original } = await tidying;
   report('Saving', 0.95);
   const input: RecipeInput = {
     title: found.title,
@@ -102,11 +105,11 @@ export async function importRecipe(store: Storage, link: string, report: Report)
     source: all.find((r) => r.source && hostOf(r.link) === host)?.source ?? (found.siteName || host),
     link: address,
     picture: main,
-    ingredients: found.ingredients,
+    ingredients,
     steps: steps.map((s) => ({ ...s, picture: rest[pictureOf.get(s.key) ?? -1] ?? '' })),
     notes,
     // Notes that were left out can still be read here.
-    original: [...found.steps.map((s) => labelled(s.label, s.text)), ...found.notes.map((n) => `Note: ${n}`)],
+    original: [...original, ...found.steps.map((s) => labelled(s.label, s.text)), ...found.notes.map((n) => `Note: ${n}`)],
   };
   return { recipe: await book.save(cleanRecipe(input)), existed: false };
 }

@@ -6,6 +6,8 @@ export type Ingredient = {
   /** As the recipe gives it, in one spelling: "cup", "g", "clove". Empty for things simply counted. */
   unit: string;
   name: string;
+  /** What to do to it first, such as "minced", or what to know to use it right. */
+  prep?: string;
   /** The part of the recipe it is for, such as "Crust", when the recipe groups its ingredients. */
   section?: string;
 };
@@ -39,7 +41,7 @@ export type Step = {
 };
 
 /** Something on the grocery list: an ingredient as its recipe has it, or something typed in. */
-export type GroceryItem = Omit<Ingredient, 'section'> & {
+export type GroceryItem = Omit<Ingredient, 'section' | 'prep'> & {
   id: string;
   /** The recipe it is for. Missing for something typed in. */
   recipe?: string;
@@ -79,7 +81,7 @@ export type RecipeInput = {
   ingredients: Ingredient[];
   steps: Step[];
   notes: Note[];
-  /** The instructions as the page had them, when it was imported. */
+  /** The instructions as the page had them, when it was imported, after the ingredients that were shortened. */
   original?: string[];
 };
 

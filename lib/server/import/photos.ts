@@ -10,6 +10,7 @@ import { RecipeBook } from '../recipes';
 import type { Storage } from '../storage';
 import { guessCategory } from './guess';
 import { splitIngredient } from '../../ingredient';
+import { askRemarks, tidyIngredients } from './ingredients';
 import { askLabels } from './label';
 import { ingredientsFrom, NUMBERED } from './parse';
 import { isHeadingLine } from './sections';
@@ -252,15 +253,15 @@ export async function savePhotoRecipe(store: Storage, value: unknown): Promise<R
   if (!found) throw new UserError('There is nothing in that recipe yet.');
   if (!found.title) throw new UserError('Give it a name first.');
   const book = new RecipeBook(store);
-  const [all, { steps, notes }] = await Promise.all([book.list(), readSteps(found.steps.map((text) => ({ text, picture: '' })), found.notes, found.title, askLabels)]);
+  const [all, { steps, notes }, { ingredients, original }] = await Promise.all([book.list(), readSteps(found.steps.map((text) => ({ text, picture: '' })), found.notes, found.title, askLabels), tidyIngredients(ingredientsFrom(found.ingredients), askRemarks)]);
   return book.save(cleanRecipe({
     title: found.title,
     category: guessCategory([], found.title, [...new Set(all.map((r) => r.category))]),
     serves: servesIn(found.serves) || 4,
     minutes: timeIn(found.time),
-    ingredients: ingredientsFrom(found.ingredients),
+    ingredients,
     steps,
     notes,
-    original: [...found.steps, ...found.notes.map((n) => `Note: ${n}`)],
+    original: [...original, ...found.steps, ...found.notes.map((n) => `Note: ${n}`)],
   }));
 }
