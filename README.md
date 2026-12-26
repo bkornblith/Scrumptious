@@ -109,6 +109,8 @@ npm run check
 
 That runs everything side by side. While you work, `npm run typecheck`, `npm test` and `npm run e2e -- -g "part of a test's name"` run only what you need. Each browser test worker has its own copy of the app and its storage (`e2e/test.ts`), so tests can run in any order beside each other.
 
+Merging to `main` puts a change live. Other branches get a preview on Vercel only when the last commit's title has `[preview]` in it (`scripts/skip-preview.sh`).
+
 When a change affects what the app does or how it is set up, update this README in the same pull request.
 
 ## License
