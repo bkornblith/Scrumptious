@@ -1,16 +1,16 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type FormEvent } from 'react';
-import { api } from '@/lib/client/api';
 import { go, useParam } from '@/lib/client/navigate';
-import { useBusy } from '@/lib/client/update';
-import { APP_NAME, duration, hostOf, pictureUrl, webAddress } from '@/lib/format';
+import { newPictureName, sendPicture } from '@/lib/client/pictures';
+import { APP_NAME, duration, hostOf, webAddress } from '@/lib/format';
 import { ingredientLine, readIngredient } from '@/lib/ingredient';
 import { repairStarts, startOptions } from '@/lib/plan';
 import type { Ingredient, Note, NoteKind, Recipe, Starts, Step } from '@/lib/types';
 import { BackLink } from './BackLink';
 import { ConfirmButton } from './ConfirmButton';
 import { useLibrary } from './Library';
+import { Picture } from './Picture';
 import { useRecipe } from './useRecipe';
 import { moved, useSort } from './useSort';
 import { Working } from './Working';
@@ -103,7 +103,7 @@ export function NewRecipe() {
 }
 
 function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
-  const { recipes, view, save, remove } = useLibrary();
+  const { recipes, view, save, remove, dropPicture } = useLibrary();
   const [d, setDraft] = useState<Draft>(() =>
     recipe ? draftOf(recipe) : {
       title: '', category: view.categories.length === 1 ? view.categories[0] : '', serves: '4', minutes: '', link, picture: '',
@@ -115,9 +115,13 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   /** The step or note whose settings show. The rest are only their words. */
   const [opened, setOpened] = useState<number | null>(recipe ? null : 1);
   const [showOriginal, setShowOriginal] = useState(false);
-  const [uploads, setUploads] = useState(0);
   const dirty = useRef(false);
-  useBusy(uploads > 0);
+  /** Whether this page is still open, for what becomes of a picture that can't be saved. */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
 
   useEffect(() => {
     document.title = `${recipe ? 'Edit' : 'New recipe'} · ${APP_NAME}`;
@@ -166,16 +170,21 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const ingredientOrder = useSort((from, to) => change((x) => ({ ...x, ingredients: moved(x.ingredients, from, to) })));
   const lineOrder = useSort((from, to) => change((x) => ({ ...x, lines: moved(x.lines, from, to) })));
 
-  const upload = async (file: File | undefined, done: (picture: string) => void) => {
+  /** Shows a picture at once and sends it meanwhile, so saving never waits for it. */
+  const upload = async (file: File | undefined, before: string, line?: number) => {
     if (!file) return;
-    setUploads((n) => n + 1);
+    const picture = newPictureName();
+    if (line === undefined) set({ picture });
+    else setLine(line, { picture });
     setErrors((e) => ({ ...e, other: undefined }));
     try {
-      done(await api.addPicture(file));
+      await sendPicture(file, picture);
     } catch (error) {
-      setErrors((e) => ({ ...e, other: (error as Error).message }));
-    } finally {
-      setUploads((n) => n - 1);
+      const { message } = error as Error;
+      if (!here.current) return dropPicture(picture, message);
+      const back = <T extends { picture: string }>(x: T): T => (x.picture === picture ? { ...x, picture: before } : x);
+      change((draft) => ({ ...back(draft), lines: draft.lines.map(back) }));
+      setErrors((e) => ({ ...e, other: message }));
     }
   };
 
@@ -186,7 +195,6 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (uploads) return;
     const problems = {
       title: d.title.trim() ? undefined : 'Give it a name first.',
       link: !d.link.trim() || webAddress(d.link) ? undefined : 'That doesn’t look like a web address.',
@@ -226,9 +234,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
           <button type="button" className="action" onClick={leave}>Cancel</button>
           {errors.other && <span role="alert" className="error">{errors.other}</span>}
           <Working />
-          <button type="submit" className="primary" disabled={uploads > 0}>
-            {uploads ? 'Adding picture…' : 'Save'}
-          </button>
+          <button type="submit" className="primary">Save</button>
         </div>
 
         <div className="group">
@@ -264,8 +270,8 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
               <span id="link-error" role="alert" className="error">{errors.link}</span>
             </div>
             <div className="picture-row">
-              {d.picture && <img src={pictureUrl(d.picture)} alt="Recipe picture" />}
-              <PictureButton has={!!d.picture} onPick={(f) => upload(f, (picture) => set({ picture }))} />
+              {d.picture && <Picture name={d.picture} alt="Recipe picture" />}
+              <PictureButton has={!!d.picture} onPick={(f) => upload(f, d.picture)} />
               {d.picture && <button type="button" className="quiet" aria-label="Remove picture" onClick={() => set({ picture: '' })}>Remove</button>}
             </div>
           </div>
@@ -357,12 +363,12 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
                             <>
                               <label><input className="field minutes" type="number" min="0" value={l.minutes} onChange={(e) => setLine(l.key, { minutes: e.target.value })} />min</label>
                               <label><input type="checkbox" checked={l.handsOff} onChange={(e) => setLine(l.key, { handsOff: e.target.checked })} />Hands-off</label>
-                              <PictureButton has={!!l.picture} onPick={(f) => upload(f, (picture) => setLine(l.key, { picture }))} />
+                              <PictureButton has={!!l.picture} onPick={(f) => upload(f, l.picture, l.key)} />
                               {l.picture && <button type="button" className="quiet" aria-label="Remove picture" onClick={() => setLine(l.key, { picture: '' })}>Remove</button>}
                             </>
                           )}
                         </div>
-                        {isStep && l.picture && <img src={pictureUrl(l.picture)} alt="" />}
+                        {isStep && l.picture && <Picture name={l.picture} alt="" />}
                       </div>
                     )}
                     <Handle label={`Move ${name.toLowerCase()}`} {...lineOrder.handle(at)} />

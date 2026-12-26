@@ -374,7 +374,7 @@ h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
 .facts dd { margin: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .part { display: flex; flex-direction: column; }
 .part > .steps { flex: 1; }
-.main-picture { display: block; width: 100%; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--panel-corner); aspect-ratio: 3 / 2; object-fit: cover; }
+.main-picture { display: block; width: 100%; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--panel-corner); aspect-ratio: 3 / 2; object-fit: cover; background: var(--head); }
 .columns { flex: 1; display: grid; grid-template-columns: clamp(250px, 24vw, 380px) minmax(0, 1fr); gap: 16px; padding: 16px 0 24px; }
 .ingredients { overflow: hidden; }
 .ingredients-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; padding: 6px 16px; border-bottom: 1px solid var(--line); background: var(--head); }
@@ -435,7 +435,7 @@ button.ingredient:focus-visible { outline-offset: -2px; }
 .tip { padding-left: 34px; overflow-wrap: anywhere; }
 .tip .note-label { margin-right: 4px; }
 .cook.done .tip, .cook.waiting .tip { color: var(--muted); }
-.step-picture { flex: 0 0 clamp(104px, 32%, 200px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--corner); }
+.step-picture { flex: 0 0 clamp(104px, 32%, 200px); aspect-ratio: 4 / 3; object-fit: cover; background: var(--head); border-radius: var(--corner); }
 
 /* The whole line ticks a step, apart from a time in it that starts a timer. */
 .step-check { flex: 0 0 22px; align-self: flex-start; }

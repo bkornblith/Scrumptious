@@ -35,6 +35,8 @@ type Library = {
   /** Shows the recipe as saved at once, and sends it after. Throws when something in it isn't right. */
   save: (input: RecipeInput, id?: string) => Recipe;
   remove: (id: string) => void;
+  /** Takes a picture that couldn't be saved out of the recipe that has it, and says so. */
+  dropPicture: (picture: string, why: string) => void;
   importing: Progress | null;
   importError: { message: string; link: string } | null;
   importLink: (link: string) => Promise<void>;
@@ -173,6 +175,15 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setCook(id, null);
   }, [setCook]);
 
+  const dropPicture = useCallback<Library['dropPicture']>((picture, why) => {
+    const without = <T extends { picture: string }>(x: T): T => (x.picture === picture ? { ...x, picture: '' } : x);
+    for (const recipe of Object.values(seen(store.state()).copies)) {
+      if (recipe.picture !== picture && !recipe.steps.some((s) => s.picture === picture)) continue;
+      store.change({ kind: 'save', recipe: { ...without(recipe), steps: recipe.steps.map(without) } });
+      say(`A picture of ${recipe.title} wasn’t saved. ${why}`, { href: `/recipes/${recipe.id}/edit`, label: 'Edit' });
+    }
+  }, [say]);
+
   const importLink = useCallback(async (link: string) => {
     if (busy.current) return say('Still adding the last recipe. Try this one again when it’s done.');
     busy.current = true;
@@ -182,7 +193,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setImportError(null);
     setView({ query: '' }); // The list can be searched meanwhile.
     try {
-      const { recipe, existed } = await api.import(link, (stage, fraction) => setImporting({ host, stage, fraction }));
+      const { recipe, existed } = await api.import(link, (stage, fraction) => setImporting({ host, stage, fraction }), (changed) => {
+        // Unless it was deleted meanwhile.
+        if (store.state().saved.copies[changed.id]) store.add(changed);
+      });
       store.add(recipe);
       if (stayed()) {
         go(`/recipes/${recipe.id}`);
@@ -200,9 +214,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   }, [say, setView]);
 
   const library = useMemo<Library>(() => ({
-    me: state.me, recipes, loadError: state.error, reload: store.refresh, view, setView, copies, save, remove,
+    me: state.me, recipes, loadError: state.error, reload: store.refresh, view, setView, copies, save, remove, dropPicture,
     importing, importError, importLink, clearImportError: () => setImportError(null), cooks, setCook, now, settings, setSettings, groceries, photos, addPhotos, say,
-  }), [state.me, recipes, state.error, view, setView, copies, save, remove, importing, importError, importLink, cooks, setCook, now, settings, setSettings, groceries, photos, addPhotos, say]);
+  }), [state.me, recipes, state.error, view, setView, copies, save, remove, dropPicture, importing, importError, importLink, cooks, setCook, now, settings, setSettings, groceries, photos, addPhotos, say]);
 
   return (
     <Context.Provider value={library}>

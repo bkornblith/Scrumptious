@@ -310,7 +310,6 @@ test.describe('signed in', () => {
     await page.getByLabel('Search recipes').focus();
     await page.keyboard.press('ControlOrMeta+v');
     await expect(page.getByRole('progressbar')).toBeVisible();
-    await expect(page.getByText('Copying the picture')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Coconut chickpea curry' })).toBeVisible();
     await expect(page.getByText('Undo')).toHaveCount(0);
     await page.goto('/');
@@ -318,6 +317,53 @@ test.describe('signed in', () => {
     await expect(page.getByText('You already have this one')).toBeVisible();
     await page.goto('/');
     await expect(page.getByRole('link', { name: /Coconut/ })).toHaveCount(1);
+  });
+
+  test('shows an imported recipe before its pictures, and keeps their place @phone', async ({ page }) => {
+    await showPictures(page);
+    await page.reload();
+    let here = false;
+    await page.route('**/api/pictures/*', (route) => (here ? route.continue() : route.fulfill({ status: 404 })));
+    await importing(page, '/curry');
+    const pictures = [page.getByRole('img', { name: 'Coconut chickpea curry' }), page.getByRole('img', { name: 'Step 2' })];
+    const places = () => Promise.all(pictures.map((p) => p.boundingBox()));
+    for (const p of pictures) {
+      await p.scrollIntoViewIfNeeded();
+      await expect(p).toHaveJSProperty('naturalWidth', 1);
+    }
+    const before = await places();
+    here = true;
+    for (const p of pictures) await expect(p).toHaveJSProperty('naturalWidth', 800);
+    expect(await places()).toEqual(before);
+  });
+
+  test('saves a recipe while its picture is still on its way, and says if that fails @phone', async ({ page }) => {
+    await showPictures(page);
+    await page.reload();
+    const photo = await sharp({ create: { width: 1000, height: 600, channels: 3, background: '#446' } }).png().toBuffer();
+    const write = async (title: string) => {
+      let answer = (_: boolean) => {};
+      const works = new Promise<boolean>((done) => { answer = done; });
+      await page.route('**/api/pictures?name=*', async (route) => ((await works) ? route.continue() : route.fulfill({ status: 422, json: { error: 'That file isn’t a picture this app can read.' } })), { times: 1 });
+      await page.goto('/recipes/new');
+      await page.getByLabel('Name').fill(title);
+      await page.locator('.picture-row input[type=file]').setInputFiles({ name: 'tart.png', mimeType: 'image/png', buffer: photo });
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByRole('heading', { name: title })).toBeVisible();
+      await expect(page.getByRole('img', { name: title })).toHaveJSProperty('naturalWidth', 1000);
+      return answer;
+    };
+    const first = await write('Tart');
+    const sent = page.waitForResponse((r) => r.url().includes('/api/pictures?name='));
+    first(true);
+    expect((await sent).status()).toBe(201);
+    await page.reload();
+    await expect(page.getByRole('img', { name: 'Tart' })).toHaveJSProperty('naturalWidth', 1000);
+
+    const second = await write('Pie');
+    second(false);
+    await expect(page.getByText('A picture of Pie wasn’t saved.')).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Pie' })).toHaveCount(0);
   });
 
   test('opens, saves and deletes at once without the server, and catches up later @phone', async ({ page, context }) => {
@@ -512,6 +558,7 @@ test.describe('signed in', () => {
     await expect(starts).toHaveCSS('outline-style', 'solid');
     await page.getByLabel('When step 2 starts').selectOption({ label: 'Same time as step 1' });
     const photo = await sharp({ create: { width: 3000, height: 1500, channels: 3, background: '#446' } }).png().toBuffer();
+    const sent = page.waitForResponse((r) => r.url().includes('/api/pictures?name='));
     await page.locator('.step-fields input[type=file]').setInputFiles({ name: 'beans.png', mimeType: 'image/png', buffer: photo });
     await expect(page.locator('.step-fields img')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -526,6 +573,7 @@ test.describe('signed in', () => {
     await expect(page.getByText('2½ cups')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Ingredients' })).toHaveText(/rice.*Topping.*beans/s);
     await showPictures(page);
+    await sent;
     await page.reload();
     await expect(page.getByRole('img', { name: 'Step 2' })).toHaveJSProperty('naturalWidth', 1200);
 

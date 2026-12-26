@@ -66,6 +66,30 @@ export class RecipeBook {
     if (before) await this.dropPictures(decode<Recipe>(before.body), []);
   }
 
+  /**
+   * Called when the pictures of a new recipe are copied (true) or couldn't be (false). It may have been changed or
+   * deleted meanwhile, so what it no longer uses goes. Answers with the recipe if it had to let go of a picture.
+   */
+  async settlePictures(id: string, copied: Map<string, boolean>): Promise<Recipe | null> {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const found = await this.store.get(keyFor(id));
+      const recipe = found && decodeRecipe(found.body);
+      const used = recipe ? picturesOf(recipe) : [];
+      const have = (name: string) => (copied.get(name) === false ? '' : name);
+      const unused = [...copied.keys()].filter((name) => have(name) && !used.includes(name));
+      if (!recipe || used.every(have)) {
+        await this.deletePictures(unused);
+        return null;
+      }
+      const next: Recipe = { ...recipe, version: randomUUID(), picture: have(recipe.picture), steps: recipe.steps.map((s) => ({ ...s, picture: have(s.picture) })) };
+      if (!(await this.store.put(keyFor(id), JSON.stringify(next), JSON_TYPE, { ifMatch: found.etag }))) continue;
+      await this.changeIndex((all) => all.map((r) => (r.id === id ? summarize(next) : r)));
+      await this.deletePictures(unused);
+      return next;
+    }
+    throw new Error(`${id} kept changing`);
+  }
+
   /** Read while the recipe itself is, which saves a trip. If it changes meanwhile, changeIndex reads it again. */
   private readIndex() {
     const index = this.store.get(INDEX);
@@ -75,7 +99,10 @@ export class RecipeBook {
 
   /** Deletes the pictures a recipe no longer uses. */
   private async dropPictures(before: Recipe, keep: string[]) {
-    const unused = [...new Set(picturesOf(before))].filter((name) => !keep.includes(name));
+    await this.deletePictures([...new Set(picturesOf(before))].filter((name) => !keep.includes(name)));
+  }
+
+  private async deletePictures(unused: string[]) {
     const results = await Promise.allSettled(unused.flatMap((name) => [this.store.delete(`pictures/${name}`), this.store.delete(SKETCHES + name)]));
     // The recipe itself is already changed, so a leftover file isn't worth an error.
     for (const r of results) if (r.status === 'rejected') console.warn('Left a picture behind:', r.reason);

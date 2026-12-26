@@ -143,10 +143,15 @@ export function keepUpdated(): () => void {
 export function useBusy(on: boolean) {
   useEffect(() => {
     if (!on) return;
-    const work = {};
-    busy.add(work);
-    return () => { busy.delete(work); };
+    return hold();
   }, [on]);
+}
+
+/** The same, for work that goes on when its page is left. Call the answer when it is done. */
+export function hold(): () => void {
+  const work = {};
+  busy.add(work);
+  return () => { busy.delete(work); };
 }
 
 /** Takes a value along when the app updates itself. `carried` has it afterwards, until another page is opened. */
