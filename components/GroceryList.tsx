@@ -19,7 +19,6 @@ export function GroceryList() {
   const recipe = recipes?.find((r) => r.id === from);
   const [own, setOwn] = useState('');
   const lines = useMemo(() => groceryLines(items ?? [], settings.measurements), [items, settings.measurements]);
-  const titles = useMemo(() => new Map(recipes?.map((r) => [r.id, r.title])), [recipes]);
   const left = lines.filter((l) => !l.done).length;
   useEffect(() => {
     document.title = `Grocery list · ${APP_NAME}`;
@@ -61,7 +60,6 @@ export function GroceryList() {
               {left < lines.length && <button className="action" onClick={() => change({ remove: lines.filter((l) => l.done).flatMap((l) => l.ids) })}>Done shopping</button>}
             </span>
             <span className="grocery-amount">Amount</span>
-            <span className="grocery-for">Recipe</span>
           </div>
           {AISLES.map((aisle) => {
             const here = lines.filter((l) => l.aisle === aisle);
@@ -76,8 +74,7 @@ export function GroceryList() {
                       </span>
                       <span className="grocery-name">{l.name}</span>
                     </span>{' '}
-                    <span className="grocery-amount">{l.amount}</span>{' '}
-                    <span className="grocery-for">{l.recipes.flatMap((id) => titles.get(id) ?? []).join(', ')}</span>
+                    <span className="grocery-amount">{l.amount}</span>
                   </button>
                 ))}
               </section>
