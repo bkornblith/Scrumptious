@@ -1,7 +1,10 @@
 import type { PhotoRecipe } from '../photos';
-import type { GroceryChange, GroceryItem, ImportUpdate, Recipe, RecipeInput, RecipeSummary, Settings, UserSummary } from '../types';
+import type { GroceryChange, GroceryItem, ImportUpdate, LibraryAnswer, Recipe, Settings, UserSummary } from '../types';
+import { forgetCopies } from './device';
 
-/** The request never got an answer, so it is worth sending again. */
+/** The server understood and said no, so sending the same again won't help. Anything else is worth another try. */
+export class Refused extends Error {}
+/** The request never got an answer. */
 export class Unreachable extends Error {}
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
@@ -12,12 +15,14 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
     throw new Unreachable('Can’t reach the server. Check your connection.');
   }
   if (response.status === 401) {
+    await forgetCopies();
     window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
     return new Promise(() => {}); // The page is leaving, so nothing should react to this.
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(body?.error ?? 'Something went wrong. Please try again.');
+    const message = body?.error ?? 'Something went wrong. Please try again.';
+    throw response.status < 500 && response.status !== 429 ? new Refused(message) : new Error(message);
   }
   return response;
 }
@@ -56,17 +61,20 @@ class ImportFailed extends Error {}
 const send = (method: string, body: unknown): RequestInit => ({
   method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
 });
+/** Goes on when the app is closed right after a change. Browsers only allow that for small requests. */
+const sendOn = (method: string, body: unknown): RequestInit => {
+  const init = send(method, body);
+  return { ...init, keepalive: new Blob([init.body as string]).size < 60_000 };
+};
 
 export const api = {
-  list: () => call<RecipeSummary[]>('/api/recipes'),
+  library: () => call<LibraryAnswer>('/api/library'),
   get: (id: string) => call<Recipe>(`/api/recipes/${id}`),
-  create: (recipe: RecipeInput) => call<Recipe>('/api/recipes', send('POST', recipe)),
-  save: (id: string, recipe: RecipeInput) => call<Recipe>(`/api/recipes/${id}`, send('PUT', recipe)),
-  remove: (id: string) => call<void>(`/api/recipes/${id}`, { method: 'DELETE' }),
-  settings: () => call<Settings>('/api/settings'),
-  saveSettings: (settings: Settings) => call<Settings>('/api/settings', send('PUT', settings)),
-  groceries: () => call<GroceryItem[]>('/api/groceries'),
-  changeGroceries: (change: GroceryChange) => call<GroceryItem[]>('/api/groceries', send('PATCH', change)),
+  some: (ids: string[]) => call<Recipe[]>('/api/recipes/some', send('POST', { ids })),
+  save: ({ id, version: _, ...recipe }: Recipe) => call<Recipe>(`/api/recipes/${id}`, sendOn('PUT', recipe)),
+  remove: (id: string) => call<void>(`/api/recipes/${id}`, { method: 'DELETE', keepalive: true }),
+  saveSettings: (settings: Settings) => call<Settings>('/api/settings', sendOn('PUT', settings)),
+  changeGroceries: (change: GroceryChange) => call<GroceryItem[]>('/api/groceries', sendOn('PATCH', change)),
   changePassword: (current: string, next: string) => call<void>('/api/account/password', send('PUT', { current, next })),
   signOut: () => call<void>('/api/logout', { method: 'POST' }),
   users: () => call<UserSummary[]>('/api/users'),

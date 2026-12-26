@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { COOKIE, sessionToken, userFor } from './auth';
-import { UserError } from './errors';
+import { UserError } from '@/lib/errors';
 import type { User } from './users';
 
 type Handler<P> = (request: Request, params: P, user: User) => Promise<Response>;

@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { sessionToken, signIn, userFor } from '@/lib/server/auth';
-import { cleanRecipe, RecipeBook } from '@/lib/server/recipes';
+import { cleanRecipe } from '@/lib/recipe';
+import { RecipeBook } from '@/lib/server/recipes';
 import { storage } from '@/lib/server/storage';
 import { ADMIN, addUser, listUsers, removeUser, setPassword, storeFor } from '@/lib/server/users';
 

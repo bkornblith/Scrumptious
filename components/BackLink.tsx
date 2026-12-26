@@ -1,5 +1,4 @@
-import Link from 'next/link';
-
+import { Link } from './Link';
 export function BackLink({ href = '/', label = 'All recipes' }: { href?: string; label?: string }) {
   return (
     <Link className="action back" href={href}>

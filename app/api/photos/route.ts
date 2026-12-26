@@ -1,4 +1,4 @@
-import { UserError } from '@/lib/server/errors';
+import { UserError } from '@/lib/errors';
 import { readPhoto } from '@/lib/server/import/photos';
 import { route } from '@/lib/server/route';
 

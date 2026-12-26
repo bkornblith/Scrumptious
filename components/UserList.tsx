@@ -7,12 +7,17 @@ import { ConfirmButton } from './ConfirmButton';
 
 const recipes = (n: number) => `${n} ${n === 1 ? 'recipe' : 'recipes'}`;
 
+/** The users as last seen, so that they show at once the next time. */
+let last: UserSummary[] | null = null;
+export const loadUsers = async () => (last = await api.users());
+
 export function UserList() {
-  const [users, setUsers] = useState<UserSummary[] | null>(null);
+  const [users, setUsers] = useState(last);
   const [error, setError] = useState('');
   useEffect(() => {
-    api.users().then(setUsers, (e: Error) => setError(e.message));
+    loadUsers().then(setUsers, (e: Error) => setError(e.message));
   }, []);
+  useEffect(() => { last = users; }, [users]);
 
   return (
     <>

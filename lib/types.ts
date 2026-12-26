@@ -83,7 +83,16 @@ export type RecipeInput = {
   original?: string[];
 };
 
-export type Recipe = RecipeInput & { id: string };
+export type Recipe = RecipeInput & {
+  id: string;
+  /** New every time it is saved, so a device can tell whether its copy is the latest. Missing until it is next saved for recipes from before there were versions. */
+  version?: string;
+};
+
+export type Me = { id: string; name: string; admin: boolean };
+
+/** Everything the app opens with. The recipes themselves follow, as far as the device doesn't have them yet. */
+export type LibraryAnswer = { me: Me; recipes: RecipeSummary[]; groceries: GroceryItem[]; settings: Settings };
 
 /** What the admin sees of someone's account. */
 export type UserSummary = { id: string; name: string; admin: boolean; recipes: number };
@@ -104,4 +113,5 @@ export type RecipeSummary = {
   link: string;
   ingredients: string[];
   stepCount: number;
+  version?: string;
 };

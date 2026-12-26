@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { forServings, ingredientsByStep, plainFractions } from '@/lib/amounts';
 import { idsFor, isWater, itemFor } from '@/lib/groceries';
@@ -12,7 +11,9 @@ import type { Ingredient, Note, NoteKind, Recipe } from '@/lib/types';
 import { BackLink } from './BackLink';
 import { ConfirmButton } from './ConfirmButton';
 import { useLibrary } from './Library';
+import { Link } from './Link';
 import { useRecipe } from './useRecipe';
+import { Working } from './Working';
 
 export function RecipeView({ id }: { id: string }) {
   const { recipe, error } = useRecipe(id);
@@ -83,6 +84,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
       <div className="bar">
         <BackLink />
         <div className="bar-actions">
+          <Working />
           <Link className="action" href={`/recipes/${recipe.id}/edit`}>Edit</Link>
           {!cook && recipe.steps.length > 0 && (
             <button className="primary" onClick={() => setCook(recipe.id, { done: {}, timers: {}, total: recipe.steps.length })}>Start cooking</button>

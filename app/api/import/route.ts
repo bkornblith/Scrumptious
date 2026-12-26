@@ -1,5 +1,5 @@
 import { after } from 'next/server';
-import { UserError } from '@/lib/server/errors';
+import { UserError } from '@/lib/errors';
 import { importRecipe } from '@/lib/server/import';
 import { messageFor, readJson, route } from '@/lib/server/route';
 import { drawPictures } from '@/lib/server/sketch';

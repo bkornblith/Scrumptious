@@ -2,25 +2,36 @@
 
 import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/client/api';
+import { forgetEverything } from '@/lib/client/device';
+import { store } from '@/lib/client/store';
+import { useLibrary } from './Library';
 
 /** Who is signed in, and what they can do about it. */
-export function Account({ name, admin }: { name: string; admin: boolean }) {
+export function Account() {
+  const { me } = useLibrary();
   const [error, setError] = useState('');
-  const signOut = () =>
-    api.signOut().then(
-      () => window.location.assign('/login'), // A full load, so nothing of theirs stays in memory.
-      (e: Error) => setError(e.message),
-    );
+  const signOut = async () => {
+    setError('');
+    try {
+      if (!(await store.finish())) throw new Error('Some changes aren’t saved yet. Try again when you’re back online.');
+      await api.signOut();
+      await forgetEverything();
+      window.location.assign('/login'); // A full load, so nothing of theirs stays in memory.
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  if (!me) return null;
   return (
     <>
       <section className="panel" aria-label="Account">
         <div className="account">
-          <span>Signed in as <strong>{name}</strong></span>
+          <span>Signed in as <strong>{me.name}</strong></span>
           <button type="button" className="action" onClick={signOut}>Sign out</button>
         </div>
         <span role="alert" className="error">{error}</span>
       </section>
-      {admin ? null : <ChangePassword name={name} />}
+      {me.admin ? null : <ChangePassword name={me.name} />}
     </>
   );
 }

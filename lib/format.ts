@@ -32,3 +32,5 @@ export function looksLikeLink(value: string): boolean {
 
 /** Where a picture is, or a pencil sketch of it. */
 export const pictureUrl = (name: string, sketched = false) => `/api/pictures/${name}${sketched ? '?sketch=3' : ''}`;
+
+export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;

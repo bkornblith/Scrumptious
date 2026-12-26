@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fakeR2 } from '../e2e/fake-r2.mjs';
-import { cleanRecipe, RecipeBook } from '@/lib/server/recipes';
+import { cleanRecipe } from '@/lib/recipe';
+import { RecipeBook } from '@/lib/server/recipes';
 import { FileStorage, R2Storage, type Storage } from '@/lib/server/storage';
 
 const recipe = (title: string) => cleanRecipe({ title, ingredients: [{ amount: 1, unit: '', name: 'egg' }], steps: [{ key: 1, text: 'Cook.' }] });
@@ -30,8 +31,11 @@ describe.each([['R2', () => r2], ['files', () => new FileStorage(folder)]])('rec
     expect(await book.list()).toEqual([]);
     const a = await book.save(recipe('Omelette'));
     expect(await book.get(a.id)).toEqual(a);
-    await book.save(recipe('Better omelette'), a.id);
-    expect((await book.list()).map((r) => r.title)).toEqual(['Better omelette']);
+    const better = await book.save(recipe('Better omelette'), a.id);
+    // The list says which version is the latest, so that devices know when their copy is old.
+    expect(better.version).not.toBe(a.version);
+    expect((await book.list()).map((r) => [r.title, r.version])).toEqual([['Better omelette', better.version]]);
+    expect(await book.some([a.id, 'not-here'])).toEqual([better]);
     await book.remove(a.id);
     expect(await book.list()).toEqual([]);
     await expect(book.get(a.id)).rejects.toThrow('isn’t here');
@@ -44,8 +48,8 @@ describe.each([['R2', () => r2], ['files', () => new FileStorage(folder)]])('rec
     const book = new RecipeBook(store);
     const read = await book.get('old-recipe');
     expect(read.ingredients).toEqual([{ amount: 1.5, unit: 'cup', name: 'flour, sifted' }, { amount: null, unit: 'pinch', name: 'salt' }, { amount: null, unit: '', name: 'Pepper to taste' }]);
-    await book.save(cleanRecipe(read), read.id);
-    expect(await book.get('old-recipe')).toEqual(read);
+    const { version } = await book.save(cleanRecipe(read), read.id);
+    expect(await book.get('old-recipe')).toEqual({ ...read, version });
     await book.remove(read.id);
   });
   it('reads recipes saved before there were notes', async () => {
