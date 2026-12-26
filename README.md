@@ -103,10 +103,11 @@ The code that does the most work:
 Run the checks:
 
 ```sh
-npm run typecheck
-npm test
-npx playwright install chromium && npm run e2e
+npx playwright install chromium
+npm run check
 ```
+
+That runs everything side by side. While you work, `npm run typecheck`, `npm test` and `npm run e2e -- -g "part of a test's name"` run only what you need. Each browser test worker has its own copy of the app and its storage (`e2e/test.ts`), so tests can run in any order beside each other.
 
 When a change affects what the app does or how it is set up, update this README in the same pull request.
 

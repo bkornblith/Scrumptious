@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from './test';
 import sharp from 'sharp';
 
 // Resolves to this machine, and has the dot that a real site's address has.

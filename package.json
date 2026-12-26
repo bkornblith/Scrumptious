@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "check": "node scripts/check.mjs",
     "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
