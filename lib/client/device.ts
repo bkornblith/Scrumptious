@@ -9,6 +9,8 @@ const NAME = 'scrumptious';
 /** Goes up when what is kept changes shape, or when the server reads the same recipe differently. Copies then start over. */
 const VERSION = 1;
 
+const OPEN_LIMIT = 1500;
+
 let opening: Promise<IDBDatabase> | undefined;
 
 function open(): Promise<IDBDatabase> {
@@ -31,6 +33,8 @@ function open(): Promise<IDBDatabase> {
       done(db);
     };
     request.onerror = () => fail(request.error);
+    // Some browsers now and then never answer, and the app shouldn't wait for them.
+    setTimeout(() => fail(new Error('Storage didn’t open')), OPEN_LIMIT);
   });
   opening.catch(() => { opening = undefined; });
   return opening;

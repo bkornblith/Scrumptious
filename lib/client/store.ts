@@ -24,6 +24,9 @@ let taken = 0;
 /** Changes the device hasn't stored yet, or can't. */
 const unstored = new Set<string>();
 let started = false;
+let loaded = () => {};
+/** Once what the device has is here. Nothing may be written over it before that. */
+const ready = new Promise<void>((done) => { loaded = done; });
 let sending: Promise<void> | null = null;
 /** Something was added while sending, perhaps just too late to be seen. */
 let more = false;
@@ -111,6 +114,8 @@ async function fill() {
 
 /** Gets one recipe now, when it is opened before this device has it. */
 async function fetchOne(id: string): Promise<void> {
+  await ready;
+  if (state.saved.copies[id]) return;
   const recipe = await api.get(id);
   if (!state.saved.copies[id]) save({ ...state.saved, copies: { ...state.saved.copies, [id]: recipe } });
 }
@@ -187,6 +192,7 @@ function send(): Promise<void> {
   sending ??= (async () => {
     clearTimeout(retry);
     try {
+      await ready;
       await oneTabAtATime(sendAll);
     } finally {
       sending = null;
@@ -207,7 +213,8 @@ function change(next: Change) {
 }
 
 /** The app is on screen again, or back online. */
-function wake() {
+async function wake() {
+  await ready;
   if (document.visibilityState !== 'visible') return;
   send();
   refresh();
@@ -219,7 +226,7 @@ export const store = {
     say = tell;
     if (!started) {
       started = true;
-      load().then(wake);
+      load().then(() => { loaded(); wake(); });
     }
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', wake);

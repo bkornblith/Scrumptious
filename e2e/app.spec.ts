@@ -730,8 +730,8 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Add all to list' }).click();
     await page.getByRole('link', { name: 'See list' }).click();
     await expect(page).toHaveTitle('Grocery list · Scrumptious');
-    await expect(page.getByRole('region', { name: 'Produce' }).getByRole('button')).toHaveText(['onion 4']);
-    await expect(page.getByRole('region', { name: 'Pantry' }).getByRole('button')).toHaveText(['rice 2 cups']);
+    await expect(page.getByRole('region', { name: 'Produce' }).getByRole('button')).toHaveText(['onion 4 Curry, Chili']);
+    await expect(page.getByRole('region', { name: 'Pantry' }).getByRole('button')).toHaveText(['rice 2 cups Curry']);
     await page.getByRole('link', { name: 'Chili' }).click();
     await expect(page.getByRole('heading', { name: 'Chili' })).toBeVisible();
     await page.getByRole('link', { name: 'See list' }).click();
@@ -758,8 +758,16 @@ test.describe('signed in', () => {
     const tabs = page.getByRole('navigation', { name: 'Recipes or grocery list' });
     await tabs.getByRole('link', { name: 'Recipes' }).click();
     await expect(page.getByRole('link', { name: 'Chili' })).toBeVisible();
+    await expect(page.getByLabel('Search recipes')).toBeVisible();
+    // The switch and the table are in the same place on both.
+    const places = async () => {
+      const [bar, table] = [(await tabs.boundingBox())!, (await page.locator('.row.headings').boundingBox())!];
+      return { bar, left: table.x, width: table.width };
+    };
+    const onRecipes = await places();
     await tabs.getByRole('link', { name: /Grocery list/ }).click();
     await expect(page.getByRole('button', { name: /^rice/ })).toBeVisible();
+    expect(await places()).toEqual(onRecipes);
   });
 
   test('gives each user their own recipes, which go when the user is deleted @phone', async ({ page, playwright, baseURL }) => {

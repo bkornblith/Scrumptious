@@ -62,8 +62,8 @@ export function aisleOf(name: string, unit = ''): Aisle {
   return tinned ? 'Pantry' : found;
 }
 
-/** One thing to buy, which can be on the list for several recipes. */
-export type GroceryLine = { key: string; name: string; amount: string; aisle: Aisle; done: boolean; ids: string[] };
+/** One thing to buy, which can be on the list for several recipes. `recipes` has their ids. */
+export type GroceryLine = { key: string; name: string; amount: string; aisle: Aisle; done: boolean; ids: string[]; recipes: string[] };
 
 /** "Onions" and "onion" are the same thing to buy. */
 const sameThing = (name: string) =>
@@ -77,9 +77,10 @@ export function groceryLines(items: GroceryItem[], to: Measurements): GroceryLin
     const { measure, name: full } = measureFor(item, item.scale, to);
     const name = item.recipe ? shopName(full) : item.name;
     const key = sameThing(name);
-    const line = lines.get(key) ?? { key, name, amount: '', aisle: aisleOf(name, item.unit), done: true, ids: [], measures: [] };
+    const line = lines.get(key) ?? { key, name, amount: '', aisle: aisleOf(name, item.unit), done: true, ids: [], recipes: [], measures: [] };
     line.done &&= item.done;
     line.ids.push(item.id);
+    if (item.recipe && !line.recipes.includes(item.recipe)) line.recipes.push(item.recipe);
     line.measures.push(measure);
     lines.set(key, line);
   }

@@ -11,9 +11,9 @@ export function Tabs({ at }: { at: 'recipes' | 'groceries' }) {
   const left = useMemo(() => groceryLines(items ?? [], settings.measurements).filter((l) => !l.done).length, [items, settings.measurements]);
   return (
     <nav className="tabs" aria-label="Recipes or grocery list">
-      <Link href="/" aria-current={at === 'recipes' ? 'page' : undefined}>Recipes</Link>
+      <Link href="/" aria-current={at === 'recipes' ? 'page' : undefined}><span className="tab-label" data-label="Recipes">Recipes</span></Link>
       <Link href="/groceries" aria-current={at === 'groceries' ? 'page' : undefined}>
-        Grocery list{left > 0 && <> <span className="tab-count" aria-label={`${left} to buy`}>{left}</span></>}
+        <span className="tab-label" data-label="Grocery list">Grocery list</span>{left > 0 && <> <span className="tab-count" aria-label={`${left} to buy`}>{left}</span></>}
       </Link>
     </nav>
   );

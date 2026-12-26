@@ -8,6 +8,8 @@ Scrumptious is a recipe app for people who like to cook. Paste a link, or add a 
 
 ![The recipe list, with search and filters for category, time and source](docs/recipes.png)
 
+It feels instant. Your recipes are kept on your device, so pages open and changes show the moment you tap, and everything is saved in the background.
+
 ## What you can do
 
 ### Save recipes
@@ -16,6 +18,7 @@ Scrumptious is a recipe app for people who like to cook. Paste a link, or add a 
 - **Import from photos.** Add one or more photos of cookbook pages or recipe cards, or drag them onto the list on a computer. One photo can hold several recipes, and one recipe can run over several photos. You get one list of everything found, answer a question where an amount is hard to read, and save the ones you want together.
 - **Write your own.** Add a family recipe by hand, with a picture for the dish and for each step if you like.
 - **Change anything.** Edit or delete any recipe, including imported ones. Ingredients are typed the way you'd write them, such as "1½ cups flour", and you drag ingredients and steps into order. The original wording of an imported recipe's instructions is kept, so you can always check it.
+- **Carry on while it imports.** Look at other recipes, edit one or shop from your list. A small ring shows how far the import is, and you get a link to the new recipe when it's ready.
 
 ### Find them again
 
@@ -37,8 +40,8 @@ Scrumptious is a recipe app for people who like to cook. Paste a link, or add a 
 ### Shop for them
 
 - **Make a grocery list.** Tap any ingredient in a recipe to add it, or add the whole recipe at once. The amounts follow the servings you choose.
-- **Buy each thing once.** The list is sorted by aisle, and when two recipes need onions, you see one line with the total.
-- **Check things off as you shop.** This keeps working when the signal drops, and saves once you're back online if you leave the page open.
+- **Buy each thing once.** The list is sorted by aisle, and when two recipes need onions, you see one line with the total. On a computer, each line also says which recipes it is for.
+- **Check things off as you shop.** This keeps working when the signal drops, and saves once you're back online.
 - **Add anything else.** Type in paper towels, or whatever else you need.
 
 ### Make it yours
@@ -48,7 +51,8 @@ Scrumptious is a recipe app for people who like to cook. Paste a link, or add a 
 ### Share the app
 
 - **Give everyone their own account.** Each person has their own recipes, grocery list, pictures and settings. An admin adds and removes people in Settings, under Users, and everyone else can change their own password under Account.
-- **Use it on any device.** It works in the browser on phones and computers.
+- **Use it on any device.** It works in the browser on phones and computers. Changes from one device show on the others when you next open or return to the app. If two devices change the same recipe, the last save wins.
+- **Lose the signal, not your work.** With the app open, you can still open, edit and delete recipes. Changes wait on your device, even if you close the app, and are sent when you're next online. Importing and adding pictures need a connection. Signing out makes sure they are sent, then takes everything off the device.
 - **Keep it on your iPhone's home screen.** It gets its own icon and opens full screen, like any other app. In Safari, open Scrumptious and tap the three dots, then Share, then Add to Home Screen. Leave Open as Web App on and tap Add. On older iPhones, the Share button is in Safari's toolbar.
 
 ## Good to know about importing
@@ -70,10 +74,12 @@ Scrumptious is built with Next.js and TypeScript, and runs on Vercel. There is n
 | `groceries.json` | The grocery list |
 | `users/<id>/` | Each user's own recipes, grocery list, pictures and settings. The admin's are at the top of the bucket |
 
-Cooking progress is kept in the browser.
+Each device keeps copies of the recipes, the grocery list, the settings and any unsent changes in IndexedDB. Cooking progress is kept in the browser too.
 
 The code that does the most work:
 
+- `lib/client/store.ts` holds everything on screen. A change shows at once, waits on the device, and is sent in order. The server gives every saved recipe a new version, so a device only asks for the ones it doesn't have. `lib/client/device.ts` is the storage: raise its `VERSION` when the server starts reading saved recipes differently, so old copies are replaced.
+- `components/Screens.tsx` has every page of the app. Link with `components/Link.tsx` or `go()`, not with Next's own, so that changing pages never waits for the server. A new page also goes in `lib/pages.ts`.
 - `lib/server/import/` reads recipe pages: schema.org data first, then headings and lists. Rules sort the text into steps and notes. If `CLOUDFLARE_AI_TOKEN` is set, Workers AI labels the sentences the rules are unsure of. It usually answers in about a second and never rewrites them. The rules decide if it doesn't answer within 5 seconds.
 - The AI prompt in `label.ts` describes how `steps.ts` makes steps, so change the two together.
 - `lib/server/import/photos.ts` has two of Cloudflare's free models read each photo, and compares their amounts. `lib/photos.ts` puts the recipes of several photos together. A recipe from a photo goes through the same rules and AI as one from a link when it is saved. This needs `CLOUDFLARE_AI_TOKEN`.
