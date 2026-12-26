@@ -14,6 +14,7 @@ import { SettingsLink } from './SettingsLink';
 import { Tabs } from './Tabs';
 import { EVERYTHING, useLibrary, type SortKey, type View } from './Library';
 import { Link } from './Link';
+import { useHold } from './useHold';
 
 function sorted(rows: Row[], { sort, direction }: View): Row[] {
   const compare = (a: Row, b: Row) => {
@@ -25,8 +26,9 @@ function sorted(rows: Row[], { sort, direction }: View): Row[] {
 }
 
 export function RecipeList() {
-  const { recipes, loadError, reload, view, setView, importing, importError, importLink, clearImportError, cooks, now } = useLibrary();
+  const { recipes, loadError, reload, view, setView, importing, importError, importLink, clearImportError, cooks, now, remove } = useLibrary();
   const all = recipes ?? [];
+  const { hold } = useHold({ verb: 'delete', onOne: remove });
   useEffect(() => {
     document.title = APP_NAME;
   }, []);
@@ -74,7 +76,7 @@ export function RecipeList() {
   );
 
   return (
-    <main className="page full">
+    <main className="page full" {...hold}>
       <header className="top">
         <Brand />
         <Tabs at="recipes" />
@@ -165,7 +167,7 @@ export function RecipeList() {
             {heading('category', 'Category')}{heading('source', 'Source')}{heading('minutes', 'Time')}
           </div>
           {rows.map((r) => (
-            <div key={r.id} className="row recipe">
+            <div key={r.id} className="row recipe" data-hold={r.id}>
               <span className="col-title"><Link href={`/recipes/${r.id}`}>{r.title}</Link> {r.hit && <span className="small">{r.hit}</span>}</span>
               {value('category', r.category, r.category ? { kind: 'category', value: r.category } : null)}
               {value('source', r.source, r.source ? { kind: 'source', value: r.source } : null)}

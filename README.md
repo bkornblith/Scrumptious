@@ -26,6 +26,7 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 - **Filter from the same field.** Start typing a category, a source or a time, such as "so" for Soup or "30" for 30 min or less, and the field finishes it for you. Press Enter, or tap it, to filter by it. Add as many as you like.
 - **Filter from the list.** Click a category, source or time in the list to see only recipes like it.
 - **Sort** the list by name, category, source or time.
+- **Hold to delete.** Press and hold a recipe in the list for about a second. It fills with red, then it's gone. Let go early and nothing happens.
 
 ### Cook from them
 
@@ -44,6 +45,7 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 - **Make a grocery list.** Tap any ingredient in a recipe to add it, or add the whole recipe at once. The amounts follow the servings you choose.
 - **Buy each thing once.** The list is sorted by aisle, and when two recipes need onions, you see one line with the total. On a computer, each line also says which recipes it is for.
 - **Check things off as you shop.** This keeps working when the signal drops, and saves once you're back online.
+- **Hold to remove.** Press and hold a line until it is red, then let go to take it off. Keep holding, and the red spreads until the whole list is empty.
 - **Add anything else.** Type in paper towels, or whatever else you need.
 
 ### Make it yours
@@ -86,6 +88,7 @@ The code that does the most work:
 - The AI prompt in `label.ts` describes how `steps.ts` makes steps, so change the two together.
 - `lib/server/import/photos.ts` has two of Cloudflare's free models read each photo, and compares their amounts. `lib/photos.ts` puts the recipes of several photos together. A recipe from a photo goes through the same rules and AI as one from a link when it is saved. This needs `CLOUDFLARE_AI_TOKEN`.
 - `lib/plan.ts` works out which steps run at the same time.
+- `components/useHold.ts` is press and hold to delete, on both lists.
 - `lib/amounts.ts` scales and converts amounts.
 - `lib/groceries.ts` adds up the grocery list and sorts it by aisle.
 - `app/themes/` has the look of the Sketchbook theme. `written.css` is the ruled page and `sketchbook.css` is the paper, type and colors on it. They only restyle, so new screens work without changes, but check how they look.
