@@ -1,7 +1,7 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
+import { useParam } from '@/lib/client/navigate';
 import { APP_NAME } from '@/lib/format';
 import { AISLES, groceryLines } from '@/lib/groceries';
 import { BackLink } from './BackLink';
@@ -9,10 +9,11 @@ import { Brand } from './Brand';
 import { useLibrary } from './Library';
 import { SettingsLink } from './SettingsLink';
 import { Tabs } from './Tabs';
+import { Working } from './Working';
 
 export function GroceryList() {
-  const { groceries: { items, error, reload, change }, settings, recipes } = useLibrary();
-  const from = useSearchParams().get('from');
+  const { groceries: { items, change }, loadError, reload, settings, recipes } = useLibrary();
+  const from = useParam('from');
   const recipe = recipes?.find((r) => r.id === from);
   const [own, setOwn] = useState('');
   const lines = useMemo(() => groceryLines(items ?? [], settings.measurements), [items, settings.measurements]);
@@ -40,11 +41,12 @@ export function GroceryList() {
           <input id="own" className="field" type="text" autoComplete="off" enterKeyHint="done" maxLength={200} placeholder="Add something else" value={own} onChange={(e) => setOwn(e.target.value)} />
           <button className="primary">Add</button>
         </form>
+        <Working />
         <SettingsLink />
       </header>
       <h1 className="hidden">Grocery list</h1>
       {recipe && <BackLink href={`/recipes/${recipe.id}`} label={recipe.title} />}
-      {!items && error && <div className="blank" role="alert">{error} <button className="action" onClick={reload}>Try again</button></div>}
+      {!items && loadError && <div className="blank" role="alert">{loadError} <button className="action" onClick={reload}>Try again</button></div>}
       {items && (
         <div className="groceries">
           <div className="row headings">

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { UserError } from './errors';
+import { UserError } from '@/lib/errors';
 import type { Storage } from './storage';
 
 // The largest picture on screen is 260 points wide, so this stays sharp on any

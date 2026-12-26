@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { belongsTo } from '@/lib/client/device';
 
 export function LoginForm() {
   const [name, setName] = useState('');
@@ -17,6 +18,7 @@ export function LoginForm() {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, password }),
       });
       if (response.ok) {
+        await belongsTo((await response.json()).id);
         const next = new URLSearchParams(window.location.search).get('next') ?? '/';
         // Only ever go somewhere on this site.
         const target = new URL(next, window.location.origin);

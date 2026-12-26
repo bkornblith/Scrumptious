@@ -1,29 +1,50 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useEffect } from 'react';
+import { go } from '@/lib/client/navigate';
+import { APP_NAME } from '@/lib/format';
+import { Account } from './Account';
 import { BackLink } from './BackLink';
+import { useLibrary } from './Library';
+import { Link } from './Link';
+import { RecipeSettings } from './RecipeSettings';
+import { ThemeSettings } from './ThemeSettings';
+import { loadUsers, UserList } from './UserList';
+import { Working } from './Working';
 
-/** The menu, in order. A new section needs a line here and a page at its address. */
+/** The menu, in order. A new section needs a line here, and its address in lib/pages.ts. */
 const SECTIONS = [
-  { href: '/settings/recipes', name: 'Recipes' },
-  { href: '/settings/appearance', name: 'Appearance' },
-  { href: '/settings/account', name: 'Account' },
-  { href: '/settings/users', name: 'Users', adminOnly: true },
+  { href: '/settings/recipes', name: 'Recipes', Section: RecipeSettings },
+  { href: '/settings/appearance', name: 'Appearance', Section: ThemeSettings },
+  { href: '/settings/account', name: 'Account', Section: Account },
+  { href: '/settings/users', name: 'Users', Section: UserList, adminOnly: true },
 ];
 
 /** The menu beside the section that is open. Phones show one or the other. */
-export function SettingsFrame({ admin, children }: { admin: boolean; children: ReactNode }) {
-  const path = usePathname();
+export function SettingsFrame({ path }: { path: string }) {
+  const { me } = useLibrary();
+  const admin = me?.admin ?? false;
   const sections = SECTIONS.filter((s) => admin || !s.adminOnly);
   const chosen = sections.find((s) => s.href === path);
   const shown = chosen ?? sections[0];
+  useEffect(() => {
+    document.title = chosen ? `${chosen.name} · Settings · ${APP_NAME}` : `Settings · ${APP_NAME}`;
+  }, [chosen]);
+  // Not a section, or not one for this person.
+  const lost = !!me && !chosen && path !== '/settings';
+  useEffect(() => {
+    if (lost) go('/settings', { replace: true });
+  }, [lost]);
+  // So they are there by the time Users is opened.
+  useEffect(() => {
+    if (admin) loadUsers().catch(() => {});
+  }, [admin]);
   return (
     <main className={`page settings-page ${chosen ? 'in-section' : 'in-menu'}`}>
       <div className="bar">
         <span className="to-recipes"><BackLink /></span>
         <span className="to-menu"><BackLink href="/settings" label="Settings" /></span>
+        <Working />
       </div>
       <h1 className="settings-title">Settings</h1>
       <div className="settings-columns">
@@ -39,7 +60,7 @@ export function SettingsFrame({ admin, children }: { admin: boolean; children: R
         </nav>
         <section className="settings-section" aria-labelledby="section-title">
           <h2 id="section-title">{shown.name}</h2>
-          {children}
+          <shown.Section />
         </section>
       </div>
     </main>

@@ -1,20 +1,18 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { APP_NAME } from '@/lib/format';
+import { go, staying } from '@/lib/client/navigate';
+import { APP_NAME, count } from '@/lib/format';
 import { isOpen, settle, type Found, type PhotoRecipe } from '@/lib/photos';
 import { BackLink } from './BackLink';
 import { ConfirmButton } from './ConfirmButton';
 import { useLibrary } from './Library';
 
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const listed = (places: number[]) => `${places.length === 1 ? 'Photo' : 'Photos'} ${places.map((p) => p + 1).join(' and ')}`;
 const filled = (lines: string[]) => lines.filter((line) => line.trim());
 
 /** The recipes read in photos, to approve before they are saved. */
 export function PhotoReview() {
-  const router = useRouter();
   const { photos: all, say } = useLibrary();
   const { photos, found, reading, saving, error, save, clear, retry } = all;
   const [opened, setOpened] = useState<number | null>(null);
@@ -23,18 +21,23 @@ export function PhotoReview() {
   }, []);
   // Photos aren't kept, so there is nothing here after a reload.
   useEffect(() => {
-    if (!photos.length) router.replace('/');
-  }, [photos.length, router]);
+    if (!photos.length) go('/', { replace: true });
+  }, [photos.length]);
 
   const kept = found.filter((f) => f.keep);
   const open = kept.filter((f) => isOpen(f.recipe)).length;
   const problems = photos.flatMap((p, place) => (p.state === 'failed' || p.state === 'empty' ? [{ ...p, place }] : []));
 
   const submit = async () => {
+    const stayed = staying();
     const saved = await save();
-    if (saved.length < kept.length) return;
-    say(`Saved ${count(saved.length, 'recipe')}`);
-    router.push(saved.length === 1 ? `/recipes/${saved[0].id}` : '/');
+    if (saved.length < kept.length) {
+      if (!stayed()) say('Couldn’t save all of the recipes from your photos', { href: '/photos', label: 'See why' });
+      return;
+    }
+    const href = saved.length === 1 ? `/recipes/${saved[0].id}` : '/';
+    if (stayed()) go(href);
+    say(`Saved ${count(saved.length, 'recipe')}`, stayed() || href === '/' ? undefined : { href, label: 'Open' });
   };
 
   return (
@@ -54,7 +57,7 @@ export function PhotoReview() {
       ))}
       <div className="review-foot">
         {error ? <span role="alert" className="error">{error}</span> : open > 0 && <span className="small" role="status">{open === 1 ? 'One recipe has a question' : `${open} recipes have a question`}</span>}
-        {!saving && <ConfirmButton className="danger" label="Discard" question="Discard these recipes?" confirm="Discard" onConfirm={() => { clear(); router.push('/'); }} />}
+        {!saving && <ConfirmButton className="danger" label="Discard" question="Discard these recipes?" confirm="Discard" onConfirm={() => { clear(); go('/'); }} />}
         {found.length > 0 && <button className="primary" disabled={saving || reading || !kept.length || open > 0} onClick={submit}>{saving ? 'Saving…' : `Save ${count(kept.length, 'recipe')}`}</button>}
       </div>
     </main>

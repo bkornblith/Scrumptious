@@ -1,5 +1,4 @@
-import Link from 'next/link';
-
+import { Link } from './Link';
 export function SettingsLink() {
   return (
     <Link className="action settings-link" href="/settings" aria-label="Settings">

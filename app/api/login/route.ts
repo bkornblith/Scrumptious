@@ -10,7 +10,7 @@ export async function POST(request: Request) {
       return Response.json({ error: 'That username and password don’t match.' }, { status: 401 });
     }
     await startSession(request, user);
-    return Response.json({ ok: true });
+    return Response.json({ id: user.id });
   } catch (error) {
     return Response.json({ error: messageFor(error) }, { status: 500 });
   }

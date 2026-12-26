@@ -1,7 +1,7 @@
 import { lookup } from 'node:dns';
 import { BlockList, isIP } from 'node:net';
 import { Agent, fetch } from 'undici';
-import { UserError } from '../errors';
+import { UserError } from '@/lib/errors';
 
 // Import fetches whatever address it is given, so it must not be usable to
 // reach things that only this server can see.

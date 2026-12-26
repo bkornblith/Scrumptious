@@ -1,32 +1,39 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { api } from '@/lib/client/api';
-import { useGroceries, type Groceries } from '@/lib/client/groceries';
 import { loadCooks, pruneCook, storeCooks, type Cook, type Cooks } from '@/lib/client/cooking';
+import { go, staying } from '@/lib/client/navigate';
 import { usePhotos, type Photos } from '@/lib/client/photos';
 import { keepLast, lastSettings, wearTheme } from '@/lib/client/settings';
-import { hostOf } from '@/lib/format';
-import type { Recipe, RecipeInput, RecipeSummary, Settings } from '@/lib/types';
+import { seen, store } from '@/lib/client/store';
+import { count, hostOf } from '@/lib/format';
+import { cleanRecipe } from '@/lib/recipe';
+import type { GroceryChange, GroceryItem, Me, Recipe, RecipeInput, RecipeSummary, Settings } from '@/lib/types';
+import { Link } from './Link';
 
 export type SortKey = 'title' | 'category' | 'source' | 'minutes';
 export type View = { query: string; categories: string[]; maxMinutes: number; sources: string[]; sort: SortKey; direction: 1 | -1 };
 export const EVERYTHING: View = { query: '', categories: [], maxMinutes: 0, sources: [], sort: 'title', direction: 1 };
 
 export type Progress = { host: string; stage: string; fraction: number };
+/** A message at the bottom of the screen, perhaps with somewhere to go. */
+type Toast = { text: string; link?: { href: string; label: string } };
+export type Groceries = { /** Null until the list is known. */ items: GroceryItem[] | null; change: (change: GroceryChange) => void };
 
 type Library = {
+  me: Me | null;
   recipes: RecipeSummary[] | null;
   loadError: string;
   reload: () => void;
   /** Search, filters and sort live here so they survive opening a recipe and coming back. */
   view: View;
   setView: (change: Partial<View>) => void;
-  open: (id: string) => Promise<Recipe>;
-  opened: (id: string) => Recipe | undefined;
-  save: (input: RecipeInput, id?: string) => Promise<Recipe>;
-  remove: (recipe: Recipe) => Promise<void>;
+  /** The whole recipes this device has, by id. Usually all of them. */
+  copies: Record<string, Recipe>;
+  /** Shows the recipe as saved at once, and sends it after. Throws when something in it isn't right. */
+  save: (input: RecipeInput, id?: string) => Recipe;
+  remove: (recipe: Recipe) => void;
   importing: Progress | null;
   importError: { message: string; link: string } | null;
   importLink: (link: string) => Promise<void>;
@@ -39,7 +46,9 @@ type Library = {
   setSettings: (settings: Settings) => void;
   groceries: Groceries;
   photos: Photos;
-  say: (text: string) => void;
+  /** Reads photos, then opens the list to approve, or says it is ready if the person has gone elsewhere. */
+  addPhotos: (files: File[]) => Promise<void>;
+  say: (text: string, link?: Toast['link']) => void;
 };
 
 const Context = createContext<Library | null>(null);
@@ -50,51 +59,37 @@ export function useLibrary(): Library {
   return library;
 }
 
-const summary = (r: Recipe): RecipeSummary => ({
-  id: r.id, title: r.title, category: r.category, minutes: r.minutes, source: r.source, link: r.link,
-  ingredients: r.ingredients.map((i) => i.name), stepCount: r.steps.length,
-});
+const FIRST_SETTINGS: Settings = { measurements: 'american', pictures: false, theme: 'panels' };
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const [recipes, setRecipes] = useState<RecipeSummary[] | null>(null);
-  const [loadError, setLoadError] = useState('');
+  const state = useSyncExternalStore(store.subscribe, store.state, store.first);
+  const { list: recipes, copies, groceries: items, settings: known } = useMemo(() => seen(state), [state]);
   const [view, changeView] = useState(EVERYTHING);
-  const [cache, setCache] = useState<Record<string, Recipe>>({});
   const [importing, setImporting] = useState<Progress | null>(null);
   const [importError, setImportError] = useState<Library['importError']>(null);
   const [cooks, setCooks] = useState<Cooks>({});
   const [now, setNow] = useState(0);
-  const [toast, setToast] = useState('');
-  const [settings, showSettings] = useState<Settings>({ measurements: 'american', pictures: false, theme: 'panels' });
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [last, setLast] = useState(FIRST_SETTINGS);
   const busy = useRef(false);
-  const groceries = useGroceries(setToast);
+  const say = useCallback<Library['say']>((text, link) => setToast({ text, link }), []);
 
-  const reload = useCallback(() => {
-    setLoadError('');
-    api.list().then(setRecipes, (e: Error) => setLoadError(e.message));
-  }, []);
-  useEffect(reload, [reload]);
+  useEffect(() => store.start(say), [say]);
 
   // The last known settings show at once, then the saved ones, which every device shares.
-  const keepSettings = useCallback((next: Settings) => {
-    showSettings(next);
-    keepLast(next);
-    wearTheme(next.theme);
+  const settings = known ?? last;
+  useEffect(() => {
+    const kept = lastSettings();
+    if (kept?.measurements) setLast({ measurements: kept.measurements, pictures: kept.pictures === true, theme: kept.theme ?? 'panels' });
   }, []);
   useEffect(() => {
-    const last = lastSettings();
-    if (last?.measurements) keepSettings({ measurements: last.measurements, pictures: last.pictures === true, theme: last.theme ?? 'panels' });
-    api.settings().then(keepSettings, () => {}); // The last known ones will do.
-  }, [keepSettings]);
-  const setSettings = useCallback((next: Settings) => {
-    const before = settings;
-    keepSettings(next);
-    api.saveSettings(next).catch((e: Error) => {
-      keepSettings(before);
-      setToast(e.message);
-    });
-  }, [settings, keepSettings]);
+    if (!known) return;
+    keepLast(known);
+    wearTheme(known.theme);
+  }, [known]);
+  const setSettings = useCallback((next: Settings) => store.change({ kind: 'settings', settings: next }), []);
+
+  const groceries = useMemo<Groceries>(() => ({ items, change: (change) => store.change({ kind: 'groceries', change }) }), [items]);
 
   useEffect(() => {
     setNow(Date.now());
@@ -127,7 +122,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast) return;
-    const hide = setTimeout(() => setToast(''), 5000);
+    const hide = setTimeout(() => setToast(null), toast.link ? 10_000 : 5000);
     return () => clearTimeout(hide);
   }, [toast]);
 
@@ -143,63 +138,70 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setCooks(next);
   }, []);
 
-  const remember = useCallback((recipe: Recipe) => {
-    setCache((c) => ({ ...c, [recipe.id]: recipe }));
-    setRecipes((all) => all && [summary(recipe), ...all.filter((r) => r.id !== recipe.id)]);
-  }, []);
+  const photos = usePhotos(store.add, say);
+  const readPhotos = photos.add;
+  const addPhotos = useCallback(async (files: File[]) => {
+    const stayed = staying();
+    const found = await readPhotos(files);
+    if (found === null || window.location.pathname === '/photos') return;
+    if (stayed()) go('/photos');
+    else say(found ? `${count(found, 'recipe')} from your photos to approve` : 'No recipes found in your photos', { href: '/photos', label: found ? 'See them' : 'See why' });
+  }, [readPhotos, say]);
 
-  const photos = usePhotos(remember, setToast);
-
-  const open = useCallback(async (id: string) => {
-    const recipe = await api.get(id);
-    setCache((c) => ({ ...c, [id]: recipe }));
-    return recipe;
-  }, []);
-
-  const save = useCallback(async (input: RecipeInput, id?: string) => {
-    const recipe = id ? await api.save(id, input) : await api.create(input);
-    remember(recipe);
+  const save = useCallback((input: RecipeInput, id?: string) => {
+    const recipe: Recipe = { ...cleanRecipe(input), id: id ?? crypto.randomUUID() };
+    store.change({ kind: 'save', recipe });
     const cook = loadCooks()[recipe.id];
     if (cook) setCook(recipe.id, pruneCook(cook, recipe));
     return recipe;
-  }, [remember, setCook]);
+  }, [setCook]);
 
-  const remove = useCallback(async (recipe: Recipe) => {
-    await api.remove(recipe.id);
+  const remove = useCallback((recipe: Recipe) => {
+    go('/');
+    store.change({ kind: 'remove', id: recipe.id });
     setCook(recipe.id, null);
-    router.push('/');
-    setRecipes((all) => all && all.filter((r) => r.id !== recipe.id));
-  }, [router, setCook]);
+  }, [setCook]);
 
   const importLink = useCallback(async (link: string) => {
-    if (busy.current) return;
+    if (busy.current) return say('Still adding the last recipe. Try this one again when it’s done.');
     busy.current = true;
+    const stayed = staying();
     const host = hostOf(link);
     setImporting({ host, stage: 'Opening the page', fraction: 0 });
     setImportError(null);
+    setView({ query: '' }); // The list can be searched meanwhile.
     try {
       const { recipe, existed } = await api.import(link, (stage, fraction) => setImporting({ host, stage, fraction }));
-      remember(recipe);
-      setView({ query: '' });
-      router.push(`/recipes/${recipe.id}`);
-      if (existed) setToast('You already have this one');
+      store.add(recipe);
+      if (stayed()) {
+        go(`/recipes/${recipe.id}`);
+        if (existed) say('You already have this one');
+      } else {
+        say(existed ? `You already have ${recipe.title}` : `Added ${recipe.title}`, { href: `/recipes/${recipe.id}`, label: 'Open' });
+      }
     } catch (error) {
       setImportError({ message: (error as Error).message, link });
+      if (!stayed() && window.location.pathname !== '/') say(`Couldn’t add the recipe from ${host}`, { href: '/', label: 'See why' });
     } finally {
       busy.current = false;
       setImporting(null);
     }
-  }, [remember, router, setView]);
+  }, [say, setView]);
 
   const library = useMemo<Library>(() => ({
-    recipes, loadError, reload, view, setView, open, opened: (id) => cache[id], save, remove,
-    importing, importError, importLink, clearImportError: () => setImportError(null), cooks, setCook, now, settings, setSettings, groceries, photos, say: setToast,
-  }), [recipes, loadError, reload, view, setView, open, cache, save, remove, importing, importError, importLink, cooks, setCook, now, settings, setSettings, groceries, photos]);
+    me: state.me, recipes, loadError: state.error, reload: store.refresh, view, setView, copies, save, remove,
+    importing, importError, importLink, clearImportError: () => setImportError(null), cooks, setCook, now, settings, setSettings, groceries, photos, addPhotos, say,
+  }), [state.me, recipes, state.error, view, setView, copies, save, remove, importing, importError, importLink, cooks, setCook, now, settings, setSettings, groceries, photos, addPhotos, say]);
 
   return (
     <Context.Provider value={library}>
       {children}
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast && (
+        <div className="toast" role="status">
+          {toast.text}
+          {toast.link && <Link href={toast.link.href} onClick={() => setToast(null)}>{toast.link.label}</Link>}
+        </div>
+      )}
     </Context.Provider>
   );
 }

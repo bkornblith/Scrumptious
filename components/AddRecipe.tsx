@@ -1,27 +1,24 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { webAddress } from '@/lib/format';
-import { useAddPhotos } from './AddPhotos';
 import { useLibrary } from './Library';
+import { Link } from './Link';
 import { useMenu } from './useMenu';
 
 /** Every way to add a recipe, behind one button. */
 export function AddRecipe() {
-  // Lives here and not in the menu, which is gone by the time the photos are read.
-  const addPhotos = useAddPhotos();
   const { open, setOpen, box, button, onKeyDown } = useMenu();
   return (
     <div className="add" ref={box} onKeyDown={onKeyDown}>
       <button ref={button} className="primary" aria-expanded={open} onClick={() => setOpen(!open)}>Add recipe</button>
-      {open && <div className="menu" role="group" aria-label="Add recipe"><WaysToAdd addPhotos={addPhotos} onDone={() => setOpen(false)} /></div>}
+      {open && <div className="menu" role="group" aria-label="Add recipe"><WaysToAdd onDone={() => setOpen(false)} /></div>}
     </div>
   );
 }
 
-export function WaysToAdd({ addPhotos, onDone }: { addPhotos: (files: File[]) => void; onDone?: () => void }) {
-  const { importing, importLink } = useLibrary();
+export function WaysToAdd({ onDone }: { onDone?: () => void }) {
+  const { addPhotos, importing, importLink } = useLibrary();
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState('');
 

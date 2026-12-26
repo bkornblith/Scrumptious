@@ -1,8 +1,9 @@
 import { hostOf, webAddress } from '../../format';
 import type { Recipe, RecipeInput } from '../../types';
-import { UserError } from '../errors';
+import { UserError } from '@/lib/errors';
 import { storePicture } from '../pictures';
-import { cleanRecipe, RecipeBook } from '../recipes';
+import { cleanRecipe } from '../../recipe';
+import { RecipeBook } from '../recipes';
 import type { Storage } from '../storage';
 import { download, HttpError } from './fetch';
 import { guessCategory } from './guess';

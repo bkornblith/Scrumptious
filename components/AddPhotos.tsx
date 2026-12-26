@@ -1,27 +1,9 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { count } from '@/lib/format';
 import { useLibrary } from './Library';
-
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-
-/** Reads photos, then opens the list to approve if the person is still on the recipe list. */
-export function useAddPhotos() {
-  const { photos: { add } } = useLibrary();
-  const router = useRouter();
-  const path = usePathname();
-  const here = useRef(path);
-  useEffect(() => {
-    here.current = path;
-    return () => { here.current = ''; };
-  }, [path]);
-  return useCallback(async (files: File[]) => {
-    await add(files);
-    if (files.length && here.current === '/') router.push('/photos');
-  }, [add, router]);
-}
+import { Link } from './Link';
 
 /** How far the reading is, and afterwards the way to the list to approve. */
 export function PhotoProgress() {
@@ -50,7 +32,7 @@ const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? fa
 
 /** Photos can be dropped anywhere on the page. */
 export function DropPhotos() {
-  const add = useAddPhotos();
+  const { addPhotos: add } = useLibrary();
   const [over, setOver] = useState<number | null>(null);
   useEffect(() => {
     // Moving onto something inside the page also leaves what was under the pointer before.

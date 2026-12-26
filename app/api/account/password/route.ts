@@ -1,4 +1,4 @@
-import { UserError } from '@/lib/server/errors';
+import { UserError } from '@/lib/errors';
 import { readJson, route, startSession } from '@/lib/server/route';
 import { checkPassword, setPassword } from '@/lib/server/users';
 
