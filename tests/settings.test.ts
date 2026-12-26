@@ -20,6 +20,8 @@ it('gives accounts from before themes one, until they choose for themselves', as
   expect(await readSettings(store)).toEqual({ measurements: 'american', pictures: false, theme: 'sketchbook' });
 });
 
-it('uses Panels for a theme it doesn’t know', () => {
+it('uses Panels for a theme it doesn’t know, such as one that was removed', async () => {
   expect(cleanSettings({ theme: 'other' }).theme).toBe('panels');
+  await store.put('settings.json', JSON.stringify({ measurements: 'american', pictures: true, theme: 'notebook' }), 'application/json');
+  expect(await readSettings(store)).toEqual({ measurements: 'american', pictures: true, theme: 'panels' });
 });

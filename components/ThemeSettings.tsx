@@ -5,7 +5,6 @@ import { useLibrary } from './Library';
 
 const THEMES: { value: Theme; label: string; about: string }[] = [
   { value: 'panels', label: 'Panels', about: 'White panels on pale blue' },
-  { value: 'notebook', label: 'Notebook', about: 'Typed pages in a ring binder' },
   { value: 'sketchbook', label: 'Sketchbook', about: 'Worn, hole-punched sheets, with pictures as pencil sketches' },
 ];
 

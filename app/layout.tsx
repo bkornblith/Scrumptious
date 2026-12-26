@@ -4,10 +4,8 @@ import { APP_NAME } from '@/lib/format';
 import { AROUND, FIRST_THEME } from '@/lib/client/settings';
 import '@fontsource/courier-prime/latin-400.css';
 import '@fontsource/courier-prime/latin-700.css';
-import '@fontsource/cedarville-cursive/latin-400.css';
 import './globals.css';
 import './themes/written.css';
-import './themes/notebook.css';
 import './themes/sketchbook.css';
 
 export const metadata: Metadata = { title: APP_NAME, robots: { index: false }, appleWebApp: { title: APP_NAME, capable: true } };
