@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { APP_NAME } from '@/lib/format';
 import { AISLES, groceryLines } from '@/lib/groceries';
+import { AddLabel } from './AddRecipe';
 import { BackLink } from './BackLink';
 import { Brand } from './Brand';
 import { useLibrary } from './Library';
@@ -28,18 +29,20 @@ export function GroceryList() {
         <Brand />
         <Tabs at="groceries" />
         <form
-          className="find own"
+          id="add-own"
+          className="find"
           onSubmit={(e) => {
             e.preventDefault();
             const name = own.trim();
-            if (name) change({ put: [{ id: crypto.randomUUID(), amount: null, unit: '', name, scale: 1, done: false }] });
+            if (!name) return document.getElementById('own')?.focus();
+            change({ put: [{ id: crypto.randomUUID(), amount: null, unit: '', name, scale: 1, done: false }] });
             setOwn('');
           }}
         >
           <label htmlFor="own" className="hidden">Add something else</label>
           <input id="own" className="field" type="text" autoComplete="off" enterKeyHint="done" maxLength={200} placeholder="Add something else" value={own} onChange={(e) => setOwn(e.target.value)} />
-          <button className="primary">Add</button>
         </form>
+        <div className="add"><button form="add-own" className="primary"><AddLabel>Add grocery</AddLabel></button></div>
         <SettingsLink />
       </header>
       <h1 className="hidden">Grocery list</h1>

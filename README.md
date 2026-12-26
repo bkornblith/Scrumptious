@@ -6,7 +6,7 @@
 
 Scrumptious is a recipe app for people who like to cook. Paste a link, or add a photo of a cookbook page, and it saves the recipe without the rest of the page: just the ingredients, the steps and the pictures. When you're ready to cook, it walks you through the steps and runs the timers.
 
-![The recipe list, with search and filters for category, time and source](docs/recipes.png)
+![The recipe list, with a search field that also filters by category, time and source](docs/recipes.png)
 
 ## What you can do
 
@@ -20,7 +20,9 @@ Scrumptious is a recipe app for people who like to cook. Paste a link, or add a 
 ### Find them again
 
 - **Search** by name or ingredient.
-- **Filter** by category, time or source, and sort the list by any of them.
+- **Filter from the same field.** Start typing a category, a source or a time, such as "so" for Soup or "30" for 30 min or less, and the field finishes it for you. Press Enter, or tap it, to filter by it. Add as many as you like.
+- **Filter from the list.** Click a category, source or time in the list to see only recipes like it.
+- **Sort** the list by name, category, source or time.
 
 ### Cook from them
 
