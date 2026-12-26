@@ -123,23 +123,26 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .tabs { flex: none; display: flex; padding: 3px; border-radius: var(--panel-corner); background: var(--selected); }
 .tabs a { flex: 1 0 auto; min-height: calc(var(--control) - 6px); padding: 0 14px; border-radius: var(--corner); display: flex; align-items: center; justify-content: center; gap: 7px; color: #0f4a99; white-space: nowrap; }
 .tabs a[aria-current] { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgb(31 53 84 / .2); }
-.tab-count { font-size: 13px; font-variant-numeric: tabular-nums; }
+/* Each is as wide as when it is bold, so nothing moves when you switch. */
+.tab-label { display: grid; justify-items: center; }
+.tab-label::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+.tab-count { font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; }
 
-/* Grocery list */
-.groceries { width: 100%; max-width: 640px; margin: 0 auto; padding-bottom: 24px; }
-.groceries form { display: flex; gap: 14px; }
-.groceries form .field { flex: 1; }
-.groceries-status { min-height: var(--control); margin-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--muted); }
-.groceries-status .action { flex: none; }
-.groceries h2 { margin: 14px 0 6px; }
-.grocery-items { border: 1px solid var(--line); border-radius: var(--panel-corner); background: #fff; overflow: hidden; }
-.grocery { width: 100%; min-height: 44px; padding: 8px 16px; display: flex; gap: 12px; }
-.grocery + .grocery { border-top: 1px solid #e3eaf2; }
+/* Grocery list: the same table as the recipes, with its columns in the same places. */
+.own { display: flex; gap: 10px; }
+.own .field { flex: 1; }
+.groceries .grocery-for { grid-column: 3 / -1; }
+.groceries section:not(:last-child) .row { border-radius: 0; }
+.aisle { margin: 0; background: var(--head); }
+.aisle:hover { background: var(--head); }
+.grocery { width: 100%; }
+.grocery .col-title { display: flex; gap: 12px; }
 .grocery:focus-visible { outline-offset: -2px; }
 .box { flex: 0 0 20px; height: 20px; margin-top: 1px; border: 1.75px solid var(--act); border-radius: 4px; display: flex; align-items: center; justify-content: center; }
 .box svg { visibility: hidden; }
 .grocery-name { flex: 1; overflow-wrap: anywhere; }
-.grocery-amount { flex: 0 1 auto; max-width: 50%; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.grocery-amount { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.grocery-for { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .grocery[aria-pressed='true'] { color: var(--muted); }
 .grocery[aria-pressed='true'] .box { background: var(--done); border-color: var(--done); }
 .grocery[aria-pressed='true'] svg { visibility: visible; }
@@ -427,6 +430,7 @@ button.ingredient:focus-visible { outline-offset: -2px; }
   .top .brand { flex: none; }
   .find { order: 1; flex: 1 1 calc(100% - 424px); }
   .filters { order: 1; flex: 0 1 400px; justify-content: flex-end; }
+  .own { flex-basis: 100%; }
 }
 @media (max-width: 819px) {
   :root { --control: 44px; }
@@ -448,6 +452,8 @@ button.ingredient:focus-visible { outline-offset: -2px; }
   .col-category, .headings .col-source { display: none; }
   .col-source { grid-area: 2 / 1; }
   .col-minutes { grid-area: 1 / 2 / span 2; }
+  .headings .grocery-amount, .groceries .grocery-for { display: none; }
+  .grocery-amount { max-width: 40vw; text-align: right; }
   /* The menu is a page of its own, and so is each section. */
   .settings-columns { display: block; }
   .in-menu .settings-section, .in-section .settings-menu, .in-section .settings-title, .in-section .to-recipes { display: none; }
