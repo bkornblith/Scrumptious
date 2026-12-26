@@ -44,7 +44,7 @@ it('draws every picture once', async () => {
 });
 
 it('only draws for Sketchbook', async () => {
-  await saveSettings(storeFor(user), cleanSettings({ theme: 'notebook' }));
+  await saveSettings(storeFor(user), cleanSettings({ theme: 'panels' }));
   await drawPictures(user);
   expect(ai).not.toHaveBeenCalled();
 });

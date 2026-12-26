@@ -204,7 +204,7 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: 'Start cooking' })).toBeVisible();
   });
 
-  for (const theme of ['panels', 'notebook', 'sketchbook']) test(`keeps every step in place while cooking in ${theme} @phone`, async ({ page }) => {
+  for (const theme of ['panels', 'sketchbook']) test(`keeps every step in place while cooking in ${theme} @phone`, async ({ page }) => {
     await page.request.put('/api/settings', { data: { theme } });
     const text = 'Simmer the rice and onion in the coconut milk until it is thick, stirring now and then';
     const step = (key: number, more: object = {}) => ({ key, text: `${key}. ${text}`, minutes: 0, handsOff: false, starts: 'after', picture: '', ...more });
@@ -535,9 +535,9 @@ test.describe('signed in', () => {
     await openSection(page, 'Appearance');
     await expect(page.getByLabel('Panels')).toBeChecked();
     const saved = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT');
-    await page.getByLabel('Notebook').check();
-    await expect(worn).toHaveAttribute('data-theme', 'notebook');
-    expect((await (await saved).json()).theme).toBe('notebook');
+    await page.getByLabel('Sketchbook').check();
+    await expect(worn).toHaveAttribute('data-theme', 'sketchbook');
+    expect((await (await saved).json()).theme).toBe('sketchbook');
     await page.goto(`/recipes/${id}`);
     await expect(page.locator('.ingredient s')).toHaveCount(0);
     await page.getByRole('button', { name: 'More servings' }).click();
@@ -546,12 +546,17 @@ test.describe('signed in', () => {
     // It is there before the app itself has started, and on a device that never had it.
     await page.route('**/*.js', (r) => r.abort());
     await page.reload();
-    await expect(worn).toHaveAttribute('data-theme', 'notebook');
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#1b1a19');
+    await expect(worn).toHaveAttribute('data-theme', 'sketchbook');
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#e2c4c0');
+    // A theme that has since been removed gives way to Panels.
+    await page.evaluate(() => localStorage.setItem('scrumptious.settings', JSON.stringify({ measurements: 'american', pictures: false, theme: 'notebook' })));
+    await page.reload();
+    await expect(worn).toHaveAttribute('data-theme', 'panels');
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#e9eff7');
     await page.unroute('**/*.js');
     await page.evaluate(() => localStorage.clear());
     await page.goto('/');
-    await expect(worn).toHaveAttribute('data-theme', 'notebook');
+    await expect(worn).toHaveAttribute('data-theme', 'sketchbook');
   });
 
   test('works from a home screen: fills the screen, keeps the theme around it, and catches up when reopened @phone', async ({ page }) => {
@@ -560,16 +565,16 @@ test.describe('signed in', () => {
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', /manifest\.webmanifest/);
     await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
     await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/);
-    await page.request.put('/api/settings', { data: { theme: 'notebook' } });
+    await page.request.put('/api/settings', { data: { theme: 'sketchbook' } });
     await page.reload();
     const around = page.locator('meta[name="theme-color"]');
-    await expect(around).toHaveAttribute('content', '#1b1a19');
+    await expect(around).toHaveAttribute('content', '#e2c4c0');
     await add(page, { title: 'Added on the computer', steps: [], ingredients: [] });
     await expect(page.getByText('No recipes yet')).toBeVisible();
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.getByRole('link', { name: 'Added on the computer' }).click();
     await expect(page.getByRole('heading', { name: 'Added on the computer' })).toBeVisible();
-    await expect(around).toHaveAttribute('content', '#1b1a19');
+    await expect(around).toHaveAttribute('content', '#e2c4c0');
   });
 
   test('shows the photo in Sketchbook until it is drawn', async ({ page }) => {

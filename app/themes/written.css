@@ -1,7 +1,7 @@
-/* What the Notebook and Sketchbook themes share. It comes after globals.css and only changes looks.
-   Everything sits on a 32px line, so the words land on the ruling. Each theme's own file
-   brings its paper, binding, writing and colors. */
-[data-theme='notebook'], [data-theme='sketchbook'] {
+/* The ruled page under Sketchbook. It comes after globals.css and only changes looks.
+   Everything sits on a 32px line, so the words land on the ruling. sketchbook.css
+   brings the paper, writing and colors. */
+[data-theme='sketchbook'] {
   --rings: 104px;
   --foot: max(32px, env(safe-area-inset-bottom, 0px));
 
@@ -231,7 +231,7 @@
   .toast { border-radius: 3px; background: #2a2622; line-height: 24px; padding: 10px 16px; }
 }
 @media (max-width: 819px) {
-  [data-theme='notebook'], [data-theme='sketchbook'] {
+  [data-theme='sketchbook'] {
     --rings: 62px;
     .page, .page.full { width: calc(100% - 6px); margin: 10px 6px 0 0; padding-right: 26px; }
     .page::after { width: 14px; }
@@ -276,6 +276,6 @@
 }
 /* Typed words are wide, so steps at the same time stack sooner than in Panels. */
 @container (max-width: 560px) {
-  :is([data-theme='notebook'], [data-theme='sketchbook']) .lanes { grid-auto-flow: row; row-gap: 32px; }
-  :is([data-theme='notebook'], [data-theme='sketchbook']) .lane + .lane { padding: 0; border: 0; }
+  [data-theme='sketchbook'] .lanes { grid-auto-flow: row; row-gap: 32px; }
+  [data-theme='sketchbook'] .lane + .lane { padding: 0; border: 0; }
 }

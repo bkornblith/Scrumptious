@@ -2,7 +2,7 @@ import type { Settings, Theme } from '../types';
 import type { Storage } from './storage';
 
 const FILE = 'settings.json';
-const THEMES: Theme[] = ['panels', 'notebook', 'sketchbook'];
+const THEMES: Theme[] = ['panels', 'sketchbook'];
 
 /** Turns whatever was sent into settings: American, without pictures and in Panels unless it says otherwise. */
 export const cleanSettings = (value: unknown): Settings => ({
