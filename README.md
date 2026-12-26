@@ -46,7 +46,7 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 
 ### Make it yours
 
-- **Pick a theme.** Panels is clean and simple. Sketchbook is a loose pile of worn, coffee-stained, hole-punched sheets, typed, with pink marker behind the titles, and it draws the food in your pictures by hand, in ink and colored pencil. Changing the servings crosses out the typed amounts and adds the new ones beside them. A long page is split into separate sheets, never in the middle of a step or an ingredient. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
+- **Pick a theme.** Panels is clean and simple. Sketchbook is a loose pile of worn, coffee-stained, hole-punched sheets, typed, with pink marker behind the titles, and it draws the food in your pictures, and the pot and grocery bag you see on empty lists, by hand, in ink and colored pencil. Changing the servings crosses out the typed amounts and adds the new ones beside them. A long page is split into separate sheets, never in the middle of a step or an ingredient. Choose in Settings, under Appearance. It only changes what you see, on every device you sign in on.
 
 ### Share the app
 

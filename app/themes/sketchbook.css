@@ -85,6 +85,11 @@
   .main-picture { height: 320px; margin: -8px 0 8px -12px; width: calc(100% + 24px); padding: 0 14px 12px 0; }
   .step-picture { padding: 0 6px 6px 0; }
   .step-fields img, .picture-row img { border-color: #fff; }
+  /* So are the drawings on empty pages. */
+  .blank-drawing { mix-blend-mode: multiply; }
+  .blank-drawing svg { display: none; }
+  .blank-drawing.pot { background: url('./sketchbook/blank-pot.webp') 0 0 / 100% 100%; }
+  .blank-drawing.bag { background: url('./sketchbook/blank-bag.webp') 0 0 / 100% 100%; }
 
   .login form, .login > p { background: var(--rule) 0 0 / 100% 32px, url('./sketchbook/paper.jpg') -560px -760px / 1400px; box-shadow: 0 8px 28px rgb(90 40 50 / .4); }
   .login .brand { color: #4a2430; font-size: 20px; }

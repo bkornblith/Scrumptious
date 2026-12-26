@@ -83,9 +83,35 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .add .menu { width: 260px; }
 .add-link { padding: 4px; display: flex; flex-direction: column; gap: 10px; }
 .add-link .labelled { flex: none; }
-.first { max-width: 420px; }
-.first .choices { margin: 0 -10px; }
-.first .choice { color: var(--act); font-weight: 500; }
+/* A page with nothing on it yet. The drawing sits in the same place on both. */
+.blank-page { padding: clamp(24px, 9vh, 96px) 0 24px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.blank-page h2 { margin: 18px 0 2px; font-size: 18px; }
+.blank-page p { margin: 0; text-wrap: balance; color: var(--muted); }
+.blank-drawing { width: 240px; aspect-ratio: 240 / 190; }
+.blank-drawing svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #33507a; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.blank-drawing .fill { fill: #fff; }
+.blank-drawing :is(.shade, .ground, .inside) { fill: var(--selected); }
+.blank-drawing :is(.shade, .ground, .blush, .eye) { stroke: none; }
+.blank-drawing .shade { fill: #e1ebf8; }
+.blank-drawing .eye { fill: #33507a; }
+.blank-drawing .blush { fill: #f6c3c9; }
+.blank-drawing .shine { stroke: var(--selected); }
+.blank-drawing .trail { stroke: #8ea6c6; stroke-width: 2.5; stroke-dasharray: .1 7; }
+.blank-drawing .moth { stroke-width: 2.5; }
+@media (prefers-reduced-motion: no-preference) {
+  .blank-drawing .lid { transform-origin: 54px 82px; animation: snore 4s ease-in-out infinite; }
+  .blank-drawing .z { animation: doze 4s ease-in-out infinite; }
+  .blank-drawing .z + .z { animation-delay: .5s; }
+  .blank-drawing .eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
+  .blank-drawing .moth { animation: flutter 3s ease-in-out infinite; }
+}
+@keyframes snore { 50% { transform: rotate(-3deg); } }
+@keyframes doze { 0%, 100% { opacity: .25; } 60% { opacity: 1; } }
+@keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
+@keyframes flutter { 50% { transform: translate(3px, -5px); } }
+.blank-page .first { width: 100%; max-width: 420px; margin-top: 18px; padding: 6px; text-align: left; }
+.first .choices { display: flex; }
+.first .choice { justify-content: center; color: var(--act); font-weight: 500; white-space: nowrap; }
 .menu { position: absolute; z-index: 1; top: 46px; right: 0; width: 320px; padding: 8px; border: 1px solid var(--edge); border-radius: var(--panel-corner); background: #fff; box-shadow: 0 8px 24px rgb(31 53 84 / .16); display: flex; flex-direction: column; gap: 6px; }
 .choices { max-height: min(380px, 60vh); overflow-y: auto; }
 .choice { width: 100%; min-height: var(--control); padding: 4px 10px; border-radius: var(--corner); color: var(--text); display: flex; align-items: center; gap: 10px; }
