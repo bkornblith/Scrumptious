@@ -986,4 +986,64 @@ test.describe('signed in', () => {
     expect((await page.request.get(`/api/recipes/${bens.id}`)).status()).toBe(200);
     await device.dispose();
   });
+
+  test('moves to a new version by itself, without losing anything @phone', async ({ page }) => {
+    const steps = Array.from({ length: 12 }, (_, n) => ({ key: n + 1, text: `Stir the pot, part ${n + 1}.`, minutes: 5, handsOff: true, starts: 'after' }));
+    const { id } = await (await add(page, { title: 'Slow stew', category: 'Soup', serves: 4, steps, ingredients: [{ amount: 2, unit: 'cups', name: 'stock' }] })).json();
+    let live = '';
+    await page.route('**/api/version', (route) => (live ? route.fulfill({ body: live }) : route.continue()));
+    await page.clock.install();
+    let loads = 0;
+    page.on('load', () => { loads += 1; });
+    // Moves the clock past a check and a quiet moment, and says how often the page loaded meanwhile.
+    const loadsIn = async (minutes: number) => {
+      const before = loads;
+      for (let i = 0; i < minutes * 12; i += 1) {
+        await page.clock.runFor(5000);
+        await page.waitForLoadState();
+      }
+      return loads - before;
+    };
+
+    // While cooking for more people, a load keeps the servings, the ticked step, the timer and the place.
+    await page.goto(`/recipes/${id}`);
+    await page.getByRole('button', { name: 'More servings' }).click();
+    await page.getByRole('button', { name: 'More servings' }).click();
+    await page.getByRole('button', { name: 'Start cooking' }).click();
+    await page.getByRole('button', { name: 'Stir the pot, part 1.', exact: true }).click();
+    await page.getByRole('button', { name: 'Start 5 min timer' }).nth(1).click();
+    await page.evaluate(() => window.scrollTo(0, 200));
+    const place = await page.evaluate(() => window.scrollY);
+    expect(place).toBeGreaterThan(0);
+    expect(await loadsIn(2)).toBe(0);
+    live = 'second';
+    expect(await loadsIn(2)).toBe(1); // Once, even though this test never really brings the new version.
+    await expect(page.getByText('Serves 6')).toBeVisible();
+    await expect(page.getByText('1 of 12 done')).toBeVisible();
+    await expect(page.locator('.cook-bar .timer')).toHaveText(/Step 3: \d min/);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+
+    // Filters come along too.
+    await page.goto('/');
+    await page.getByLabel('Search recipes').fill('ste');
+    await page.getByLabel('Search recipes').blur();
+    live = 'third';
+    expect(await loadsIn(2)).toBe(1);
+    await expect(page.getByLabel('Search recipes')).toHaveValue('ste');
+
+    // Words that aren't sent yet, and an edit that isn't saved, hold it off for as long as they are there.
+    await page.goto('/groceries');
+    await page.getByLabel('Add something else').fill('paper towels');
+    live = 'fourth';
+    expect(await loadsIn(3)).toBe(0);
+    await page.getByRole('link', { name: 'Recipes', exact: true }).click();
+    await page.getByRole('link', { name: 'Slow stew', exact: true }).click();
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Slower stew');
+    expect(await loadsIn(3)).toBe(0);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { name: 'Slower stew' })).toBeVisible();
+    expect(await loadsIn(1)).toBe(1);
+    await expect(page.getByRole('heading', { name: 'Slower stew' })).toBeVisible();
+  });
 });

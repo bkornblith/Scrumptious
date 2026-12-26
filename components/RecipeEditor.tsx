@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type FormEvent } from 'react';
 import { api } from '@/lib/client/api';
 import { go, useParam } from '@/lib/client/navigate';
+import { useBusy } from '@/lib/client/update';
 import { APP_NAME, duration, hostOf, pictureUrl, webAddress } from '@/lib/format';
 import { ingredientLine, splitIngredient } from '@/lib/ingredient';
 import { repairStarts, startOptions } from '@/lib/plan';
@@ -116,6 +117,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   const [showOriginal, setShowOriginal] = useState(false);
   const [uploads, setUploads] = useState(0);
   const dirty = useRef(false);
+  useBusy(uploads > 0);
 
   useEffect(() => {
     document.title = `${recipe ? 'Edit' : 'New recipe'} · ${APP_NAME}`;

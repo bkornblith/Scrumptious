@@ -1,6 +1,10 @@
 import type { NextConfig } from 'next';
 
+/** Different for every build, so that an open app can tell when a newer one is live. */
+process.env.APP_VERSION ??= Date.now().toString(36);
+
 const config: NextConfig = {
+  env: { APP_VERSION: process.env.APP_VERSION },
   poweredByHeader: false,
   serverExternalPackages: ['sharp', 'undici'],
   async headers() {
