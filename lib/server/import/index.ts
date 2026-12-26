@@ -1,7 +1,7 @@
 import { hostOf, webAddress } from '../../format';
 import type { Recipe, RecipeInput } from '../../types';
 import { UserError } from '@/lib/errors';
-import { storePicture } from '../pictures';
+import { newPictureName, storePicture } from '../pictures';
 import { cleanRecipe } from '../../recipe';
 import { RecipeBook } from '../recipes';
 import type { Storage } from '../storage';
@@ -14,14 +14,15 @@ import { labelled, readSteps } from './steps';
 
 const MAX_PICTURES = 30;
 
-async function copyPicture(store: Storage, url: string): Promise<string> {
+/** Whether it worked. A recipe without its picture is still worth having. */
+async function copyPicture(store: Storage, url: string, name: string): Promise<boolean> {
   try {
     const { body } = await download(url, { accept: 'image/webp,image/jpeg,image/png,*/*;q=0.5', maxBytes: 15_000_000, timeout: 8_000 });
-    return await storePicture(store, body);
+    await storePicture(store, body, name);
+    return true;
   } catch (error) {
-    // A recipe without its picture is still worth having.
     console.warn('Skipped a picture:', error instanceof Error ? error.message : error);
-    return '';
+    return false;
   }
 }
 
@@ -48,7 +49,12 @@ async function openPage(address: string, host: string) {
   }
 }
 
-export type Imported = { recipe: Recipe; existed: boolean };
+export type Imported = {
+  recipe: Recipe;
+  existed: boolean;
+  /** Done when its pictures are here. Gives the recipe again if some couldn't be copied, without those. */
+  pictures: Promise<Recipe | null>;
+};
 type Report = (stage: string, fraction: number) => void;
 
 export async function importRecipe(store: Storage, link: string, report: Report): Promise<Imported> {
@@ -62,40 +68,34 @@ export async function importRecipe(store: Storage, link: string, report: Report)
   const same = (a: string) => a.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '');
   // Some sites tell recipes apart only by the query, so it counts when there is one on both.
   const already = all.find((r) => r.link && (r.link === address || (same(r.link) === same(address) && !(new URL(r.link).search && new URL(address).search))));
-  if (already) return { recipe: await book.get(already.id), existed: true };
+  if (already) return { recipe: await book.get(already.id), existed: true, pictures: Promise.resolve(null) };
 
   report('Reading the recipe', 0.4);
   const found = parseRecipe(decodePage(page.body, page.type), page.url);
   if (!found) throw new UserError(`Couldn’t find a recipe on that ${host} page.`, 422);
 
-  // The AI reads the steps and ingredients while the pictures are copied.
+  // The AI reads the steps and the ingredients at the same time.
   const reading = readSteps(found.steps, found.notes, found.title, askLabels);
   const tidying = tidyIngredients(found.ingredients, askNames);
 
+  // The recipe is saved with the names its pictures will have, and doesn't wait for them.
   // Steps often repeat the main picture, so each address is only copied once.
-  const copies = new Map<string, Promise<string>>();
-  const wanted = [found.picture, ...found.steps.slice(0, MAX_PICTURES).map((s) => s.picture)];
-  const total = new Set(wanted.filter(Boolean)).size;
-  let copied = 0;
-  const showPictures = () => report(total === 1 ? 'Copying the picture' : `Copying pictures: ${copied} of ${total}`, 0.5 + (0.4 * copied) / total);
+  const names = new Map<string, string>();
+  const copies: Promise<[string, boolean]>[] = [];
   const copyOnce = (url: string) => {
     if (!url) return '';
-    if (!copies.has(url)) {
-      copies.set(url, copyPicture(store, url).then((name) => {
-        copied += 1;
-        showPictures();
-        return name;
-      }));
+    const name = names.get(url) ?? newPictureName();
+    if (!names.has(url)) {
+      names.set(url, name);
+      copies.push(copyPicture(store, url, name).then((copied) => [name, copied]));
     }
-    return copies.get(url)!;
+    return name;
   };
-  if (total) showPictures();
-  else report('Sorting the steps', 0.5);
-  const [main, ...rest] = await Promise.all(wanted.map(copyOnce));
-  report('Sorting the steps', 0.92);
+  const [main, ...rest] = [found.picture, ...found.steps.slice(0, MAX_PICTURES).map((s) => s.picture)].map(copyOnce);
+  report('Sorting the steps', 0.6);
   const { steps, notes, pictureOf } = await reading;
   const { ingredients, original } = await tidying;
-  report('Saving', 0.95);
+  report('Saving', 0.9);
   const input: RecipeInput = {
     title: found.title,
     category: guessCategory(found.categories, found.title, [...new Set(all.map((r) => r.category))]),
@@ -111,5 +111,6 @@ export async function importRecipe(store: Storage, link: string, report: Report)
     // Notes that were left out can still be read here.
     original: [...original, ...found.steps.map((s) => labelled(s.label, s.text)), ...found.notes.map((n) => `Note: ${n}`)],
   };
-  return { recipe: await book.save(cleanRecipe(input)), existed: false };
+  const recipe = await book.save(cleanRecipe(input));
+  return { recipe, existed: false, pictures: Promise.all(copies).then((copied) => book.settlePictures(recipe.id, new Map(copied))) };
 }

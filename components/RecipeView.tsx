@@ -6,7 +6,7 @@ import { idsFor, isWater, itemFor } from '@/lib/groceries';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
 import { carried, useCarry } from '@/lib/client/update';
 import { onlyIngredient } from '@/lib/ingredient';
-import { APP_NAME, duration, hostOf, pictureUrl } from '@/lib/format';
+import { APP_NAME, duration, hostOf } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
 import { aroundTime } from '@/lib/times';
 import type { Ingredient, Note, NoteKind, Recipe } from '@/lib/types';
@@ -14,6 +14,7 @@ import { BackLink } from './BackLink';
 import { ConfirmButton } from './ConfirmButton';
 import { useLibrary } from './Library';
 import { Link } from './Link';
+import { Picture } from './Picture';
 import { useRecipe } from './useRecipe';
 import { Working } from './Working';
 
@@ -114,7 +115,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
 
       <div className="columns">
         <div className="part">
-          {settings.pictures && recipe.picture && <img className="main-picture" src={pictureUrl(recipe.picture, settings.theme === 'sketchbook')} alt={recipe.title} />}
+          {settings.pictures && recipe.picture && <Picture className="main-picture" name={recipe.picture} sketched={settings.theme === 'sketchbook'} alt={recipe.title} />}
           <h2>Ingredients</h2>
           <section className="ingredients" aria-label="Ingredients">
             <div className="ingredients-bar">
@@ -218,7 +219,7 @@ function Rewritten({ from, to }: { from: string; to: string }) {
 
 function StepPicture({ placed: { step, index } }: { placed: Placed }) {
   const { settings } = useLibrary();
-  return settings.pictures && step.picture ? <img className="step-picture" src={pictureUrl(step.picture, settings.theme === 'sketchbook')} alt={`Step ${index + 1}`} loading="lazy" /> : null;
+  return settings.pictures && step.picture ? <Picture className="step-picture" name={step.picture} sketched={settings.theme === 'sketchbook'} alt={`Step ${index + 1}`} loading="lazy" /> : null;
 }
 
 function NoteGroup({ label, notes, place }: { label: string; notes: Note[]; place: 'before' | 'after' }) {

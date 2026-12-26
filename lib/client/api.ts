@@ -33,23 +33,36 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
-/** Imports a link, reporting each stage as the server reaches it. */
-async function importLink(link: string, onStage: (stage: string, fraction: number) => void) {
-  const response = await request('/api/import', send('POST', { link }));
-  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+async function* updatesIn(body: ReadableStream<Uint8Array<ArrayBuffer>>): AsyncGenerator<ImportUpdate, void> {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
   let pending = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    const lines = (pending + value).split('\n');
+    pending = lines.pop()!;
+    for (const line of lines) yield JSON.parse(line) as ImportUpdate;
+  }
+}
+
+/**
+ * Imports a link, reporting each stage as the server reaches it. The recipe comes before its pictures. If some of those
+ * can't be copied, `onChanged` gets the recipe without them.
+ */
+async function importLink(link: string, onStage: (stage: string, fraction: number) => void, onChanged: (recipe: Recipe) => void) {
+  const response = await request('/api/import', send('POST', { link }));
+  const updates = updatesIn(response.body!);
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value: update } = await updates.next();
       if (done) break;
-      const lines = (pending + value).split('\n');
-      pending = lines.pop()!;
-      for (const line of lines) {
-        const update = JSON.parse(line) as ImportUpdate;
-        if ('error' in update) throw new ImportFailed(update.error);
-        if ('recipe' in update) return update;
-        onStage(update.stage, update.fraction);
+      if ('error' in update) throw new ImportFailed(update.error);
+      if ('recipe' in update) {
+        // If the connection drops from here on, the change comes with the next refresh.
+        (async () => { for await (const later of updates) if ('recipe' in later) onChanged(later.recipe); })().catch(() => {});
+        return update;
       }
+      onStage(update.stage, update.fraction);
     }
   } catch (error) {
     if (error instanceof ImportFailed) throw error;
@@ -83,8 +96,7 @@ export const api = {
   setPassword: (id: string, password: string) => call<void>(`/api/users/${id}`, send('PUT', { password })),
   removeUser: (id: string) => call<void>(`/api/users/${id}`, { method: 'DELETE' }),
   import: importLink,
-  addPicture: async (file: File) =>
-    (await call<{ picture: string }>('/api/pictures', { method: 'POST', body: await shrink(file, 'image/webp', 0.9) })).picture,
+  addPicture: async (file: File, name: string) => call<{ picture: string }>(`/api/pictures?name=${name}`, { method: 'POST', body: await shrink(file, 'image/webp', 0.9) }),
   readPhoto: async (file: File) => call<PhotoRecipe[]>('/api/photos', { method: 'POST', body: await shrink(file, 'image/jpeg', 0.85) }),
   savePhotoRecipe: ({ doubts: _, checked: __, ...recipe }: PhotoRecipe) => call<Recipe>('/api/photos/recipe', send('POST', recipe)),
 };

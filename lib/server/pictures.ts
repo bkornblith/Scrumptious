@@ -8,8 +8,10 @@ import type { Storage } from './storage';
 const SIZE = 1200;
 const QUALITY = 75;
 
-/** Shrinks a picture to a sensible size, stores it, and returns its name. */
-export async function storePicture(store: Storage, data: Uint8Array): Promise<string> {
+export const newPictureName = () => `${randomUUID()}.webp`;
+
+/** Shrinks a picture to a sensible size, stores it, and returns its name. A name that is taken keeps the picture it has. */
+export async function storePicture(store: Storage, data: Uint8Array, name = newPictureName()): Promise<string> {
   let webp: Buffer;
   try {
     const image = sharp(data, { limitInputPixels: 60_000_000 });
@@ -19,7 +21,6 @@ export async function storePicture(store: Storage, data: Uint8Array): Promise<st
   } catch {
     throw new UserError('That file isn’t a picture this app can read. Try a JPEG or PNG.');
   }
-  const name = `${randomUUID()}.webp`;
-  await store.put(`pictures/${name}`, new Uint8Array(webp), 'image/webp');
+  await store.put(`pictures/${name}`, new Uint8Array(webp), 'image/webp', { ifAbsent: true });
   return name;
 }
