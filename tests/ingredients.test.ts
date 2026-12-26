@@ -1,10 +1,12 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { forServings } from '@/lib/amounts';
 import { groceryLines, itemFor } from '@/lib/groceries';
 import { ingredientLine, onlyIngredient, readIngredient, splitIngredient, tidyIngredient } from '@/lib/ingredient';
 import { cleanRecipe } from '@/lib/recipe';
-import { tidyIngredients } from '@/lib/server/import/ingredients';
-import type { Recipe } from '@/lib/types';
+import { askNames, secondLook, tidyIngredients, type Answer } from '@/lib/server/import/ingredients';
+import type { Ingredient, Recipe } from '@/lib/types';
+
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 const tidy = (line: string) => {
   const { name, prep } = tidyIngredient(splitIngredient(line)).ingredient;
@@ -67,8 +69,52 @@ it('shows only the ingredient, also in recipes saved with more in the name', () 
   expect(groceryLines(saved.map((_, n) => itemFor(recipe, n, 1)), 'american').map((l) => l.name).sort()).toEqual(['Sha Cha Sauce', 'flank steak', 'garlic']);
 });
 
-it('keeps the full line of an import where something was left out', () => {
-  const { ingredients, original } = tidyIngredients(['1 onion, diced', '2 tbsp Sha Cha Sauce (aka BBQ sauce)'].map(splitIngredient));
+const none = async (lines: string[]): Promise<Answer[]> => lines.map(() => undefined);
+
+it('keeps the full line of an import where something was left out', async () => {
+  const { ingredients, original } = await tidyIngredients(['1 onion, diced', '2 tbsp Sha Cha Sauce (aka BBQ sauce)'].map(splitIngredient), none);
   expect(ingredients).toMatchObject([{ name: 'onion', prep: 'diced' }, { name: 'Sha Cha Sauce' }]);
   expect(original).toEqual(['Ingredient: 2 tbsp Sha Cha Sauce (aka BBQ sauce)']);
+});
+
+it.each<[string, string, string, Partial<Ingredient> | undefined]>([
+  ['Two 14-ounce cans full-fat coconut milk', 'Two 14-ounce cans', 'full-fat coconut milk', { amount: 2, unit: 'can', name: 'full-fat coconut milk (14-ounce)' }],
+  ['About 2 pounds Yukon Gold potatoes, scrubbed', 'About 2 pounds', 'Yukon Gold potatoes', { amount: 2, unit: 'lb', name: 'Yukon Gold potatoes' }],
+  ['Half a red onion', 'Half', 'red onion', { amount: 0.5, unit: '', name: 'red onion' }],
+  ['a couple of bay leaves', 'a couple of', 'bay leaves', { amount: 2, unit: '', name: 'bay leaves' }],
+  ['A few sprigs of thyme', 'A few sprigs', 'thyme', { amount: null, unit: 'a few sprigs', name: 'thyme' }],
+  ['One 2-inch piece of ginger', 'One 2-inch piece', 'ginger', { amount: 1, unit: '2-inch piece', name: 'ginger' }],
+  ['2 cups water 75°F to 80°F (plus 2 tablespoons)', '2 cups', 'water', { amount: 2, unit: 'cup', name: 'water (plus 2 tablespoons)' }],
+  // Nothing that the line doesn't say, in the order it says it.
+  ['A few sprigs of thyme', '3 sprigs', 'thyme', undefined],
+  ['A few sprigs of thyme', 'A few sprigs', 'fresh thyme', undefined],
+  ['Half a red onion', 'Half', 'onion red', undefined],
+  ['Half a red onion', 'Half', '-', undefined],
+])('checks a second look at %s', (line, amount, name, expected) => {
+  const seen = secondLook(splitIngredient(line), { amount, name });
+  if (expected) expect(seen).toMatchObject(expected);
+  else expect(seen).toBeUndefined();
+});
+
+it('asks the AI only about lines the rules can’t make out', async () => {
+  vi.stubEnv('CLOUDFLARE_AI_TOKEN', 'x');
+  vi.stubEnv('R2_ACCOUNT_ID', 'x');
+  const lines = ['1 onion, diced', 'Juice of 1 lemon', 'Salt and pepper', 'About 2 pounds potatoes', 'Half a lime'].map(splitIngredient);
+  let answer = '1 | About 2 pounds | potatoes\n2 | Half | lime';
+  const ai = vi.fn(async (_: string, init: RequestInit) => {
+    expect(JSON.parse(init.body as string).messages[1].content).toMatch(/^1\. About 2 pounds potatoes\n2\. Half a lime\n\n/);
+    return Response.json({ choices: [{ message: { content: answer } }] });
+  });
+  vi.stubGlobal('fetch', ai);
+  const { ingredients, original } = await tidyIngredients(lines, askNames);
+  expect(ingredients.map((i) => i.name)).toEqual(['onion', 'Juice of 1 lemon', 'Salt and pepper', 'potatoes', 'lime']);
+  expect(original).toEqual(['Ingredient: About 2 pounds potatoes', 'Ingredient: Half a lime']);
+
+  // An answer that lost count is thrown away, and the rules' own reading stays.
+  answer = '1 | - | potatoes\n7 | - | lime';
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  expect((await tidyIngredients(lines, askNames)).ingredients[3].name).toBe('About 2 pounds potatoes');
+  ai.mockClear();
+  await tidyIngredients(lines.slice(0, 3), askNames);
+  expect(ai).not.toHaveBeenCalled();
 });

@@ -59,7 +59,7 @@ export async function askLabels(lines: Question[], model = MODEL): Promise<(Labe
   const parts = Math.ceil(unsure.length / PART);
   const ask = async (_: unknown, part: number) => {
     const asked = unsure.slice(Math.round((part * unsure.length) / parts), Math.round(((part + 1) * unsure.length) / parts));
-    const answer = await askAI(PROMPT, question(lines, asked), signal, model);
+    const answer = await askAI(PROMPT, question(lines, asked), signal, 200, model);
     const found = [...answer.matchAll(ANSWER)];
     // An answer with other numbers has lost count, so its labels may belong to other lines.
     if (found.some(([, no]) => asked[Number(no) - 1] === undefined)) throw new Error('the answer lost count of the lines');

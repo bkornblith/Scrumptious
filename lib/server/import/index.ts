@@ -7,7 +7,7 @@ import { RecipeBook } from '../recipes';
 import type { Storage } from '../storage';
 import { download, HttpError } from './fetch';
 import { guessCategory } from './guess';
-import { tidyIngredients } from './ingredients';
+import { askNames, tidyIngredients } from './ingredients';
 import { askLabels } from './label';
 import { parseRecipe } from './parse';
 import { labelled, readSteps } from './steps';
@@ -68,8 +68,9 @@ export async function importRecipe(store: Storage, link: string, report: Report)
   const found = parseRecipe(decodePage(page.body, page.type), page.url);
   if (!found) throw new UserError(`Couldn’t find a recipe on that ${host} page.`, 422);
 
-  // The AI reads the steps while the pictures are copied.
+  // The AI reads the steps and ingredients while the pictures are copied.
   const reading = readSteps(found.steps, found.notes, found.title, askLabels);
+  const tidying = tidyIngredients(found.ingredients, askNames);
 
   // Steps often repeat the main picture, so each address is only copied once.
   const copies = new Map<string, Promise<string>>();
@@ -93,7 +94,7 @@ export async function importRecipe(store: Storage, link: string, report: Report)
   const [main, ...rest] = await Promise.all(wanted.map(copyOnce));
   report('Sorting the steps', 0.92);
   const { steps, notes, pictureOf } = await reading;
-  const { ingredients, original } = tidyIngredients(found.ingredients);
+  const { ingredients, original } = await tidying;
   report('Saving', 0.95);
   const input: RecipeInput = {
     title: found.title,
