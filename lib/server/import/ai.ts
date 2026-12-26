@@ -1,4 +1,4 @@
-// Cloudflare's free AI, for the text of a recipe. label.ts and remarks.ts say what it is asked.
+// Cloudflare's free AI, for the text of a recipe. label.ts says what it is asked.
 
 // Chosen by comparing five free models on 15 recipes: the fewest mistakes, and about 1 second and 32 neurons a recipe.
 export const MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct';

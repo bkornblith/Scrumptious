@@ -6,7 +6,7 @@ export type Ingredient = {
   /** As the recipe gives it, in one spelling: "cup", "g", "clove". Empty for things simply counted. */
   unit: string;
   name: string;
-  /** What to do to it first, such as "minced", or what to know to use it right. */
+  /** Whatever else its line said, such as "minced". Only shown when editing. */
   prep?: string;
   /** The part of the recipe it is for, such as "Crust", when the recipe groups its ingredients. */
   section?: string;

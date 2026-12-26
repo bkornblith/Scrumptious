@@ -80,8 +80,6 @@ const ROOM_TEMPERATURE = /([^,\s])\s+(at room temperature)\b/i;
 
 export type Tidied = {
   ingredient: Ingredient;
-  /** Remarks the rules don't know. They are kept with the prep. */
-  unsure: string[];
   /** Whether something was left out. */
   cut: boolean;
 };
@@ -91,9 +89,8 @@ export type Tidied = {
  * shallot, with "minced" as its prep. Remarks such as other names, brands and
  * "to taste" are left out, except in something typed in, where every word counts.
  */
-export function tidyIngredient(given: Ingredient, { typed = false, drop = [] }: { typed?: boolean; /** Unsure remarks to leave out after all. */ drop?: string[] } = {}): Tidied {
+export function tidyIngredient(given: Ingredient, { typed = false }: { typed?: boolean } = {}): Tidied {
   const prep: string[] = given.prep ? [given.prep] : [];
-  const unsure: string[] = [];
   let cut = false;
   const sort = (piece: string) => {
     let words = piece.replace(/^[\s,;*-]+|[\s,;*]+$/g, '');
@@ -103,11 +100,8 @@ export function tidyIngredient(given: Ingredient, { typed = false, drop = [] }: 
       cut ||= without !== words;
       words = without;
     }
-    if (!typed && (REMARK.test(words) || isMeasure(words) || drop.includes(words))) cut = true;
-    else {
-      if (!PREP.test(words)) unsure.push(words);
-      prep.push(words);
-    }
+    if (!typed && (REMARK.test(words) || isMeasure(words))) cut = true;
+    else prep.push(words);
   };
 
   const saysSize = (note: string) => hasMeasure(note) && isMeasure(note);
@@ -161,10 +155,13 @@ export function tidyIngredient(given: Ingredient, { typed = false, drop = [] }: 
     else sort(piece);
   }
   name = name.replace(/^of\s+/i, '').trim();
-  if (!name) return { ingredient: given, unsure: [], cut: false };
+  if (!name) return { ingredient: given, cut: false };
   const { prep: _, ...rest } = given;
-  return { ingredient: { ...rest, name: measure ? `${name} (${measure})` : name, ...(prep.length > 0 && { prep: prep.join(', ') }) }, unsure, cut };
+  return { ingredient: { ...rest, name: measure ? `${name} (${measure})` : name, ...(prep.length > 0 && { prep: prep.join(', ') }) }, cut };
 }
+
+/** An ingredient as it is shown. Recipes saved before names were tidied, and typed ones, may still say more. */
+export const onlyIngredient = (i: Ingredient): Ingredient => tidyIngredient(i).ingredient;
 
 /** An ingredient as someone typed it. */
 export const readIngredient = (line: string): Ingredient => tidyIngredient(splitIngredient(line), { typed: true }).ingredient;

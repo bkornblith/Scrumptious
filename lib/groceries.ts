@@ -1,4 +1,5 @@
 import { addUp, measureFor, writeMeasure, type Measure } from './amounts';
+import { onlyIngredient } from './ingredient';
 import type { GroceryChange, GroceryItem, Ingredient, Measurements, Recipe } from './types';
 
 /** The list after a change. The server and the browser both use it, so they always agree. */
@@ -74,7 +75,7 @@ const sameThing = (name: string) =>
 export function groceryLines(items: GroceryItem[], to: Measurements): GroceryLine[] {
   const lines = new Map<string, GroceryLine & { measures: Measure[] }>();
   for (const item of items) {
-    const { measure, name: full } = measureFor(item, item.scale, to);
+    const { measure, name: full } = measureFor(item.recipe ? onlyIngredient(item) : item, item.scale, to);
     const name = item.recipe ? shopName(full) : item.name;
     const key = sameThing(name);
     const line = lines.get(key) ?? { key, name, amount: '', aisle: aisleOf(name, item.unit), done: true, ids: [], measures: [] };

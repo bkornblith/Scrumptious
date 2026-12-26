@@ -1,17 +1,15 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { forServings } from '@/lib/amounts';
 import { groceryLines, itemFor } from '@/lib/groceries';
-import { ingredientLine, readIngredient, splitIngredient, tidyIngredient } from '@/lib/ingredient';
+import { ingredientLine, onlyIngredient, readIngredient, splitIngredient, tidyIngredient } from '@/lib/ingredient';
 import { cleanRecipe } from '@/lib/recipe';
-import { askRemarks, tidyIngredients } from '@/lib/server/import/ingredients';
+import { tidyIngredients } from '@/lib/server/import/ingredients';
 import type { Recipe } from '@/lib/types';
 
 const tidy = (line: string) => {
   const { name, prep } = tidyIngredient(splitIngredient(line)).ingredient;
   return prep ? [name, prep] : [name];
 };
-afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
-
 it.each([
   ['2/3 lb flank steak (, thin sliced)', 'flank steak', 'thin sliced'],
   ['1 large shallot (, minced)', 'large shallot', 'minced'],
@@ -61,25 +59,16 @@ it('keeps prep with the recipe, and off the grocery list', () => {
   expect(groceryLines(items, 'american').map((l) => `${l.name}: ${l.amount}`)).toEqual(['onion: 1', 'butter: 2 tbsp']);
 });
 
-it('asks the AI only about remarks the rules don’t know', async () => {
-  vi.stubEnv('CLOUDFLARE_AI_TOKEN', 'x');
-  vi.stubEnv('R2_ACCOUNT_ID', 'x');
-  const lines = ['1 onion, diced', '3 potatoes (a little larger than a walnut)', '1 cup cream (in soft peaks)'].map(splitIngredient);
-  let answer = '1 drop\n2 prep';
-  const ai = vi.fn(async (_: string, init: RequestInit) => {
-    expect(JSON.parse(init.body as string).messages[1].content).toMatch(/^1\. potatoes \| a little larger than a walnut\n2\. cream \| in soft peaks\n\n/);
-    return Response.json({ choices: [{ message: { content: answer } }] });
-  });
-  vi.stubGlobal('fetch', ai);
-  const { ingredients, original } = await tidyIngredients(lines, askRemarks);
-  expect(ingredients.map((i) => i.prep)).toEqual(['diced', undefined, 'in soft peaks']);
-  expect(original).toEqual(['Ingredient: 3 potatoes (a little larger than a walnut)']);
+it('shows only the ingredient, also in recipes saved with more in the name', () => {
+  const saved = ['garlic, minced', 'flank steak (, thin sliced)', 'Sha Cha Sauce (aka Chinese barbeque sauce)'].map((name) => ({ amount: 1, unit: '', name }));
+  expect(saved.map((i) => onlyIngredient(i).name)).toEqual(['garlic', 'flank steak', 'Sha Cha Sauce']);
+  expect(onlyIngredient({ amount: 1, unit: '', name: 'shallot', prep: 'minced' }).name).toBe('shallot');
+  const recipe = { id: 'x', serves: 1, ingredients: saved } as unknown as Recipe;
+  expect(groceryLines(saved.map((_, n) => itemFor(recipe, n, 1)), 'american').map((l) => l.name).sort()).toEqual(['Sha Cha Sauce', 'flank steak', 'garlic']);
+});
 
-  // Without an answer that can be trusted, all of them are kept.
-  answer = '1 drop\n7 drop';
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
-  expect((await tidyIngredients(lines, askRemarks)).ingredients[1].prep).toBe('a little larger than a walnut');
-  ai.mockClear();
-  await tidyIngredients(lines.slice(0, 1), askRemarks);
-  expect(ai).not.toHaveBeenCalled();
+it('keeps the full line of an import where something was left out', () => {
+  const { ingredients, original } = tidyIngredients(['1 onion, diced', '2 tbsp Sha Cha Sauce (aka BBQ sauce)'].map(splitIngredient));
+  expect(ingredients).toMatchObject([{ name: 'onion', prep: 'diced' }, { name: 'Sha Cha Sauce' }]);
+  expect(original).toEqual(['Ingredient: 2 tbsp Sha Cha Sauce (aka BBQ sauce)']);
 });

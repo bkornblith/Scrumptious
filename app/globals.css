@@ -382,9 +382,6 @@ h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
 .serves button { width: var(--control); height: var(--control); border: 1px solid var(--edge); border-radius: var(--corner); background: var(--panel); color: var(--act); font-size: 18px; line-height: 1; text-align: center; }
 .serves span { min-width: 84px; text-align: center; }
 .ingredient { display: flex; gap: 12px; padding: 7px 16px; }
-/* Prep is for the cook. It stays off the grocery list. */
-.prep { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
-.prep::first-letter { text-transform: uppercase; }
 .ingredient-section { margin: 0; padding: 14px 16px 5px; font-size: 16px; font-weight: 600; }
 .ingredient + .ingredient-section { border-top: 1px solid var(--line); }
 .ingredient + .ingredient { border-top: 1px solid var(--faint); }
