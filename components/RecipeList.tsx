@@ -5,6 +5,7 @@ import { hasTimerUp } from '@/lib/client/cooking';
 import { go } from '@/lib/client/navigate';
 import { APP_NAME, duration, hostOf, looksLikeLink } from '@/lib/format';
 import type { RecipeSummary } from '@/lib/types';
+import { Blank } from './Blank';
 import { Brand } from './Brand';
 import { FilterMenu, type Choice } from './FilterMenu';
 import { DropPhotos, PhotoProgress } from './AddPhotos';
@@ -190,10 +191,9 @@ export function RecipeList() {
         <div className="blank" role="alert">{loadError} <button className="action" onClick={reload}>Try again</button></div>
       )}
       {recipes?.length === 0 && !link && (
-        <div className="panel first">
-          <h2>No recipes yet. Add your first one</h2>
-          <WaysToAdd />
-        </div>
+        <Blank drawing="pot" title="No recipes yet" hint="Add your first one to wake up the pot.">
+          <div className="panel first"><WaysToAdd /></div>
+        </Blank>
       )}
       {all.length > 0 && (
         <>

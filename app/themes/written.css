@@ -38,8 +38,12 @@
   .top .primary { margin-bottom: -8px; }
   .add .menu { top: 40px; }
   .choice { color: var(--act); }
-  .first .choices { margin: 0; }
-  .first .choice { padding: 0; min-height: 32px; font-weight: 400; }
+  .blank-page { padding: 32px 0 0; }
+  .blank-page h2 { margin: 0; font-size: 21px; }
+  .blank-drawing { width: 283px; height: 224px; aspect-ratio: auto; }
+  .blank-page .first { margin-top: 32px; padding: 0; }
+  .first .choices { flex-wrap: wrap; justify-content: center; gap: 0 32px; }
+  .first .choice { width: auto; padding: 0; min-height: 32px; font-weight: 400; }
   .filters { gap: 24px; }
   .filter-button, .filter-button.on { height: 32px; padding: 0; border: 0; background: none; color: var(--act); font-weight: 400; }
   .filter-button.on { font-weight: 700; text-decoration: underline; text-underline-offset: 5px; }
