@@ -31,6 +31,7 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 
 ### Cook from them
 
+- **Go straight to the first step.** Start cooking skips past the ingredients to step 1.
 - **Tick off steps as you go.** Each step shows the amounts it needs, and your place is kept if you close the page.
 - **Start a timer from a step.** Several can run at once, and the recipe list tells you when one is up.
 - **See what to do at the same time.** Steps that overlap, such as simmering rice while you fry onions, sit side by side.
