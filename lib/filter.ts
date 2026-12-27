@@ -13,7 +13,7 @@ const LIST = { category: 'categories', source: 'sources' } as const;
 
 export const labelOf = (f: Filter) => (f.kind !== 'time' ? f.value : f.value === 60 ? '1 hour or less' : `${f.value} min or less`);
 
-export const picked = (filters: Filters, f: Filter) => (f.kind === 'time' ? filters.maxMinutes === f.value : filters[LIST[f.kind]].includes(f.value));
+const picked = (filters: Filters, f: Filter) => (f.kind === 'time' ? filters.maxMinutes === f.value : filters[LIST[f.kind]].includes(f.value));
 
 /** The change that picks a filter, or drops it when it is already picked. */
 export function toggled(filters: Filters, f: Filter): Partial<Filters> {
@@ -28,12 +28,6 @@ export const allPicked = ({ categories, sources, maxMinutes }: Filters): Filter[
   ...(maxMinutes ? [{ kind: 'time' as const, value: maxMinutes }] : []),
   ...sources.map((value) => ({ kind: 'source' as const, value })),
 ];
-
-/** The time filter a recipe falls under, or null when it takes over an hour or doesn't say. */
-export function timeFilter(minutes: number): Filter | null {
-  const value = minutes ? TIMES.find((t) => minutes <= t) : undefined;
-  return value ? { kind: 'time', value } : null;
-}
 
 /** Categories and sources, the most used first. */
 function namesOf(recipes: RecipeSummary[], kind: 'category' | 'source'): Filter[] {

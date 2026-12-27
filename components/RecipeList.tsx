@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 import { hasTimerUp } from '@/lib/client/cooking';
 import { go } from '@/lib/client/navigate';
 import { APP_NAME, duration, hostOf, looksLikeLink } from '@/lib/format';
-import { allPicked, guessFilter, labelOf, matching, picked, timeFilter, toggled, type Filter, type Filters, type Row } from '@/lib/filter';
+import { allPicked, guessFilter, matching, toggled, type Filters, type Row } from '@/lib/filter';
 import { Blank } from './Blank';
 import { Brand } from './Brand';
 import { DropPhotos, PhotoProgress } from './AddPhotos';
@@ -66,13 +66,6 @@ export function RecipeList() {
       {label}
       {view.sort === key && (view.direction === 1 ? ' ↑' : ' ↓')}
     </button>
-  );
-
-  /** A value in the list, which filters by itself when clicked. */
-  const value = (key: SortKey, text: string, filter: Filter | null) => (
-    <span className={`col-${key}`}>
-      {filter ? <button aria-pressed={picked(filters, filter)} aria-label={`Filter by ${labelOf(filter)}`} onClick={() => setView(toggled(filters, filter))}>{text}</button> : text}
-    </span>
   );
 
   return (
@@ -169,9 +162,9 @@ export function RecipeList() {
           {rows.map((r) => (
             <div key={r.id} className="row recipe" data-hold={r.id}>
               <span className="col-title"><Link href={`/recipes/${r.id}`}>{r.title}</Link> {r.hit && <span className="small">{r.hit}</span>}</span>
-              {value('category', r.category, r.category ? { kind: 'category', value: r.category } : null)}
-              {value('source', r.source, r.source ? { kind: 'source', value: r.source } : null)}
-              {value('minutes', duration(r.minutes), timeFilter(r.minutes))}
+              <span className="col-category">{r.category}</span>
+              <span className="col-source">{r.source}</span>
+              <span className="col-minutes">{duration(r.minutes)}</span>
             </div>
           ))}
           {rows.length === 0 && <div className="row none">No recipes match.</div>}
