@@ -26,7 +26,6 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 
 - **Search** by name or ingredient.
 - **Filter from the same field.** Start typing a category, a source or a time, such as "so" for Soup or "30" for 30 min or less, and the field finishes it for you. Press Enter, or tap it, to filter by it. Add as many as you like.
-- **Filter from the list.** Click a category, source or time in the list to see only recipes like it.
 - **Sort** the list by name, category, source or time.
 - **Hold to delete.** Press and hold a recipe in the list for about a second. It fills with red, then it's gone. Let go early and nothing happens.
 

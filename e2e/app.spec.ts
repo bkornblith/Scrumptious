@@ -681,28 +681,33 @@ test.describe('signed in', () => {
     await tag('Breakfast').click();
     await expect(list).toHaveCount(3);
 
-    // Values in the list filter too, and a second click undoes it.
-    const family = list.filter({ hasText: 'Chili' }).getByRole('button', { name: 'Filter by Family' });
-    await family.click();
-    await expect(page).toHaveURL('/');
-    await expect(list).toHaveCount(2);
-    await family.click();
-    await expect(list).toHaveCount(3);
-    await list.filter({ hasText: 'Shakshuka' }).getByRole('button', { name: 'Filter by Blog' }).click();
-    await tag('Blog').click();
-
     await field.fill('egg');
     await expect(page.getByText('2 of 3')).toBeVisible();
-    await list.filter({ hasText: 'Pancakes' }).getByRole('button', { name: 'Filter by 30 min or less' }).click();
+    await field.fill('egg 30');
+    await field.press('Tab');
     await expect(list).toHaveCount(1);
-    // Anywhere else on the row opens the recipe.
-    await list.click({ position: { x: 300, y: 20 } });
+    await field.fill('egg');
+    await list.click();
     await expect(page.getByRole('heading', { name: 'Pancakes' })).toBeVisible();
     await page.getByRole('link', { name: 'All recipes' }).click();
     await expect(list).toHaveCount(1);
     await expect(page.getByLabel('Search recipes')).toHaveValue('egg');
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(list).toHaveCount(3);
+  });
+
+  test('opens a recipe from anywhere on its row @phone', async ({ page }) => {
+    await add(page, { title: 'Pancakes', category: 'Breakfast', minutes: 25, source: 'Family', ingredients: [], steps: [] });
+    await page.reload();
+    for (const column of ['title', 'category', 'source', 'minutes']) {
+      const cell = page.locator(`main .recipe .col-${column}`);
+      await expect(page.locator('main .recipe')).toBeVisible();
+      if (!(await cell.isVisible())) continue; // Phones have no room for the category.
+      const box = (await cell.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(page.getByRole('heading', { name: 'Pancakes' })).toBeVisible();
+      await page.getByRole('link', { name: 'All recipes' }).click();
+    }
   });
 
   test('takes a filter with a tap @phone', async ({ page }) => {

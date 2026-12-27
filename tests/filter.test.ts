@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guessFilter, labelOf, matching, timeFilter, toggled, type Filters } from '@/lib/filter';
+import { guessFilter, labelOf, matching, toggled, type Filters } from '@/lib/filter';
 import type { RecipeSummary } from '@/lib/types';
 
 const recipe = (title: string, category: string, minutes: number, source: string, ingredients: string[] = []): RecipeSummary =>
@@ -61,5 +61,4 @@ it('picks and drops a filter', () => {
   expect(toggled({ ...NONE, sources: ['Family'] }, { kind: 'source', value: 'Blog' })).toEqual({ sources: ['Family', 'Blog'] });
   expect(toggled({ ...NONE, sources: ['Family'] }, { kind: 'source', value: 'Family' })).toEqual({ sources: [] });
   expect(toggled({ ...NONE, maxMinutes: 30 }, { kind: 'time', value: 60 })).toEqual({ maxMinutes: 60 });
-  expect([0, 15, 16, 60, 61].map((m) => timeFilter(m)?.value)).toEqual([undefined, 15, 30, 60, undefined]);
 });

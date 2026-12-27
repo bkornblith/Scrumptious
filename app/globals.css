@@ -202,12 +202,11 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .row.headings .col-title { padding: 0; display: flex; align-items: center; gap: 14px; }
 .row.recipe { position: relative; }
 .recipe .col-title a { color: inherit; }
-/* The whole row opens the recipe, except the values you can filter by. */
+/* The whole row opens the recipe. */
 .recipe .col-title a::after { content: ''; position: absolute; inset: 0; }
 .recipe .col-title a:focus-visible { outline: 0; }
 .recipe .col-title a:focus-visible::after { outline: 2px solid var(--act); outline-offset: -2px; }
-.recipe button { position: relative; max-width: 100%; padding: 6px 0; }
-.recipe button:hover { color: var(--act); text-decoration: underline; text-underline-offset: 3px; }
+.recipe .col-source:not(:empty) { padding: 6px 0; }
 .row.import { width: 100%; margin-bottom: 14px; border-width: 1px; border-radius: var(--panel-corner); display: block; color: var(--act); font-weight: 500; }
 .row.none { min-height: 64px; display: flex; color: var(--muted); }
 .row.none:hover { background: var(--panel); }
