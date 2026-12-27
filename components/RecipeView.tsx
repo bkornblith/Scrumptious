@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { forServings, ingredientsByStep, plainFractions } from '@/lib/amounts';
 import { idsFor, isWater, itemFor } from '@/lib/groceries';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
@@ -81,6 +81,16 @@ function Loaded({ recipe }: { recipe: Recipe }) {
     if (someOn) put(ids.flatMap((id, n) => (onList.has(id) ? [n] : [])), next);
   };
 
+  const firstBlock = useRef<HTMLDivElement>(null);
+  const start = () => {
+    setCook(recipe.id, { done: {}, timers: {}, total: recipe.steps.length });
+    // By the next frame the steps are in their cooking form, and on their sheets in Sketchbook.
+    requestAnimationFrame(() => {
+      firstBlock.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      // The button that was pressed is gone, so the keyboard and screen readers go on from the first step too.
+      firstBlock.current?.querySelector<HTMLElement>('.step-check')?.focus({ preventScroll: true });
+    });
+  };
   const stop = () => setCook(recipe.id, null);
 
   return (
@@ -91,7 +101,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
           <Working />
           <Link className="action" href={`/recipes/${recipe.id}/edit`}>Edit</Link>
           {!cook && recipe.steps.length > 0 && (
-            <button className="primary" onClick={() => setCook(recipe.id, { done: {}, timers: {}, total: recipe.steps.length })}>Start cooking</button>
+            <button className="primary" onClick={start}>Start cooking</button>
           )}
         </div>
       </div>
@@ -147,8 +157,8 @@ function Loaded({ recipe }: { recipe: Recipe }) {
           <h2>Steps</h2>
           <section className="steps" aria-label="Steps">
             <NoteGroup label="Make ahead" notes={ahead} place="before" />
-            {blocks.map((block) => (
-              <div key={block[0][0].step.key} className={block.length > 1 ? 'block together' : 'block'}>
+            {blocks.map((block, n) => (
+              <div key={block[0][0].step.key} ref={n === 0 ? firstBlock : undefined} className={block.length > 1 ? 'block together' : 'block'}>
                 {block.length > 1 && <div className="small together-label">At the same time</div>}
                 <div className="lanes">
                   {block.map((lane) => (

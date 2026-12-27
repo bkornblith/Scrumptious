@@ -255,6 +255,7 @@ test.describe('signed in', () => {
     expect(new Set(before.filter((_, i) => i !== 1).map(([x]) => x)).size).toBe(1);
     // The ingredients scroll away with everything else.
     const ingredients = page.getByRole('region', { name: 'Ingredients' });
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     const top = (await ingredients.boundingBox())!.y;
     await page.evaluate(() => scrollTo({ top: 30, behavior: 'instant' }));
     expect(await page.evaluate(() => scrollY)).toBe(30);
@@ -273,6 +274,26 @@ test.describe('signed in', () => {
       await expect(steps.nth(i)).toHaveAttribute('aria-pressed', 'true');
       expect(await places(), `after step ${i + 1}`).toEqual(before);
     }
+  });
+
+  for (const theme of ['panels', 'sketchbook']) test(`goes to the first step when cooking starts in ${theme} @phone`, async ({ page }) => {
+    await page.request.put('/api/settings', { data: { theme } });
+    const response = await add(page, {
+      title: 'Many ingredients', category: '', minutes: 0, serves: 2, source: '', link: '', picture: '',
+      ingredients: Array.from({ length: 25 }, (_, i) => ({ amount: i + 1, unit: 'cup', name: `rice number ${i + 1}` })),
+      steps: Array.from({ length: 25 }, (_, i) => ({ key: i + 1, text: `Stir the pot, round ${i + 1}`, minutes: 0, handsOff: false, starts: i === 1 ? 'with' : 'after', picture: '' })),
+      notes: [{ kind: 'ahead', text: 'Wash the rice the day before', after: null }],
+    });
+    const { id } = (await response.json()) as { id: string };
+    await page.goto(`/recipes/${id}`);
+    await page.getByRole('button', { name: 'Start cooking' }).click();
+    const first = page.getByRole('button', { name: 'Stir the pot, round 1', exact: true });
+    await expect(first).toBeFocused();
+    // At the top of the screen, below the words that say two steps go together.
+    const label = page.getByText('At the same time');
+    await expect(label).toBeInViewport({ ratio: 1 });
+    expect((await label.boundingBox())!.y).toBeLessThan(40);
+    expect((await first.boundingBox())!.y).toBeLessThan(120);
   });
 
   test('splits a long page into sheets in Sketchbook, and cuts nothing in two @phone', async ({ page }) => {
