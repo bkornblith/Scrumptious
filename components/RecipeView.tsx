@@ -7,7 +7,7 @@ import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/l
 import { carried, useCarry } from '@/lib/client/update';
 import { onlyIngredient } from '@/lib/ingredient';
 import { APP_NAME, duration, hostOf } from '@/lib/format';
-import { plan, requirements, type Placed } from '@/lib/plan';
+import { nextStep, plan, requirements, type Placed } from '@/lib/plan';
 import { stepAmounts, type Place } from '@/lib/stepAmounts';
 import { aroundTime } from '@/lib/times';
 import type { Ingredient, Note, NoteKind, Recipe } from '@/lib/types';
@@ -86,6 +86,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
 
   const firstBlock = useRef<HTMLDivElement>(null);
   const unnamed = useRef<HTMLDivElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
   const start = () => {
     setCook(recipe.id, { done: {}, timers: {}, total: recipe.steps.length });
     // By the next frame the steps are in their cooking form, and on their sheets in Sketchbook.
@@ -97,7 +98,20 @@ function Loaded({ recipe }: { recipe: Recipe }) {
       firstBlock.current?.querySelector<HTMLElement>('.step-check')?.focus({ preventScroll: true });
     });
   };
-  const stop = () => setCook(recipe.id, null);
+  const stop = () => {
+    setCook(recipe.id, null);
+    requestAnimationFrame(() => {
+      scrollTo({ top: 0, behavior: 'instant' });
+      startButton.current?.focus({ preventScroll: true });
+    });
+  };
+  /** Ticking a step goes on to the next one. Taking a tick away stays where it is. */
+  const tick = (key: number) => {
+    setCook(recipe.id, (c) => toggleStep(c, key));
+    if (!cook || cook.done[key]) return;
+    const next = nextStep(blocks, key, (k) => k === key || !!cook.done[k], (k) => cook.timers[k] > Date.now());
+    if (next !== undefined) requestAnimationFrame(() => goToStep(next));
+  };
 
   return (
     <main className="page full">
@@ -107,7 +121,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
           <Working />
           <Link className="action" href={`/recipes/${recipe.id}/edit`}>Edit</Link>
           {!cook && recipe.steps.length > 0 && (
-            <button className="primary" onClick={start}>Start cooking</button>
+            <button ref={startButton} className="primary" onClick={start}>Start cooking</button>
           )}
         </div>
       </div>
@@ -184,6 +198,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
                             marks={shown[placed.index].marks}
                             cook={cook}
                             now={now}
+                            onTick={() => tick(placed.step.key)}
                             onChange={(change) => setCook(recipe.id, change)}
                           />
                         ) : (
@@ -217,6 +232,18 @@ function Loaded({ recipe }: { recipe: Recipe }) {
       )}
     </main>
   );
+}
+
+/** It glides, so you see that the page moved on and by how much. */
+function goToStep(key: number) {
+  const step = document.getElementById(`step-${key}`)?.closest('.step');
+  const block = step?.closest('.block');
+  if (!step || !block) return;
+  // At the start of its block, the words above it that say what goes together come along.
+  const starts = step.getBoundingClientRect().top - block.getBoundingClientRect().top < 60;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (starts ? block : step).scrollIntoView({ block: 'start', behavior: still ? 'instant' : 'smooth' });
+  step.querySelector<HTMLElement>('.step-check')?.focus({ preventScroll: true });
 }
 
 type IngredientLineProps = { amount: string; written: string; name: string; rewritten: boolean; onList: boolean; onTap?: () => void };
@@ -284,11 +311,12 @@ type CookStepProps = {
   marks: Place[];
   cook: Cook;
   now: number;
+  onTick: () => void;
   onChange: (change: (cook: Cook) => Cook) => void;
 };
 
 /** A step keeps its height in every state, so ticking one or starting a timer never moves the others. */
-function CookStep({ placed, tips, needs, text, marks, cook, now, onChange }: CookStepProps) {
+function CookStep({ placed, tips, needs, text, marks, cook, now, onTick, onChange }: CookStepProps) {
   const { step, index } = placed;
   const done = !!cook.done[step.key];
   const end = cook.timers[step.key] as number | undefined;
@@ -315,7 +343,7 @@ function CookStep({ placed, tips, needs, text, marks, cook, now, onChange }: Coo
     <div className={`step cook ${state}`}>
       <div className="step-body">
         <div className="step-line">
-          <button className="step-check" aria-pressed={done} aria-labelledby={textId} onClick={() => onChange((c) => toggleStep(c, step.key))}>
+          <button className="step-check" aria-pressed={done} aria-labelledby={textId} onClick={onTick}>
             <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none">
               <circle cx="11" cy="11" r="9.5" strokeWidth="1.75" />
               {done

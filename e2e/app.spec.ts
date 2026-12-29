@@ -278,7 +278,7 @@ test.describe('signed in', () => {
     }
   });
 
-  for (const theme of ['panels', 'sketchbook']) test(`goes to the first step when cooking starts in ${theme} @phone`, async ({ page }) => {
+  for (const theme of ['panels', 'sketchbook']) test(`follows the steps while cooking in ${theme} @phone`, async ({ page }) => {
     await page.request.put('/api/settings', { data: { theme } });
     const response = await add(page, {
       title: 'Many ingredients', category: '', minutes: 0, serves: 2, source: '', link: '', picture: '',
@@ -296,6 +296,35 @@ test.describe('signed in', () => {
     await expect(label).toBeInViewport({ ratio: 1 });
     expect((await label.boundingBox())!.y).toBeLessThan(40);
     expect((await first.boundingBox())!.y).toBeLessThan(120);
+
+    // Each tick goes on to the next step, which ends up at the top too. Taking one away stays put.
+    const step = (n: number) => page.getByRole('button', { name: `Stir the pot, round ${n}`, exact: true });
+    const isAtTop = async (n: number) => {
+      let last = -1;
+      // The page glides there, so wait until it lies still.
+      await expect.poll(async () => { const was = last; last = await page.evaluate(() => scrollY); return last === was; }).toBe(true);
+      const { y } = (await step(n).boundingBox())!;
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(60);
+    };
+    await first.click();
+    await expect(step(2)).toBeFocused();
+    for (const n of [2, 3, 4]) {
+      await step(n).click();
+      await expect(step(n + 1)).toBeFocused();
+      await isAtTop(n + 1);
+    }
+    const place = await page.evaluate(() => scrollY);
+    await step(4).evaluate((el: HTMLElement) => el.click());
+    await expect(step(4)).toHaveAttribute('aria-pressed', 'false');
+    await page.evaluate(() => new Promise((then) => requestAnimationFrame(() => requestAnimationFrame(then))));
+    expect(await page.evaluate(() => scrollY)).toBe(place);
+
+    // Stopping goes back to the top of the recipe.
+    await page.getByRole('button', { name: 'Stop cooking' }).click();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Start cooking' })).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 
   test('says which ingredients no step names when cooking starts @phone', async ({ page }) => {
@@ -1174,6 +1203,7 @@ test.describe('signed in', () => {
     // Starting goes to the first step a moment later, which would undo the scrolling below.
     await expect(page.getByRole('button', { name: 'Stir the pot, part 1.', exact: true })).toBeFocused();
     await page.getByRole('button', { name: 'Stir the pot, part 1.', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Stir the pot, part 2.', exact: true })).toBeFocused();
     await page.getByRole('button', { name: 'Start 5 min timer' }).nth(1).click();
     await page.evaluate(() => window.scrollTo(0, 200));
     const place = await page.evaluate(() => window.scrollY);
