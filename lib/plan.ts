@@ -38,6 +38,19 @@ export function requirements(blocks: Block[]): Map<number, Placed[]> {
   return needs;
 }
 
+/**
+ * Where to go once a step is done, or nowhere when they all are. What happens at the same time comes first, then what follows,
+ * then what was passed over. A step that `runs` its timer takes care of itself, so it only comes up when nothing else is left.
+ */
+export function nextStep(blocks: Block[], key: number, isDone: (key: number) => boolean, runs: (key: number) => boolean): number | undefined {
+  const groups = blocks.map((block) => block.flat().sort((a, b) => a.index - b.index).map((p) => p.step.key));
+  const here = groups.findIndex((keys) => keys.includes(key));
+  const at = groups[here].indexOf(key);
+  const order = [...groups[here].slice(at + 1), ...groups[here].slice(0, at), ...groups.slice(here + 1).flat(), ...groups.slice(0, here).flat()];
+  const open = order.filter((k) => !isDone(k));
+  return open.find((k) => !runs(k)) ?? open[0];
+}
+
 export function startOptions(steps: Step[], index: number): { value: Starts; label: string }[] {
   const block = last(plan(steps.slice(0, index)));
   if (!block) return [];
