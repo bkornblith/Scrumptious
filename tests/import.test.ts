@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isPrivateAddress } from '@/lib/server/import/fetch';
 import { guessCategory, guessStarts } from '@/lib/server/import/guess';
 import { askLabels } from '@/lib/server/import/label';
-import { isRelevant, linesOf, minutesIn, noteKind, onlyServes, settle, type Label } from '@/lib/server/import/lines';
+import { isRelevant, isUnsure, linesOf, minutesIn, noteKind, onlyServes, settle, type Label } from '@/lib/server/import/lines';
 import { splitIngredient } from '@/lib/ingredient';
 import { isoMinutes, parseRecipe } from '@/lib/server/import/parse';
 import { readSteps, type Question } from '@/lib/server/import/steps';
@@ -155,6 +155,19 @@ describe('settle', () => {
     expect(one('Wait until cool.', 'wait')).toEqual({ label: 'do', minutes: 0 });
     expect(one('Lock the lid and set 60 minutes.', 'wait')).toEqual({ label: 'wait', minutes: 60 });
     expect(one('Enjoy!', 'do').label).toBe('tip');
+  });
+  it('keeps an instruction the dish needs as a step when only part of it is optional', () => {
+    for (const line of [
+      'Prepare slurry with 1½ tsp corn starch and 4 tbsp (60ml) water this amount of water will make it thick, but if you like it saucier, you can use 1 tbsp corn starch with 120ml water for your slurry',
+      'Make a slurry with the corn starch and water, or use flour instead.',
+      'Make the sauce.',
+      'In a small bowl, mix the corn starch and water.',
+      'Spread the cream over the top, using an offset spatula if you have one.',
+    ]) for (const answer of ['tip', 'skip', 'ahead', 'storage'] as const) {
+      expect(one(line, answer).label, line).toBe('do');
+      expect(isUnsure(line), line).toBe(false);
+    }
+    for (const line of ['Garnish with parsley, if you like.', 'Add chili flakes (optional).']) expect(one(line, 'tip').label, line).toBe('tip');
   });
   it('knows a serving line from a step', () => {
     expect(['Serve', 'Serve hot.', 'Enjoy!', 'Then serve with rice.'].every(onlyServes)).toBe(true);
