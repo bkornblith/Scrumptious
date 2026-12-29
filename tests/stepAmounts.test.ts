@@ -131,6 +131,16 @@ it.each([
   expect(cook([line], [`Add the ${name}.`])[0]).toMatch(/^Add \*.+\* /);
 });
 
+it.each([['1 tsp chili oil', 'Boil the pasta.'], ['2 eggs', 'Fry the eggplant.'], ['1 cup diced ham', 'Crush the graham crackers.'], ['1 cup jasmine rice', 'The price is right.']])('doesn’t find "%s" inside another word', (line, step) => {
+  expect(cook([line], [step])).toEqual([step]);
+});
+it('doesn’t say that an ingredient is missing when a tip uses it', () => {
+  const list = ['1 tsp chili oil', '4 tbsp water', '1 lb beef', '1 bunch cilantro'].map((l) => onlyIngredient(splitIngredient(l)));
+  const left = (...tips: string[]) => stepAmounts(['Fry the beef.'], list, 1, 'american', tips).left;
+  expect(left()).toEqual(['1 tsp chili oil', '4 tbsp water', '1 bunch cilantro']);
+  expect(left('Finish with 1 tsp chili oil.', 'Make a slurry with 4 tbsp water.')).toEqual(['1 bunch cilantro']);
+});
+
 describe('the amounts in a step', () => {
   it('stay as written when nothing changes', () => {
     const step = 'Add 2 1/2 cups of flour, 1 egg and ½ cup water; bake 20 minutes.';

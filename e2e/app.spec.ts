@@ -300,8 +300,8 @@ test.describe('signed in', () => {
 
   test('says which ingredients no step names when cooking starts @phone', async ({ page }) => {
     const { id } = (await (await add(page, {
-      title: 'Pasta', category: '', minutes: 0, serves: 2, source: '', link: '', picture: '', notes: [],
-      ingredients: [{ amount: 8, unit: 'oz', name: 'elbows' }, { amount: 1, unit: 'tbsp', name: 'capers' }],
+      title: 'Pasta', category: '', minutes: 0, serves: 2, source: '', link: '', picture: '', notes: [{ kind: 'tip', text: 'Finish with 1 tsp chili oil.', after: 20 }],
+      ingredients: [{ amount: 8, unit: 'oz', name: 'elbows' }, { amount: 1, unit: 'tbsp', name: 'capers' }, { amount: 1, unit: 'tsp', name: 'chili oil' }],
       steps: Array.from({ length: 20 }, (_, i) => ({ key: i + 1, text: i ? `Stir, round ${i}` : 'Boil the pasta.', minutes: 0, handsOff: false, starts: 'after', picture: '' })),
     })).json()) as { id: string };
     await page.goto(`/recipes/${id}`);

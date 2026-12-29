@@ -335,7 +335,7 @@ function catchRest<T extends Ingredient>(steps: string[], list: T[], used: Map<T
     const own = fullName(i).split(' ').filter((w) => w.length > 2 && !describes(w, new Set()) && !MADE.test(w) && !VAGUE.test(w) && !list.some((o) => o !== i && finder(w)?.test(o.name))).reverse().flatMap((w) => finder(w) ?? []);
     for (const words of [...own, ...other]) {
       for (const [n, step] of steps.entries()) {
-        for (const m of step.matchAll(new RegExp(words.source, 'gi'))) {
+        for (const m of step.matchAll(new RegExp(words.source, 'giu'))) {
           const place = { at: m.index, end: m.index + m[0].length };
           // Not where it is another ingredient's own name.
           const taken = [...used[n].values()].some((places) => places.some((p) => p.at < place.end + 1 && place.at - 1 < p.end));
@@ -437,15 +437,16 @@ function write(step: string, edits: Edit[]): { text: string; marks: Place[] } {
  * "Half the butter" and "the remaining butter" are worked out. An ingredient is
  * measured once, at the first step that names it. Only what goes in bit by bit,
  * such as salt, has what the recipe takes "in all" at every step that does. `left` has the
- * amounts of what no step seems to use.
+ * amounts of what no step or tip in `tips` seems to use.
  */
-export function stepAmounts(steps: string[], ingredients: Ingredient[], scale: number, to: Measurements): { steps: StepAmounts[]; left: string[] } {
+export function stepAmounts(steps: string[], ingredients: Ingredient[], scale: number, to: Measurements, tips: string[] = []): { steps: StepAmounts[]; left: string[] } {
   // Water is often only in the steps, where it has to follow the servings too.
   // And "salt and pepper" on one line are two things in the steps.
   const unlisted = ['water', 'salt', 'pepper'].filter((name) => !ingredients.some((i) => (name === 'water' ? isWater(i) : lastWord(mainName(i)) === name && !/ and /.test(mainName(i)))))
     .map((name): Ingredient => ({ amount: null, unit: '', name }));
   const used = usedIn(steps, [...ingredients, ...unlisted]);
-  const missed = catchRest(steps, ingredients, used);
+  // A tip can say what something is for: "Finish with 1 tsp chili oil".
+  const missed = catchRest(steps, ingredients, used).filter((i) => !tips.some((tip) => find(tip, ingredients).has(i)));
   const named = (i: Ingredient) => {
     const { amount, name } = forServings(i, scale, to);
     return `${amount} ${shopName(name)}`.trim();
