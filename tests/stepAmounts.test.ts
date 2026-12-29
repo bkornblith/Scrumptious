@@ -174,6 +174,27 @@ describe('with sections', () => {
   it('goes by the other ingredients when the section isn’t named', () => {
     expect(at(['Mix the crumbs, sugar and butter.', 'Beat the cream cheese and sugar.'])).toEqual([[0, 1, 2], [3, 4]]);
   });
+  it('goes by the amount a step gives when it uses more than one section, as in Ben’s beef and tomatoes', () => {
+    const lists: [string, string[]][] = [
+      ['', ['3/4 lb ground beef', '2 cups tomatoes', '2 large eggs', '1 tbsp Shaoxing wine', '1 tbsp ketchup', '2 tsp sugar', '1/2 tbsp light soy sauce', '1/4 tsp salt', '1 1/2 tsp corn starch', '4 tbsp water', '2 tbsp oil']],
+      ['Ingredients for marinade', ['1 tsp sugar', '1 tsp corn starch', '1 tsp light soy sauce', '1/4 tsp garlic powder', '1/4 tsp salt', '1 1/2 tsp oil']],
+    ];
+    const list = lists.flatMap(([section, lines]) => lines.map((l) => ({ ...onlyIngredient(splitIngredient(l)), section })));
+    const steps = [
+      'Marinate beef with 1 tsp sugar, 1 tsp corn starch, 1 tsp light soy sauce, 1/4 tsp garlic powder and 1/4 tsp salt. Mix well. Add 1 1/2 tsp oil and mix well again.',
+      'Heat wok to high heat. Add oil and add the beef to the wok.',
+      'Add tomatoes. Add Shaoxing wine, ketchup, sugar, light soy sauce and salt.',
+      'Beat the eggs and pour them in.',
+    ];
+    const { steps: shown, left } = stepAmounts(steps, list, 2, 'american', ['Prepare slurry with 1 1/2 tsp corn starch and 4 tbsp water']);
+    expect(left).toEqual([]);
+    expect(shown.slice(0, 3).map(({ text }) => text)).toEqual([
+      'Marinate 1½ lb beef with 2 tsp sugar, 2 tsp corn starch, 2 tsp light soy sauce, ½ tsp garlic powder and ½ tsp salt. Mix well. Add 3 tsp oil and mix well again.',
+      'Heat wok to high heat. Add 4 tbsp oil and add the beef to the wok.',
+      'Add 4 cups tomatoes. Add 2 tbsp Shaoxing wine, 2 tbsp ketchup, 4 tsp sugar, 1 tbsp light soy sauce and ½ tsp salt.',
+    ]);
+    expect(shown[0].marks).toHaveLength(7);
+  });
   it('says nothing when either could be meant', () => {
     expect(at(['Measure the sugar.'])).toEqual([[]]);
   });
