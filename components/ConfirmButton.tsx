@@ -2,10 +2,18 @@
 
 import { useState } from 'react';
 
-type Props = { label: string; question: string; confirm: string; className: string; onConfirm: () => Promise<void> | void };
+type Props = {
+  label: string;
+  /** What screen readers say instead of the label, where several look alike. */
+  name?: string;
+  question: string;
+  confirm: string;
+  className: string;
+  onConfirm: () => Promise<void> | void;
+};
 
 /** A button for something that can't be taken back: it asks once, in place. */
-export function ConfirmButton({ label, question, confirm, className, onConfirm }: Props) {
+export function ConfirmButton({ label, name, question, confirm, className, onConfirm }: Props) {
   const [state, setState] = useState<'idle' | 'asking' | 'busy'>('idle');
   const [error, setError] = useState('');
 
@@ -13,7 +21,7 @@ export function ConfirmButton({ label, question, confirm, className, onConfirm }
     return (
       <span className="confirm">
         {error && <span role="alert" className="error">{error}</span>}
-        <button type="button" className={className} onClick={() => setState('asking')}>{label}</button>
+        <button type="button" className={className} aria-label={name} onClick={() => setState('asking')}>{label}</button>
       </span>
     );
   }
