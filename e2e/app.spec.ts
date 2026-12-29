@@ -297,23 +297,23 @@ test.describe('signed in', () => {
     expect((await label.boundingBox())!.y).toBeLessThan(40);
     expect((await first.boundingBox())!.y).toBeLessThan(120);
 
-    // Each tick goes on to the next step, which ends up at the top too. Taking one away stays put.
+    // Each tick goes on to the next step, which glides to where the ticked one was. Taking one away stays put.
     const step = (n: number) => page.getByRole('button', { name: `Stir the pot, round ${n}`, exact: true });
-    const isAtTop = async (n: number) => {
-      let last = -1;
-      // The page glides there, so wait until it lies still.
-      await expect.poll(async () => { const was = last; last = await page.evaluate(() => scrollY); return last === was; }).toBe(true);
-      const { y } = (await step(n).boundingBox())!;
-      expect(y).toBeGreaterThan(0);
-      expect(y).toBeLessThan(60);
-    };
+    const seenAt = async (n: number) => Math.round((await step(n).boundingBox())!.y);
     await first.click();
     await expect(step(2)).toBeFocused();
+    await page.waitForTimeout(800); // Longer than any glide.
+    const spot = await seenAt(2);
+    expect(spot).toBeLessThan(page.viewportSize()!.height * 0.4);
     for (const n of [2, 3, 4]) {
       await step(n).click();
       await expect(step(n + 1)).toBeFocused();
-      await isAtTop(n + 1);
+      await expect.poll(async () => Math.abs((await seenAt(n + 1)) - spot)).toBeLessThanOrEqual(2);
     }
+    // Ticking on without waiting for the page ends in the same place.
+    for (const n of [5, 6, 7]) await step(n).evaluate((el: HTMLElement) => el.click());
+    await expect.poll(async () => Math.abs((await seenAt(8)) - spot)).toBeLessThanOrEqual(2);
+    await page.waitForTimeout(800);
     const place = await page.evaluate(() => scrollY);
     await step(4).evaluate((el: HTMLElement) => el.click());
     await expect(step(4)).toHaveAttribute('aria-pressed', 'false');
