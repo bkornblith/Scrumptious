@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useGlide } from '@/lib/client/motion';
 import { useParam } from '@/lib/client/navigate';
 import { APP_NAME } from '@/lib/format';
 import { AISLES, groceryLines } from '@/lib/groceries';
@@ -21,6 +22,8 @@ export function GroceryList() {
   const [own, setOwn] = useState('');
   const lines = useMemo(() => groceryLines(items ?? [], settings.measurements), [items, settings.measurements]);
   const left = lines.filter((l) => !l.done).length;
+  const list = useRef<HTMLDivElement>(null);
+  useGlide(list, '.row', lines.map((l) => l.key).join('\n'));
   const { hold, emptying } = useHold({
     verb: 'remove',
     onOne: (key) => change({ remove: lines.find((l) => l.key === key)?.ids ?? [] }),
@@ -59,7 +62,7 @@ export function GroceryList() {
         {!items && loadError && <div className="blank" role="alert">{loadError} <button className="action" onClick={reload}>Try again</button></div>}
         {items && lines.length === 0 && <Blank drawing="bag" title="Nothing to buy yet" hint="Open a recipe and tap what you need." />}
         {lines.length > 0 && (
-          <div className="groceries">
+          <div className="groceries" ref={list}>
             <div className="row headings">
               <span className="col-title">
                 <span className="heading">Name</span>

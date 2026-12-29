@@ -82,6 +82,8 @@
   }
 }
 
+/* Room for the scroll bar on every page, so a short page isn't wider than a long one. */
+html { scrollbar-gutter: stable; }
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 body {
   margin: 0;
@@ -527,6 +529,17 @@ button.ingredient:focus-visible { outline-offset: -2px; }
 .toast { position: fixed; z-index: 2; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); min-height: 44px; padding: 0 16px; border-radius: var(--corner); background: var(--toast); color: #fff; display: flex; align-items: center; gap: 18px; }
 .toast a { flex: none; min-height: 44px; display: inline-flex; align-items: center; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
+/* Movement (see lib/client/motion.ts). A page fades into the next one, and what appears fades in. */
+::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
+@media (prefers-reduced-motion: no-preference) {
+  .menu, .importing, .notice, .row.import, .step-fields { animation: appear .16s ease-out; }
+  .toast { animation: rise .2s ease-out; }
+  .toast.passing { animation: rise .2s ease-out, appear .2s ease-in reverse forwards; }
+  .cook .step-line, .cook circle, .cook text { transition: color .16s, fill .16s, stroke .16s; }
+}
+@keyframes appear { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; translate: 0 12px; } }
+
 .login { max-width: 320px; margin: 0 auto; padding: 22vh 16px 0; }
 .login .brand { padding: 0 0 18px; font-size: 18px; }
 .login form { display: flex; flex-direction: column; gap: 6px; }
@@ -549,6 +562,10 @@ button.ingredient:focus-visible { outline-offset: -2px; }
   .top .settings-link, .top .working { order: -1; }
   .top:has(.working) .tabs { flex-basis: calc(100% - 100px); }
   .working-words { display: none; }
+  /* The question takes the place of the count, or the bar would grow. */
+  .cook-bar:has(.confirm[role='group']) .cook-status { display: none; }
+  .cook-bar .confirm[role='group'] { flex: 1; flex-wrap: nowrap; }
+  .cook-bar .confirm[role='group'] > :first-child { margin: -4px auto -4px 0; line-height: 20px; }
   .find { flex: 1 1 120px; }
   .row { padding: 7px 14px; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
   .row.headings { padding-block: 0; }

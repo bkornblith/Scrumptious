@@ -1,3 +1,4 @@
+import { asIfStill } from './motion';
 import { placeOnSheets, type Piece } from '../sheets';
 
 /** Lines are 32px everywhere on paper, and sheets keep to them. */
@@ -29,7 +30,8 @@ export function keepOnSheets(layer: HTMLElement): () => void {
     layer.replaceChildren();
   };
 
-  const layOut = () => {
+  const layOut = () => asIfStill(place);
+  const place = () => {
     const now = document.querySelector<HTMLElement>('.page');
     if (now !== page) {
       undo();
