@@ -626,7 +626,7 @@ test.describe('signed in', () => {
     // The form reaches both sides of the window, and scrolls away as one page.
     const form = (await page.locator('.editor').boundingBox())!;
     expect(form.x).toBeLessThanOrEqual(40);
-    expect(form.width).toBe(page.viewportSize()!.width - 2 * form.x);
+    expect(form.width).toBe((await page.evaluate(() => document.body.clientWidth)) - 2 * form.x);
     await page.getByLabel('Name').fill('Rice and beans');
     await page.getByLabel('Category').fill('Lunch');
     await page.getByLabel('Source').fill('Grandma');
@@ -646,6 +646,8 @@ test.describe('signed in', () => {
     await expect(heading).toBeFocused();
     const drag = async (from: Locator, to: Locator, past: number) => {
       await from.scrollIntoViewIfNeeded();
+      // The lines may still be gliding to their places after the last move.
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((x) => x.timeline === document.timeline).map((x) => x.finished.catch(() => {}))));
       const [a, b] = [(await from.boundingBox())!, (await to.boundingBox())!];
       await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
       await page.mouse.down();

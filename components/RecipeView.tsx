@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { forServings, plainFractions } from '@/lib/amounts';
 import { idsFor, isWater, itemFor } from '@/lib/groceries';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
+import { fade, wantsStill } from '@/lib/client/motion';
 import { carried, useCarry } from '@/lib/client/update';
 import { onlyIngredient } from '@/lib/ingredient';
 import { APP_NAME, duration, hostOf } from '@/lib/format';
@@ -88,9 +89,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   const unnamed = useRef<HTMLDivElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const start = () => {
-    setCook(recipe.id, { done: {}, timers: {}, total: recipe.steps.length });
-    // By the next frame the steps are in their cooking form, and on their sheets in Sketchbook.
-    requestAnimationFrame(() => {
+    fade(() => setCook(recipe.id, { done: {}, timers: {}, total: recipe.steps.length }), () => {
       // What no step names is said right above the first, so it comes into view with it, unless it would push the step away.
       const notice = unnamed.current;
       (notice && notice.offsetHeight < innerHeight * 0.3 ? notice : firstBlock.current)?.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -99,8 +98,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
     });
   };
   const stop = () => {
-    setCook(recipe.id, null);
-    requestAnimationFrame(() => {
+    fade(() => setCook(recipe.id, null), () => {
       scrollTo({ top: 0, behavior: 'instant' });
       startButton.current?.focus({ preventScroll: true });
     });
@@ -241,8 +239,7 @@ function goToStep(key: number) {
   if (!step || !block) return;
   // At the start of its block, the words above it that say what goes together come along.
   const starts = step.getBoundingClientRect().top - block.getBoundingClientRect().top < 60;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  (starts ? block : step).scrollIntoView({ block: 'start', behavior: still ? 'instant' : 'smooth' });
+  (starts ? block : step).scrollIntoView({ block: 'start', behavior: wantsStill() ? 'instant' : 'smooth' });
   step.querySelector<HTMLElement>('.step-check')?.focus({ preventScroll: true });
 }
 

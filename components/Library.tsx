@@ -19,7 +19,11 @@ export const EVERYTHING: View = { query: '', categories: [], maxMinutes: 0, sour
 
 export type Progress = { host: string; stage: string; fraction: number };
 /** A message at the bottom of the screen, perhaps with somewhere to go. */
-type Toast = { text: string; link?: { href: string; label: string } };
+type Toast = { no: number; text: string; link?: { href: string; label: string } };
+const showFor = (toast: Toast) => (toast.link ? 10_000 : 5000);
+/** Its last moments, in which it fades. The same as in globals.css. */
+const LEAVING = 200;
+let toasts = 0;
 export type Groceries = { /** Null until the list is known. */ items: GroceryItem[] | null; change: (change: GroceryChange) => void };
 
 type Library = {
@@ -75,7 +79,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [last, setLast] = useState(FIRST_SETTINGS);
   const busy = useRef(false);
-  const say = useCallback<Library['say']>((text, link) => setToast({ text, link }), []);
+  const say = useCallback<Library['say']>((text, link) => setToast({ no: (toasts += 1), text, link }), []);
 
   useEffect(() => store.start(say), [say]);
 
@@ -136,7 +140,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast) return;
-    const hide = setTimeout(() => setToast(null), toast.link ? 10_000 : 5000);
+    const hide = setTimeout(() => setToast(null), showFor(toast));
     return () => clearTimeout(hide);
   }, [toast]);
 
@@ -222,7 +226,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     <Context.Provider value={library}>
       {children}
       {toast && (
-        <div className="toast" role="status">
+        <div key={toast.no} className="toast passing" role="status" style={{ animationDelay: `0s, ${showFor(toast) - LEAVING}ms` }}>
           {toast.text}
           {toast.link && <Link href={toast.link.href} onClick={() => setToast(null)}>{toast.link.label}</Link>}
         </div>

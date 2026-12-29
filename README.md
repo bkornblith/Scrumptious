@@ -8,7 +8,7 @@ Scrumptious is a recipe app for people who like to cook. Paste a link, or add a 
 
 ![The recipe list, with a search field that also filters by category, time and source](docs/recipes.png)
 
-It feels instant. Your recipes are kept on your device, so pages open and changes show the moment you tap, and everything is saved in the background.
+It feels instant. Your recipes are kept on your device, so pages open and changes show the moment you tap, and everything is saved in the background. Nothing jumps, either: pages fade into each other, lines glide to their new places when you add or remove one, and going back to your recipes returns you to where you were in the list.
 
 ## What you can do
 
@@ -89,6 +89,7 @@ The code that does the most work:
 
 - `lib/client/store.ts` holds everything on screen. A change shows at once, waits on the device, and is sent in order. The server gives every saved recipe a new version, so a device only asks for the ones it doesn't have. `lib/client/device.ts` is the storage: raise its `VERSION` when the server starts reading saved recipes differently, so old copies are replaced.
 - `components/Screens.tsx` has every page of the app. Link with `components/Link.tsx` or `go()`, not with Next's own, so that changing pages never waits for the server. A new page also goes in `lib/pages.ts`.
+- `lib/client/motion.ts` is how things move. Wrap a change that replaces much of the screen in `fade`, use `useGlide` on a list whose lines come, go or change places, and `keepInPlace` when something above what was tapped may close. `go()` fades by itself. It all stays still for people who ask their device for less motion.
 - `lib/client/update.ts` moves open apps to a new version. Every build gets its own `APP_VERSION`, and `/api/version` says which one is live. When it changes, the app loads itself again as soon as nothing would be lost. Anything new that a load would lose should warn on `beforeunload`, use `useBusy` while it lasts, or be taken along with `useCarry`. An app that is still on the old version can send changes in the old form, so the server has to keep accepting them. Apps from before this existed are moved over by the server when they come back on screen: see `moveOldApp` in `lib/server/route.ts`.
 - A recipe is saved with the names its pictures will have, and the pictures follow under those names. `components/Picture.tsx` shows a picture and keeps its place until it is there, so use it instead of `<img>`. When an import couldn't copy a picture, or the recipe was changed or deleted meanwhile, `settlePictures` in `lib/server/recipes.ts` tidies up. `lib/client/pictures.ts` sends the pictures you add yourself.
 - `lib/server/import/` reads recipe pages: first the schema.org data that sites put in the page for search engines (JSON-LD, microdata or RDFa), then older recipe classes, then headings and lists. What one leaves out is taken from the next. Rules sort the text into steps and notes. If `CLOUDFLARE_AI_TOKEN` is set, Workers AI labels the sentences the rules are unsure of. It usually answers in about a second and never rewrites them. The rules decide if it doesn't answer within 5 seconds.

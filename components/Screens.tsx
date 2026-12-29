@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { startsAtTop, usePath } from '@/lib/client/navigate';
+import { startsAt, usePath } from '@/lib/client/navigate';
 import { recipeAt } from '@/lib/pages';
 import { GroceryList } from './GroceryList';
 import { PhotoReview } from './PhotoReview';
@@ -14,7 +14,12 @@ import { SettingsFrame } from './SettingsFrame';
 export function Screens({ first }: { first: string }) {
   const path = usePath(first);
   useLayoutEffect(() => {
-    if (startsAtTop()) window.scrollTo({ top: 0, behavior: 'instant' });
+    const top = startsAt();
+    if (top === null) return;
+    const arrive = () => window.scrollTo({ top, behavior: 'instant' });
+    arrive();
+    // A page on Sketchbook's sheets is longer, once it is laid out on them.
+    if (top) queueMicrotask(arrive);
   });
   return <><Screen path={path} /><Announcer path={path} /></>;
 }

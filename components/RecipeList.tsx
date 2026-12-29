@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { hasTimerUp } from '@/lib/client/cooking';
+import { useGlide } from '@/lib/client/motion';
 import { go } from '@/lib/client/navigate';
 import { APP_NAME, duration, hostOf, looksLikeLink } from '@/lib/format';
 import { allPicked, guessFilter, matching, toggled, type Filters, type Row } from '@/lib/filter';
@@ -30,6 +31,9 @@ export function RecipeList() {
   const { recipes, loadError, reload, view, setView, importing, importError, importLink, clearImportError, cooks, setCook, now, remove } = useLibrary();
   const all = recipes ?? [];
   const { hold } = useHold({ verb: 'delete', onOne: remove });
+  // The list makes way for what appears above it, such as an import.
+  const list = useRef<HTMLDivElement>(null);
+  useGlide(list);
   useEffect(() => {
     document.title = APP_NAME;
   }, []);
@@ -158,7 +162,7 @@ export function RecipeList() {
         </Blank>
       )}
       {all.length > 0 && (
-        <>
+        <div ref={list}>
           <div className="row headings">
             <span className="col-title">
               {heading('title', 'Name')}
@@ -176,7 +180,7 @@ export function RecipeList() {
             </div>
           ))}
           {rows.length === 0 && <div className="row none">No recipes match.</div>}
-        </>
+        </div>
       )}
     </main>
   );

@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type FormEvent } from 'react';
+import { fade, keepInPlace, useGlide } from '@/lib/client/motion';
 import { go, useParam } from '@/lib/client/navigate';
 import { newPictureName, sendPicture } from '@/lib/client/pictures';
 import { APP_NAME, duration, hostOf, webAddress } from '@/lib/format';
@@ -159,7 +160,8 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
     focusOn(`ingredient-${added.row}`);
   };
   const openLine = (key: number) => {
-    setOpened(key);
+    // The one that was open closes, which may be above this one.
+    keepInPlace(document.getElementById(`row-${key}`), () => setOpened(key));
     focusOn(`line-${key}`);
   };
   const addLine = () => {
@@ -169,6 +171,8 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
   };
   const ingredientOrder = useSort((from, to) => change((x) => ({ ...x, ingredients: moved(x.ingredients, from, to) })));
   const lineOrder = useSort((from, to) => change((x) => ({ ...x, lines: moved(x.lines, from, to) })));
+  useGlide(ingredientOrder.list, ':scope > *', d.ingredients.map((i) => i.row).join());
+  useGlide(lineOrder.list, ':scope > *', d.lines.map((l) => l.key).join());
 
   /** Shows a picture at once and sends it meanwhile, so saving never waits for it. */
   const upload = async (file: File | undefined, before: string, line?: number) => {
@@ -190,7 +194,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
 
   const leave = () => {
     dirty.current = false;
-    go(recipe ? `/recipes/${recipe.id}` : '/');
+    go(recipe ? `/recipes/${recipe.id}` : '/', { back: true });
   };
 
   const submit = (e: FormEvent) => {
@@ -333,7 +337,7 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
                   ? [i > 0 && starts && starts.value !== 'after' && starts.label, duration(Number(l.minutes)), l.handsOff && 'hands-off', l.picture && 'picture']
                   : [kind];
                 return (
-                  <div key={l.key} className="step-row" {...lineOrder.row(at)}>
+                  <div key={l.key} id={`row-${l.key}`} className="step-row" {...lineOrder.row(at)}>
                     <span className="step-no">{isStep && i + 1}</span>
                     {opened !== l.key ? (
                       <button type="button" className="step-closed" aria-label={`Edit ${name.toLowerCase()}: ${l.text}`} onClick={() => openLine(l.key)}>
@@ -389,8 +393,10 @@ function Editor({ recipe, link = '' }: { recipe?: Recipe; link?: string }) {
               confirm="Delete"
               onConfirm={() => {
                 dirty.current = false;
-                go('/');
-                remove(recipe.id);
+                fade(() => {
+                  go('/', { back: true });
+                  remove(recipe.id);
+                });
               }}
             />
           </div>

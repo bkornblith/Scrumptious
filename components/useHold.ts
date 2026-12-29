@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { wantsStill } from '@/lib/client/motion';
 
 /** Milliseconds. Nothing shows at first, so an ordinary tap never flashes red. */
 const QUIET = 220;
@@ -22,13 +24,14 @@ const rowsOf = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('[d
 
 /** Rows close up, and then they are gone. */
 function close(rows: HTMLElement[], then: () => void) {
-  const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : CLOSING;
+  const duration = wantsStill() ? 0 : CLOSING;
   const closing = rows.map((row) => {
     row.dataset.leaving = '';
     return row.animate([{ height: `${row.offsetHeight}px`, opacity: 1 }, { height: 0, minHeight: 0, paddingBlock: 0, opacity: 0 }], { duration, easing: 'ease-in', fill: 'forwards' });
   });
   setTimeout(() => {
-    then();
+    // Gone from the page before the row opens again below, or the others would move twice.
+    flushSync(then);
     // A row that is still here, or comes back, looks as it did.
     for (const c of closing) c.cancel();
     for (const row of rows) delete row.dataset.leaving;
