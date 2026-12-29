@@ -39,8 +39,15 @@ export function minutesIn(line: string): number {
 const AHEAD = /\b(do ahead|make[- ]ahead|ahead of time|in advance|days? ahead|can be (made|prepared|assembled))\b/i;
 const STORAGE = /\b(leftovers|stays? fresh|will keep (for|well|in|up)|keeps? (well|best|for)|stor(e|ed|ing)\b|for up to \w+ (days?|weeks?|months?))/i;
 const REMARK = /^\(|\b(I|I[’']m|we[’']re|my)\b|^(it[’']s|this|these|there[’']s|the (centers?|\w+ will)|even if|don[’']t|do not worry|for (crispier|easy)|note|tip|if you)\b/i;
-const COMMAND = /^(then |next,? |now |finally,? |meanwhile,? |carefully |gently |lightly )?(add|bake|stir|pour|place|remove|heat|preheat|serve|combine|mix|whisk|fold|cook|simmer|transfer|sprinkle|season|spread|roll|rinse|tip|cover|drain|reduce|return|melt|brush|divide|let|refrigerate|chill|cut|slice|top|garnish|spoon|line|grease|roast|bring|set|knead|beat|toss|press|dip|fry|sear|saut[eé]|warm|whip|blend|cream|put|shape|scrape|sift|squeeze|drizzle|scatter|arrange|scoop|mash|pat|dust|flip|turn|brown|boil|steam|peel|soak|rub|grate|wrap|chop|mince|dice|rest|marinate|proof|cool|freeze|braise|broil|grill|microwave|toast|strain|discard|taste|adjust|prepare|dissolve|repeat) (?!:)/i;
+const COMMAND = /^(then |next,? |now |finally,? |meanwhile,? |carefully |gently |lightly |in (?:an?|the|another) (?:[\w-]+ ){0,3}(?:bowl|pan|pot|saucepan|skillet|wok|jug|jar|cup|blender|food processor),? )?(make(?= an? | the )|add|bake|stir|pour|place|remove|heat|preheat|serve|combine|mix|whisk|fold|cook|simmer|transfer|sprinkle|season|spread|roll|rinse|tip|cover|drain|reduce|return|melt|brush|divide|let|refrigerate|chill|cut|slice|top|garnish|spoon|line|grease|roast|bring|set|knead|beat|toss|press|dip|fry|sear|saut[eé]|warm|whip|blend|cream|put|shape|scrape|sift|squeeze|drizzle|scatter|arrange|scoop|mash|pat|dust|flip|turn|brown|boil|steam|peel|soak|rub|grate|wrap|chop|mince|dice|rest|marinate|proof|cool|freeze|braise|broil|grill|microwave|toast|strain|discard|taste|adjust|prepare|dissolve|repeat) (?!:)/i;
 const OPTIONAL = /\b(if (you|desired|using)|optional|instead)\b/i;
+/**
+ * Whether a line tells the cook to do something the dish needs. "Garnish with
+ * parsley, if you like" may not be, as all of it is optional. In "Prepare the
+ * slurry with 4 tbsp water, but if you like it saucier, use more", only what
+ * comes after the comma is.
+ */
+const isNeeded = (line: string) => COMMAND.test(line) && (!OPTIONAL.test(line) || /[,;:(–—]/.test(line.slice(0, line.search(OPTIONAL)).replace(/[\s,;:(–—]+$/, '')));
 /** What to do if something happens while cooking: "If the pan starts smoking, lower the heat." */
 const IF_IT_HAPPENS = /^if (it|they|the|your) /i;
 /** Lines that only talk about time: how long something may take, or what to do with leftovers. */
@@ -121,7 +128,7 @@ export function isUnsure(line: string): boolean {
   const guess = guessLabel(line);
   if (guess === 'tip') return true; // It may not be worth keeping.
   if (onlyServes(line) || guess !== 'do') return false;
-  if (!COMMAND.test(line) || OPTIONAL.test(line)) return true;
+  if (!isNeeded(line)) return true;
   return minutesIn(line) >= 5 && !waitIn(line) && !BUSY.test(line);
 }
 
@@ -135,7 +142,7 @@ export function settle(lines: string[], answers: (Label | undefined)[]): { label
     const guess = guessLabel(line);
     let label = answers[i] ?? guess;
     if (guess === 'tip' && label !== 'skip' && label !== 'do') label = 'tip';
-    if (label !== 'do' && label !== 'wait' && guess === 'do' && COMMAND.test(line) && !OPTIONAL.test(line)) label = 'do';
+    if (label !== 'do' && label !== 'wait' && guess === 'do' && isNeeded(line)) label = 'do';
     if (label === 'skip' && IF_IT_HAPPENS.test(line)) label = 'tip';
     if (onlyServes(line)) label = 'tip';
     else if ((REHEAT.test(line) && FROM_COLD.test(line)) || (THAW.test(line) && settled.at(-1)?.label === 'storage')) label = 'storage';

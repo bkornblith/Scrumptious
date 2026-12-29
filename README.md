@@ -40,7 +40,7 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 - **Cook for more or fewer people.** Change the servings and the amounts follow, also the ones written in the steps.
 - **Use the measurements you know.** Choose American (cups, spoons and pounds) or International (grams and milliliters). Converted amounts that are estimates are marked with ~.
 - **Keep the page simple, or add pictures.** Recipes show only ingredients and steps until you turn pictures on in Settings, under Appearance. Pictures are saved either way.
-- **Get tips where they help.** Tips sit under the step they belong to, make-ahead notes come before the first step, and storage notes come after the last. Imports leave out tips for other versions of the recipe.
+- **Get tips where they help.** Tips sit under the step they belong to, make-ahead notes come before the first step, and storage notes come after the last. Instructions the dish needs stay steps, even when they also mention another way to do it. Imports leave out tips for other versions of the recipe.
 
 ![Cooking a curry: one step ticked off, a timer running, and two steps side by side](docs/cooking.png)
 

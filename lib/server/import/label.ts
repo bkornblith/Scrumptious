@@ -25,7 +25,7 @@ skip = of no use when making this recipe as written: another version, flavor, si
 Rules:
 - "Up to 5 days" or "up to 24 hours in advance" is a limit, never a wait.
 - A line starting with "if" or "or" that only applies to a variation is skip, never a wait. But what to do if something goes wrong while making this dish is do or tip, never skip.
-- If a line has an instruction the dish needs, label it do or wait, even when it also contains a remark.
+- If a line has an instruction the dish needs, label it do or wait, even when it also contains a remark or offers another way: "Make the sauce with 1 cup milk, but if you like it thinner, use 2 cups" is do.
 - When unsure between do and anything else, choose do. When unsure between tip and skip, choose skip.
 - A line under "Notes" is never do or wait.
 - "Step 3:" says which of the recipe's steps the lines after it belong to. Read a sentence as part of its step.
