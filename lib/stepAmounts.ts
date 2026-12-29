@@ -45,17 +45,22 @@ const blank = (text: string, re: RegExp) => text.replace(re, (all) => '_'.repeat
 const lastWord = (name: string) => name.split(/[\s-]+/).pop() ?? '';
 
 function finder(name: string): RegExp | null {
-  if (!/^\p{L}[\p{L}'’ -]{2,}$/u.test(name)) return null;
-  const stem = name.replace(/ies$/, 'y').replace(/(o|sh|ch|x)es$/, '$1').replace(/([^s])s$/, '$1');
-  const safe = stem.replace(/[^\p{L} ]/gu, '.');
+  if (!/^\p{L}[\p{L}\d'’ -]{2,}$/u.test(name)) return null;
+  const stem = name.replace(/\bcornstarch\b/, 'corn starch').replace(/ies$/, 'y').replace(/(o|sh|ch|x)es$/, '$1').replace(/([^s])s$/, '$1');
+  const safe = stem.replace(/[^\p{L}\d ]/gu, '.').replace(/corn starch/, 'corn ?starch');
   return new RegExp(`(?<![\\p{L}])${/[^aeiou]y$/.test(safe) ? `${safe.slice(0, -1)}(?:y|ies)` : `${safe}(?:e?s)?`}(?![\\p{L}])`, 'giu');
 }
+
+/** What comes out of the food or leaves the pan: "release all the water" uses none of the recipe's. */
+const COMES_OUT = /\b(?:releas(?:e|es|ed|ing)|absorb(?:s|ed|ing)?|evaporat(?:e|es|ed|ing)|discard(?:ing)?|excess|los(?:e|es|ing)|(?:draw|draws|cook|cooks|let|lets|squeeze|squeezing|press|pressing|wring|wringing) (?:out|off)|giv(?:e|es|ing) (?:off|up|out)|get rid of|signs? of|pat(?:ting)? (?:off|away)|drain (?:off|away|out))\s+(?:(?!(?:and|then|into|with|in)\b)[\p{L}]+[\s/]+){0,4}$/u;
+const GOES_AWAY = /^(?:\s*\/\s*\p{L}+)?\s+(?:(?:has|have|is|are|will|to|from the)\s+(?:\p{L}+\s+){0,2})?(?:evaporat(?:e|es|ed)|absorbed|released|cook(?:s|ed) (?:off|out|away)|com(?:e|es|ing) out|drain(?:s|ed)? (?:off|away))\b/u;
 
 /** Words that look like an ingredient but aren't it being used. */
 function isUse(step: string, { at, end }: Place, name: string): boolean {
   const before = step.slice(0, at).toLowerCase();
   const word = step.slice(at, end).toLowerCase();
   const after = step.slice(end).toLowerCase();
+  if (COMES_OUT.test(before) || GOES_AWAY.test(after)) return false;
   // "The butter and honey mixture" was made in an earlier step.
   if (/^(?:\s*(?:,|and|&|-|–)\s*[\p{L}]+){0,2}[\s-]+mix(?:ture)?\b/u.test(after)) return false;
   // Nor is "the mango hot sauce" the mango, "almond milk" the almonds, or "peanut butter" the butter.
@@ -137,6 +142,9 @@ function sectionUse(step: string, section: string): { starts: boolean; all: bool
   return { all, starts: all || has(`^(?:(?:(?:to )?(?:make|prepare|mix|start|begin)|for)\\b[^.:,]{0,20} )?${name}\\s*[:.]|^(?:to )?(?:make|prepare)\\s+(?:the )?${name}\\b|^for (?:the )?${name}\\b`) };
 }
 
+/** Doing something with an ingredient, and not only talking about it. */
+const PUTS_TO_USE = /\b(?:add|stir|whisk|mix|combine|melt|heat|chop|slice|dice|mince|cook|fry|saut[eé]|brown|sear|season|pour|sprinkle|toss|fold|beat|cream|place|put|arrange|layer|boil|simmer|drain|rinse|wash|soak|peel|grate|crush|toast|roast|bake|grill|blend|spread|top|garnish|dissolve|warm|whip|squeeze|cut|halve|shred|dust|drizzle|scatter|bring|cover|trim|marinate|coat|rub|crack|separate|sift|process|knead|crumble|quarter|core|steam|poach|brush|line|fill|set|pat|transfer|divide|use|using|make|prepare|stuff|deglaze|lay|lower|dip|dredge)(?:s|ing)?\b/i;
+
 /** "Stir until the oats are coated" is about oats that are already in. */
 const UNTIL = /\b(?:until|till|once|when|while)\b[^,.;:]*/gi;
 const ALL = /\ball (?:of )?(?:the |your )?ingredients\b(?! (?:are|is|have|come)\b)/i;
@@ -154,7 +162,7 @@ function usedIn<T extends Ingredient>(steps: string[], list: T[]): Map<T, Place[
   const twice = (i: T) => list.some((other) => other.section !== i.section && mainName(other) === mainName(i));
   const before = new Set<T>();
   let current: string | undefined = sections.length < 2 ? sections[0] : undefined;
-  return steps.map((step) => {
+  const used = steps.map((step) => {
     const uses = sections.length < 2 ? [] : sections.filter(Boolean).map((name) => ({ name, ...sectionUse(step, name) }));
     const named = uses.find((u) => u.starts)?.name;
     const others = new Set([...find(step, list.filter((i) => !twice(i))).keys()].map((i) => i.section ?? ''));
@@ -171,8 +179,9 @@ function usedIn<T extends Ingredient>(steps: string[], list: T[]): Map<T, Place[
         if (!before.has(i)) return true;
         const sentence = step.slice(step.lastIndexOf('. ', p.at) + 1, p.at);
         if (/^\s*serve\b/i.test(sentence) || /\b(?:flakes|streaks|bits|pockets|traces) of (?:the )?$/i.test(sentence)) return false;
-        // Something that is already in, or more of it than the recipe lists.
-        return !now.slice(p.at, p.end).includes('_') && !/\b(?:more|extra|additional)\s+(?:\w+\s+)?$/i.test(step.slice(0, p.at));
+        // Something that is already in, or more of it than the recipe lists: "season with more soy sauce, or sugar for extra sweetness".
+        if (now.slice(p.at, p.end).includes('_')) return false;
+        return said(step, p) !== null || !(/\b(?:more|extra|additional)\b[^.;]*$/i.test(sentence) || /^\s+(?:(?:for|if) (?:extra|more|needed|desired|you like)|to taste|as needed)\b/i.test(step.slice(p.end)));
       });
       if (uses.length) found.set(i, uses);
       else found.delete(i);
@@ -193,6 +202,20 @@ function usedIn<T extends Ingredient>(steps: string[], list: T[]): Map<T, Place[
     for (const i of found.keys()) before.add(i);
     return found;
   });
+
+  for (const i of list) {
+    const at = steps.flatMap((_, n) => (used[n].get(i)?.length ? [n] : []));
+    if (at.length < 2) continue;
+    // Naming something in passing doesn't measure it out when a later step puts it to use.
+    const first = at.find((n) => used[n].get(i)!.some((p) => said(steps[n], p) !== null || PUTS_TO_USE.test(steps[n].slice(steps[n].lastIndexOf('. ', p.at) + 1, p.at))));
+    for (const n of at) if (first !== undefined && n < first) used[n].delete(i);
+    // Water is in every kitchen, so a step can use some that isn't listed. The water listed for a slurry goes in with the rest of the slurry.
+    if (!i.section || sections.length < 2 || !isWater(i)) continue;
+    const mates = (n: number) => [...used[n].keys()].some((o) => o !== i && o.section === i.section);
+    const own = at.find((n) => used[n].has(i) && mates(n));
+    for (const n of at) if (own !== undefined && n < own && !mates(n)) used[n].delete(i);
+  }
+  return used;
 }
 
 // ---- How much of them a step says it takes ----
@@ -336,7 +359,7 @@ const PIECES = /^\s+(?:cloves?|leaves|leaf|sprigs?|slices|wedges|halves|cubes|ch
 type Edit = { at: number; end: number; text: string; /** The part of `text` that is an amount. */ from: number; to: number };
 
 /** What something comes in, when that is part of its name. */
-const HELD = /\b(?:bunch|head|pkg|package|packet|bag|box|piece|knob|loaf|ball|block|container|bottle)(?:e?s)?\b\.?/;
+const HELD = /\b(?:bunch|head|pkg|package|packet|bag|box|piece|knob|loaf|ball|block|container|bottle|slice)(?:e?s)?\b\.?/;
 
 const plural = (word: string) => /s$/i.test(word);
 const pluralOf = (word: string) => (/(?:o|sh|ch|x)$/i.test(word) ? 'es' : 's');
