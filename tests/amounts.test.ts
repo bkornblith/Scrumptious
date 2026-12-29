@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forServings, ingredientsByStep, ingredientsIn } from '@/lib/amounts';
+import { forServings } from '@/lib/amounts';
 import { ingredientLine, splitIngredient } from '@/lib/ingredient';
 import type { Measurements } from '@/lib/types';
 
@@ -72,44 +72,6 @@ describe('forServings', () => {
   it('scales metric amounts to round numbers', () => {
     expect(shown('125 g flour', 'international', 1.5)).toBe('190 g flour');
     expect(shown('1.5 kg potatoes', 'international', 2)).toBe('3 kg potatoes');
-  });
-});
-
-it('finds the ingredients a step uses', () => {
-  const list = ['coconut oil', 'coconut milk', 'onion, diced', 'garlic cloves', 'tomatoes'].map((name) => ({ name }));
-  expect(ingredientsIn('Fry the onion and garlic in the coconut oil.', list).map((i) => i.name)).toEqual(['coconut oil', 'onion, diced', 'garlic cloves']);
-});
-
-describe('ingredientsByStep', () => {
-  const list = [{ name: 'Water' }, { name: 'Light soy sauce (to taste)' }, { name: 'Beef' }, { name: 'butter, melted' }, { name: 'Salt' }];
-  const names = (steps: string[], scaled = false) => ingredientsByStep(steps, list, scaled).map((found) => found.map((i) => i.name.split(/[ ,]/)[0]));
-  it('never shows a total beside a step that takes only part of it', () => {
-    expect(names(['Slice the beef.', 'Add 1 tbsp water, 1 tsp light soy sauce.', 'Add 1 more tbsp water to the beef.'])).toEqual([['Beef'], [], []]);
-    expect(names(['Brush with half the butter.', 'Pour over the butter.'])).toEqual([[], []]);
-  });
-  it('shows the new amount when the servings have changed', () => {
-    expect(names(['Add 1 tsp light soy sauce.'], true)).toEqual([['Light']]);
-  });
-  it('isn’t fooled by a time', () => {
-    expect(names(['Rest 10 minutes then add salt.'])).toEqual([['Salt']]);
-  });
-});
-
-describe('ingredientsByStep with sections', () => {
-  const list = [
-    { name: 'graham cracker crumbs', section: 'Crust' }, { name: 'granulated sugar', section: 'Crust', amount: '2 tbsp' }, { name: 'unsalted butter, melted', section: 'Crust' },
-    { name: 'cream cheese, softened', section: 'Filling' }, { name: 'granulated sugar', section: 'Filling', amount: '½ cup' }, { name: 'eggs', section: 'Filling' },
-  ];
-  const at = (steps: string[]) => ingredientsByStep(steps, list, false).map((found) => found.map((i) => list.indexOf(i)));
-  it('takes an ingredient from the section the step is working on', () => {
-    expect(at(['Line a muffin pan.', 'Make the crust: Combine all of the crust ingredients.', 'Bake the crusts for 6 minutes.', 'Make the filling: Beat the cream cheese until smooth.', 'Add the sugar.', 'Beat in the eggs.', 'Spoon the filling onto the crusts.']))
-      .toEqual([[], [0, 1, 2], [], [3], [4], [5], []]);
-  });
-  it('goes by the other ingredients when the section isn’t named', () => {
-    expect(at(['Mix the crumbs, sugar and butter.', 'Beat the cream cheese and sugar.'])).toEqual([[0, 1, 2], [3, 4]]);
-  });
-  it('says nothing when either could be meant', () => {
-    expect(at(['Measure the sugar.'])).toEqual([[]]);
   });
 });
 

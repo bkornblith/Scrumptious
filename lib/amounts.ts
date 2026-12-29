@@ -30,6 +30,9 @@ const PLURALS = Object.fromEntries(
 /** What the recipe form suggests. */
 export const UNIT_NAMES = [...new Set([...Object.values(MEASURES), ...Object.values(COUNTS)])];
 
+/** Every way to write a unit, for finding amounts inside a sentence. */
+export const UNIT_WORDS = [...Object.keys(MEASURES), ...Object.keys(COUNTS)].sort((a, b) => b.length - a.length).map((u) => u.replace('.', '\\.')).join('|');
+
 const known = (word: string, units: Record<string, string>): string | undefined => {
   const plain = word.trim().replace(/\.$/, '');
   return units === MEASURES && plain === 'T' ? 'tbsp' : units[plain.toLowerCase()];
@@ -44,7 +47,7 @@ export const RANGE = String.raw`(${NUMBER})(?:\s*(?:-|–|—|to|or)\s*(${NUMBER
 export const plainFractions = (text: string) =>
   text.replace(GLYPH_RE, (c) => ` ${GLYPHS[c]}`).replace(/⁄/g, '/').replace(/\s+/g, ' ').trim();
 
-const toNumber = (text: string) =>
+export const toNumber = (text: string) =>
   text.split(/\s+/).reduce((sum, part) => {
     const [top, bottom] = part.split('/').map(Number);
     return sum + (bottom === undefined ? top : top / bottom);
@@ -252,6 +255,14 @@ export function forServings(i: Ingredient, scale: number, to: Measurements): { a
 }
 
 const SPOONS = { tsp: 5, tbsp: 15 };
+const sizesOf = (unit: string) => [IN_GRAMS, { ...IN_ML, ...SPOONS } as Record<string, number>].find((all) => all[unit]);
+/** An amount in another unit, or null when that can't be known, as with cups and grams. */
+export function inUnit(amount: number, from: string, to: string): number | null {
+  if (from === to || (!measureOf(from) && !measureOf(to))) return amount;
+  const sizes = sizesOf(from);
+  return sizes?.[to] ? (amount * sizes[from]) / sizes[to] : null;
+}
+
 /** Counted, but never bought whole. */
 const LOOSE = ['pinch', 'dash', 'handful'];
 
@@ -265,105 +276,13 @@ export function addUp(measures: Measure[]): Measure[] {
   const totals: Measure[] = [];
   for (const { amount, max, ...m } of known) {
     const q: Measure = { ...m, amount: max ?? amount };
-    const sizes = [IN_GRAMS, { ...IN_ML, ...SPOONS } as Record<string, number>].find((all) => all[q.unit]);
+    const sizes = sizesOf(q.unit);
     const at = totals.findIndex((t) => t.unit === q.unit || sizes?.[t.unit]);
     if (at < 0) { totals.push(q); continue; }
     const t = totals[at];
     const unit = sizes && sizes[q.unit] > sizes[t.unit] ? q.unit : t.unit;
-    const inUnit = (x: Measure) => (sizes ? (x.amount! * sizes[x.unit]) / sizes[unit] : x.amount!);
-    totals[at] = { amount: inUnit(t) + inUnit(q), unit, exact: false, guess: t.guess || q.guess };
+    const converted = (x: Measure) => (sizes ? (x.amount! * sizes[x.unit]) / sizes[unit] : x.amount!);
+    totals[at] = { amount: converted(t) + converted(q), unit, exact: false, guess: t.guess || q.guess };
   }
   return totals.map((t) => ((!t.unit || COUNTS[t.unit]) && !LOOSE.includes(t.unit) ? { ...t, amount: Math.ceil(t.amount! - 0.01) } : t));
-}
-
-const mainName = (i: { name: string }) =>
-  i.name.split(',')[0].toLowerCase().replace(/\([^)]*\)/g, '').replace(/ (cloves|leaves|sprigs|extract)$/, '').trim();
-
-/** The ingredients a step mentions, so cooking can show them beside it. */
-export function ingredientsIn<T extends { name: string }>(step: string, list: T[]): T[] {
-  let text = ` ${step.toLowerCase()} `;
-  const hits = new Set<T>();
-  const find = (word: string) => {
-    if (word.length < 3) return null;
-    const re = new RegExp(`\\b${word.replace(/s$/, '').replace(/[^a-z ]/g, '.')}(?:e?s)?\\b`, 'g');
-    return re.test(text) ? re : null;
-  };
-  const longestFirst = [...list].sort((a, b) => mainName(b).length - mainName(a).length);
-  for (const i of longestFirst) {
-    const re = find(mainName(i));
-    if (re) {
-      hits.add(i);
-      text = text.replace(re, ' ');
-    }
-  }
-  for (const i of longestFirst) {
-    if (!hits.has(i) && find(mainName(i).split(' ').pop() ?? '')) hits.add(i);
-  }
-  return list.filter((i) => hits.has(i));
-}
-
-/** Whether a step says itself how much of an ingredient it takes: "1 more tbsp water", "half the butter". */
-function saysHowMuch(step: string, i: { name: string }): boolean {
-  const main = mainName(i);
-  return [main, main.split(' ').pop() ?? ''].some((word) => {
-    if (word.length < 3) return false;
-    const name = word.replace(/s$/, '').replace(/[^a-z ]/g, '.');
-    const amount = '(?:[\\d½⅓⅔¼¾⅛⅜⅝⅞]|\\b(?:half|remaining|rest))';
-    const time = '(?!\\s*-?\\s*(?:min|hour|hr|sec|day|°|degree))';
-    return new RegExp(`${amount}${time}\\s*(?:[a-z.]+\\s+){0,3}${name}(?:e?s)?\\b`).test(step.toLowerCase());
-  });
-}
-
-type Listed = { name: string; section?: string };
-
-/** What a section is called in the steps: "For the Crust" is "crust". */
-const sectionWords = (section: string) =>
-  section.toLowerCase().replace(/^(for|to make)\s+/, '').replace(/^the\s+/, '').replace(/\s+ingredients$/, '').replace(/[^\p{L}\p{N} ]/gu, '.');
-
-/** Whether a step starts work on a section, as in "Make the crust:", or uses everything in it. */
-function sectionUse(step: string, section: string): { starts: boolean; all: boolean } {
-  const name = `${sectionWords(section).replace(/s$/, '')}(?:e?s)?`;
-  const has = (pattern: string) => new RegExp(pattern).test(step.toLowerCase());
-  const all = has(`\\b${name} ingredients\\b|\\bingredients (?:for|of) (?:the )?${name}\\b`);
-  return { all, starts: all || has(`^(?:(?:(?:to )?(?:make|prepare|mix|start|begin)|for)\\b[^.:,]{0,20} )?${name}\\s*[:.]|^(?:to )?(?:make|prepare)\\s+(?:the )?${name}\\b|^for (?:the )?${name}\\b`) };
-}
-
-/**
- * The ingredients each step mentions. "Sugar" can be in both the crust and the
- * filling, so a step takes it from the section it is working on: the one it
- * names, or the one the rest of its ingredients are from, or that of the step before.
- */
-function mentions<T extends Listed>(steps: string[], list: T[]): T[][] {
-  const sections = [...new Set(list.map((i) => i.section ?? ''))];
-  if (sections.length < 2) return steps.map((s) => ingredientsIn(s, list));
-  const twice = (i: T) => list.some((other) => other.section !== i.section && mainName(other) === mainName(i));
-  let current: string | undefined;
-  return steps.map((step) => {
-    const uses = sections.filter(Boolean).map((name) => ({ name, ...sectionUse(step, name) }));
-    const named = uses.find((u) => u.starts)?.name;
-    const others = new Set(ingredientsIn(step, list.filter((i) => !twice(i))).map((i) => i.section ?? ''));
-    current = named ?? (others.size === 1 ? [...others][0] : current);
-    const whole = uses.filter((u) => u.all).map((u) => u.name);
-    if (named && /\ball (?:of )?(?:the )?ingredients\b/i.test(step)) whole.push(named);
-    const found = ingredientsIn(step, list.filter((i) => !twice(i) || (i.section ?? '') === current));
-    return list.filter((i) => found.includes(i) || whole.includes(i.section ?? ''));
-  });
-}
-
-/**
- * What to show beside each step. The list holds the recipe's totals, so an
- * ingredient appears once, at the first step that uses it, and not at all when
- * the steps themselves divide it up. A step that already names the full amount
- * only needs it repeated when the servings have changed.
- */
-export function ingredientsByStep<T extends Listed>(steps: string[], list: T[], scaled: boolean): T[][] {
-  const mentioned = mentions(steps, list);
-  return mentioned.map((found, at) =>
-    found.filter((i) => {
-      const uses = steps.filter((_, n) => mentioned[n].includes(i));
-      const said = uses.some((s) => saysHowMuch(s, i));
-      if (uses.length > 1) return !said && steps.findIndex((_, n) => mentioned[n].includes(i)) === at;
-      return scaled || !said;
-    }),
-  );
 }

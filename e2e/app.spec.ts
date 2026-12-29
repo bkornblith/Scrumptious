@@ -207,6 +207,8 @@ test.describe('signed in', () => {
     await page.clock.install();
     await page.getByRole('button', { name: 'Start cooking' }).click();
     await expect(page.getByText(/^After step/)).toHaveCount(0);
+    // Every step has the amounts its sentence leaves out, for the chosen servings.
+    await expect(page.locator('.step-amounts')).toHaveText([/^1¾\scups basmati rice in all$/, /^1¼\stbsp coconut oil, 1¼\sonion$/, /curry powder, 2\scups coconut milk$/, /basmati rice in all, 1¼\slime$/]);
     await page.getByRole('button', { name: 'Start timer' }).click();
     await expect(page.getByText('18 min left')).toBeVisible();
     // The time is only in the sentence, where it starts a timer for work you stand over.

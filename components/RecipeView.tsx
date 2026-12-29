@@ -1,13 +1,14 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { forServings, ingredientsByStep, plainFractions } from '@/lib/amounts';
+import { forServings, plainFractions } from '@/lib/amounts';
 import { idsFor, isWater, itemFor } from '@/lib/groceries';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
 import { carried, useCarry } from '@/lib/client/update';
 import { onlyIngredient } from '@/lib/ingredient';
 import { APP_NAME, duration, hostOf } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
+import { stepAmounts } from '@/lib/stepAmounts';
 import { aroundTime } from '@/lib/times';
 import type { Ingredient, Note, NoteKind, Recipe } from '@/lib/types';
 import { BackLink } from './BackLink';
@@ -50,9 +51,9 @@ function Loaded({ recipe }: { recipe: Recipe }) {
     document.title = `${recipe.title} · ${APP_NAME}`;
   }, [recipe.title]);
 
-  const uses = useMemo(
-    () => ingredientsByStep(recipe.steps.map((s) => s.text), ingredients, serves !== recipe.serves),
-    [recipe, ingredients, serves],
+  const shown = useMemo(
+    () => stepAmounts(recipe.steps.map((s) => s.text), recipe.ingredients.map(onlyIngredient), serves / recipe.serves, settings.measurements),
+    [recipe, serves, settings],
   );
   const { ahead, tips, storage, tipsOf } = useMemo(() => {
     const of = (kind: NoteKind) => recipe.notes.filter((n) => n.kind === kind);
@@ -170,13 +171,13 @@ function Loaded({ recipe }: { recipe: Recipe }) {
                             placed={placed}
                             tips={tipsOf(placed.step.key)}
                             needs={needs.get(placed.step.key) ?? []}
-                            uses={uses[placed.index]}
+                            {...shown[placed.index]}
                             cook={cook}
                             now={now}
                             onChange={(change) => setCook(recipe.id, change)}
                           />
                         ) : (
-                          <ReadStep key={placed.step.key} placed={placed} tips={tipsOf(placed.step.key)} />
+                          <ReadStep key={placed.step.key} placed={placed} text={shown[placed.index].text} tips={tipsOf(placed.step.key)} />
                         ),
                       )}
                     </div>
@@ -247,14 +248,14 @@ function Tips({ tips }: { tips: Note[] }) {
 }
 
 /** The time a step takes stands out in its sentence. It is only written below when the sentence doesn't say it. */
-function ReadStep({ placed: { step, index }, tips }: { placed: Placed; tips: Note[] }) {
-  const parts = aroundTime(step.text, step.minutes);
+function ReadStep({ placed: { step, index }, text, tips }: { placed: Placed; text: string; tips: Note[] }) {
+  const parts = aroundTime(text, step.minutes);
   return (
     <div className="step">
       <div className="step-body">
         <div className="step-line">
           <span className="step-no">{index + 1}</span>
-          <span className="step-text">{parts ? <>{parts[0]}<strong>{parts[1]}</strong>{parts[2]}</> : step.text}</span>
+          <span className="step-text">{parts ? <>{parts[0]}<strong>{parts[1]}</strong>{parts[2]}</> : text}</span>
         </div>
         {step.minutes > 0 && !parts && <div className="step-note">{duration(step.minutes)}</div>}
         <Tips tips={tips} />
@@ -268,22 +269,23 @@ type CookStepProps = {
   placed: Placed;
   tips: Note[];
   needs: Placed[];
-  uses: ReturnType<typeof forServings>[];
+  /** The sentence, and the amounts it doesn't say itself. */
+  text: string;
+  amounts: string[];
   cook: Cook;
   now: number;
   onChange: (change: (cook: Cook) => Cook) => void;
 };
 
 /** A step keeps its height in every state, so ticking one or starting a timer never moves the others. */
-function CookStep({ placed, tips, needs, uses, cook, now, onChange }: CookStepProps) {
+function CookStep({ placed, tips, needs, text, amounts, cook, now, onChange }: CookStepProps) {
   const { step, index } = placed;
   const done = !!cook.done[step.key];
   const end = cook.timers[step.key] as number | undefined;
   const ready = needs.every((p) => cook.done[p.step.key]);
   const up = end !== undefined && end <= now;
   const state = done ? 'done' : up ? 'up' : end !== undefined ? 'running' : ready ? 'ready' : 'waiting';
-  const amounts = uses.map((i) => `${i.amount} ${i.name.split(',')[0]}`.trim()).join(', ');
-  const parts = aroundTime(step.text, step.minutes);
+  const parts = aroundTime(text, step.minutes);
   const wait = step.handsOff && step.minutes > 0;
   const left = end === undefined ? '' : up ? 'Time’s up' : `${minutesLeft(end, now)} min left`;
   const tapTimer = () => onChange((c) => toggleTimer(c, step));
@@ -312,11 +314,11 @@ function CookStep({ placed, tips, needs, uses, cook, now, onChange }: CookStepPr
             </svg>
           </button>
           <span className="step-text">
-            {parts ? <>{parts[0]}{wait ? <strong>{parts[1]}</strong> : inlineTimer(parts[1])}{parts[2]}</> : step.text}
+            {parts ? <>{parts[0]}{wait ? <strong>{parts[1]}</strong> : inlineTimer(parts[1])}{parts[2]}</> : text}
           </span>
-          <span id={textId} hidden>{step.text}</span>
+          <span id={textId} hidden>{text}</span>
         </div>
-        {amounts && <div className="step-note">{amounts}</div>}
+        {amounts.length > 0 && <div className="step-note step-amounts">{amounts.map(together).join(', ')}</div>}
         {wait ? (
           <div className="step-note step-status timed">
             {!done && (
@@ -334,6 +336,9 @@ function CookStep({ placed, tips, needs, uses, cook, now, onChange }: CookStepPr
     </div>
   );
 }
+
+/** Keeps "3 tbsp" on one line. */
+const together = (amount: string) => amount.replace(' ', '\u00a0');
 
 /** Time left, short enough to fit where "90 minutes" stood. */
 const compact = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`);

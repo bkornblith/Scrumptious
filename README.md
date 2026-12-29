@@ -32,10 +32,11 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 ### Cook from them
 
 - **Go straight to the first step.** Start cooking skips past the ingredients to step 1.
-- **Tick off steps as you go.** Each step shows the amounts it needs, and your place is kept if you close the page.
+- **See how much, in every step.** If a step says “add the butter” without an amount, the amount is right below it. If the step already says it, it isn't repeated. “Half the butter” and “the remaining butter” are worked out for you. When several steps share something and the recipe doesn't say how much goes in each, you see the total, such as “4 tbsp butter in all”.
+- **Tick off steps as you go.** Your place is kept if you close the page.
 - **Start a timer from a step.** Several can run at once, and the recipe list tells you when one is up.
 - **See what to do at the same time.** Steps that overlap, such as simmering rice while you fry onions, sit side by side.
-- **Cook for more or fewer people.** Change the servings and the amounts follow.
+- **Cook for more or fewer people.** Change the servings and the amounts follow, also the ones written in the steps.
 - **Use the measurements you know.** Choose American (cups, spoons and pounds) or International (grams and milliliters). Converted amounts that are estimates are marked with ~.
 - **Keep the page simple, or add pictures.** Recipes show only ingredients and steps until you turn pictures on in Settings, under Appearance. Pictures are saved either way.
 - **Get tips where they help.** Tips sit under the step they belong to, make-ahead notes come before the first step, and storage notes come after the last. Imports leave out tips for other versions of the recipe.
@@ -96,6 +97,7 @@ The code that does the most work:
 - `lib/plan.ts` works out which steps run at the same time.
 - `components/useHold.ts` is press and hold to delete, on both lists.
 - `lib/amounts.ts` scales and converts amounts.
+- `lib/stepAmounts.ts` finds the ingredients each step uses, and which amounts its sentence leaves out. It works from a recipe's words each time it is shown, with rules only, so it covers every saved recipe and nothing extra is stored.
 - `lib/groceries.ts` adds up the grocery list and sorts it by aisle.
 - `app/globals.css` starts with every color of the Panels theme, once for light and once for dark. Use those names, never a color itself, so new screens work in both.
 - `app/themes/` has the look of the Sketchbook theme. `written.css` is the ruled page and `sketchbook.css` is the paper, type and colors on it. They only restyle, so new screens work without changes, but check how they look.

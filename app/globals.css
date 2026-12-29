@@ -412,6 +412,8 @@ button.ingredient:focus-visible { outline-offset: -2px; }
 .step-text { flex: 1; overflow-wrap: anywhere; }
 .step-text strong { font-weight: 600; }
 .step-note { padding-left: 34px; color: var(--muted); }
+/* What you need now is as clear as the step itself. */
+.cook.ready .step-amounts, .cook.running .step-amounts, .cook.up .step-amounts { color: var(--text); }
 /* One line of fixed height, whatever it says, so steps stay put. */
 .step-status { height: 21px; line-height: 21px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step-status.timed { height: 40px; line-height: 40px; }
