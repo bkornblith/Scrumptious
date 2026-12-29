@@ -52,8 +52,8 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   }, [recipe.title]);
 
   const { shown, left, notes } = useMemo(() => {
-    const amounts = (texts: string[]) => stepAmounts(texts, recipe.ingredients.map(onlyIngredient), serves / recipe.serves, settings.measurements);
-    const { steps, left } = amounts(recipe.steps.map((s) => s.text));
+    const amounts = (texts: string[], tips?: string[]) => stepAmounts(texts, recipe.ingredients.map(onlyIngredient), serves / recipe.serves, settings.measurements, tips);
+    const { steps, left } = amounts(recipe.steps.map((s) => s.text), recipe.notes.filter((n) => n.kind !== 'storage').map((n) => n.text));
     // Amounts in a tip follow the servings and measurements too. Each stands by itself.
     return { shown: steps, left, notes: recipe.notes.map((n) => ({ ...n, text: amounts([n.text]).steps[0].plain })) };
   }, [recipe, serves, settings]);
