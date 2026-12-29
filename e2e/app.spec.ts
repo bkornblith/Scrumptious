@@ -685,6 +685,19 @@ test.describe('signed in', () => {
     expect(await place()).toBe(before);
   });
 
+  test('has the amounts in tips follow the servings', async ({ page }) => {
+    const response = await add(page, {
+      title: 'Beef and tomatoes', category: '', serves: 1, minutes: 0, source: '', link: '', picture: '',
+      ingredients: [{ amount: 1.5, unit: 'tsp', name: 'corn starch' }],
+      steps: [{ key: 1, text: 'Pour in the slurry.', minutes: 0, handsOff: false, starts: 'after', picture: '' }],
+      notes: [{ kind: 'tip', text: 'Make the slurry with 1½ tsp corn starch.', after: 1 }],
+    });
+    await page.goto(`/recipes/${((await response.json()) as { id: string }).id}`);
+    await expect(page.getByText('Make the slurry with 1½ tsp corn starch.')).toBeVisible();
+    await page.getByRole('button', { name: 'More servings' }).click();
+    await expect(page.getByText(/Make the slurry with (3 tsp|1 tbsp) corn starch\./)).toBeVisible();
+  });
+
   test('filters, searches, sorts, and keeps the view after opening a recipe', async ({ page }) => {
     const base = { ingredients: [], steps: [] };
     await add(page, { ...base, title: 'Pancakes', category: 'Breakfast', minutes: 25, source: 'Family', ingredients: [{ amount: 1, unit: '', name: 'egg' }] });
@@ -1158,6 +1171,8 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'More servings' }).click();
     await page.getByRole('button', { name: 'More servings' }).click();
     await page.getByRole('button', { name: 'Start cooking' }).click();
+    // Starting goes to the first step a moment later, which would undo the scrolling below.
+    await expect(page.getByRole('button', { name: 'Stir the pot, part 1.', exact: true })).toBeFocused();
     await page.getByRole('button', { name: 'Stir the pot, part 1.', exact: true }).click();
     await page.getByRole('button', { name: 'Start 5 min timer' }).nth(1).click();
     await page.evaluate(() => window.scrollTo(0, 200));
@@ -1191,7 +1206,9 @@ test.describe('signed in', () => {
     expect(await loadsIn(3)).toBe(0);
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('heading', { name: 'Slower stew' })).toBeVisible();
-    expect(await loadsIn(1)).toBe(1);
+    // The pretend minutes pass faster than the save is really sent, and until it is, the app waits.
+    const before = loads;
+    await expect.poll(async () => { await loadsIn(1); return loads - before; }).toBe(1);
     await expect(page.getByRole('heading', { name: 'Slower stew' })).toBeVisible();
   });
 

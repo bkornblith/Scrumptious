@@ -21,7 +21,7 @@ export type Place = { at: number; end: number };
 const APART = 'and|or|with|in|into|to|then|until|for|on|onto|over|from|at|by|inch|inches|cm|mm|minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|degrees?|times|batch(?:es)?|layers?|people|servings?|each|per|a|an|is|are|of';
 
 /** Words that don't tell one ingredient from another: "granulated sugar" is "the sugar" in the steps. */
-const PLAIN = /^(granulated|white|caster|superfine|kosher|sea|table|fine|coarse|flaky|diamond|crystal|unsalted|salted|chilled|whole|cold|warm|hot|melted|softened|all-purpose|plain|unbleached|large|medium|small|mini|baby|fresh|freshly|dried|grated|shredded|ripe|raw|uncooked|cooked|boneless|skinless|skin-on|bone-in|extra-virgin|virgin|unsweetened|sweetened|organic|good-quality|lean|thick|thin)$/;
+const PLAIN = /^(granulated|white|caster|superfine|kosher|sea|table|fine|coarse|flaky|diamond|crystal|unsalted|salted|chilled|whole|cold|warm|hot|melted|softened|all-purpose|plain|unbleached|large|medium|small|mini|baby|fresh|freshly|dried|grated|shredded|ripe|raw|uncooked|cooked|boneless|skinless|skin-on|bone-in|extra-virgin|virgin|unsweetened|sweetened|organic|good-quality|lean|thick|thin|extra|extra-large|jumbo|big|tiny|heaping|scant|packed|free-range|pasture-raised|grass-fed|full-fat|low-fat|reduced-fat|nonfat|fat-free|low-sodium|reduced-sodium|good|quality|best)$/;
 
 const fullName = (i: { name: string }) =>
   shopName(i.name).toLowerCase().replace(/\([^)]*\)/g, '').replace(/,/g, ' ').replace(/ (cloves|leaves|sprigs|extract)\s*$/, '').replace(/\s+/g, ' ').trim();
@@ -90,7 +90,12 @@ function find<T extends { name: string }>(step: string, list: T[]): Map<T, Place
     const uses = re ? [...text.matchAll(re)].map((m) => ({ at: m.index, end: m.index + m[0].length })).filter((p) => isUse(step, p, fullName(i))) : [];
     if (uses.length) found.set(i, [...(found.get(i) ?? []), ...uses]);
   };
-  const names = new Map(list.map((i) => [i, isGroundPepper(mainName(i)) ? ['black pepper', mainName(i)] : [mainName(i)]]));
+  // Words in front can be left out, whatever they are: "low sodium soy sauce" is also "the soy sauce".
+  const names = new Map(list.map((i) => {
+    const words = mainName(i).split(' ');
+    const shorter = words.slice(1, -1).map((_, n) => words.slice(n + 1).join(' ')).filter((name) => !/^(?:or|and|of|to|for|in|with) /.test(name));
+    return [i, [mainName(i), ...shorter, ...(isGroundPepper(mainName(i)) ? ['black pepper'] : [])]];
+  }));
   // A longer name takes its words, so "coconut milk" isn't also milk.
   for (const name of [...new Set([...names.values()].flat())].sort((a, b) => b.length - a.length)) {
     for (const [i, all] of names) if (all.includes(name)) look(i, name);
@@ -102,9 +107,13 @@ function find<T extends { name: string }>(step: string, list: T[]): Map<T, Place
     const short = name.replace(CUT, '');
     // "Lemons or limes" can be either.
     const either = name.split(' or ').map((one) => lastWord(one.trim()));
+    // After "mustard seeds", "the seeds" are those, and not the caraway seeds.
+    if (!found.has(i) && [...found.keys()].some((o) => mainName(o) !== name && lastWord(mainName(o)) === lastWord(name) && found.get(o)!.some((p) => step.slice(p.at, p.end).includes(' ')))) continue;
     if (either.length > 1 && !found.has(i)) for (const word of either) if (!MADE.test(word)) look(i, word);
     const others = OWN_NAME.test(name) ? [] : [short, lastWord(short), lastWord(name), name.match(MEAT)?.[1] ?? ''];
-    for (const word of new Set(others)) if (!found.has(i) && word !== name && !MADE.test(word)) look(i, word);
+    // "Add the beef and cook until the ground beef is brown" names it both ways.
+    const alone = (word: string) => !list.some((o) => o !== i && fullName(o).includes(word));
+    for (const word of new Set(others)) if ((!found.has(i) || alone(word)) && word !== name && !MADE.test(word)) look(i, word);
   }
   return found;
 }
@@ -323,7 +332,7 @@ function catchRest<T extends Ingredient>(steps: string[], list: T[], used: Map<T
     const name = shopName(i.name).toLowerCase();
     const other = ALSO.filter(([re]) => re.test(name) && !(re.source.startsWith('beef') && /stock|broth|bouillon/.test(name))).map(([, words]) => words);
     // First by any word of its own name: "the wakame" for "dried wakame seaweed".
-    const own = fullName(i).split(' ').filter((w) => w.length > 3 && !describes(w, new Set()) && !MADE.test(w) && !VAGUE.test(w) && !list.some((o) => o !== i && finder(w)?.test(o.name))).reverse().flatMap((w) => finder(w) ?? []);
+    const own = fullName(i).split(' ').filter((w) => w.length > 2 && !describes(w, new Set()) && !MADE.test(w) && !VAGUE.test(w) && !list.some((o) => o !== i && finder(w)?.test(o.name))).reverse().flatMap((w) => finder(w) ?? []);
     for (const words of [...own, ...other]) {
       for (const [n, step] of steps.entries()) {
         for (const m of step.matchAll(new RegExp(words.source, 'gi'))) {
