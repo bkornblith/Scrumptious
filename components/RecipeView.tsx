@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { forServings, plainFractions } from '@/lib/amounts';
 import { idsFor, isWater, itemFor } from '@/lib/groceries';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
-import { fade, wantsStill } from '@/lib/client/motion';
+import { fade, scrollGently, seenFrom } from '@/lib/client/motion';
 import { carried, useCarry } from '@/lib/client/update';
 import { onlyIngredient } from '@/lib/ingredient';
 import { APP_NAME, duration, hostOf } from '@/lib/format';
@@ -108,7 +108,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
     setCook(recipe.id, (c) => toggleStep(c, key));
     if (!cook || cook.done[key]) return;
     const next = nextStep(blocks, key, (k) => k === key || !!cook.done[k], (k) => cook.timers[k] > Date.now());
-    if (next !== undefined) requestAnimationFrame(() => goToStep(next));
+    if (next !== undefined) goToStep(key, next);
   };
 
   return (
@@ -232,15 +232,24 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   );
 }
 
-/** It glides, so you see that the page moved on and by how much. */
-function goToStep(key: number) {
-  const step = document.getElementById(`step-${key}`)?.closest('.step');
-  const block = step?.closest('.block');
-  if (!step || !block) return;
-  // At the start of its block, the words above it that say what goes together come along.
-  const starts = step.getBoundingClientRect().top - block.getBoundingClientRect().top < 60;
-  (starts ? block : step).scrollIntoView({ block: 'start', behavior: wantsStill() ? 'instant' : 'smooth' });
-  step.querySelector<HTMLElement>('.step-check')?.focus({ preventScroll: true });
+/**
+ * The next step glides to where the ticked one was, so your eyes and your finger can stay there. When that was far down
+ * the screen, it goes a bit higher, so there is room for what follows.
+ */
+function goToStep(from: number, to: number) {
+  const find = (key: number) => document.getElementById(`step-${key}`)?.closest<HTMLElement>('.step');
+  const ticked = find(from);
+  const was = ticked ? seenFrom(ticked) : 0;
+  requestAnimationFrame(() => {
+    const step = find(to);
+    const block = step?.closest('.block');
+    if (!step || !block) return;
+    // At the start of its block, the words above it that say what goes together stay in view.
+    const above = step.getBoundingClientRect().top - block.getBoundingClientRect().top;
+    const highest = 18 + (above < 60 ? above : 0);
+    scrollGently(step, Math.max(highest, Math.min(was, innerHeight * 0.3)));
+    step.querySelector<HTMLElement>('.step-check')?.focus({ preventScroll: true });
+  });
 }
 
 type IngredientLineProps = { amount: string; written: string; name: string; rewritten: boolean; onList: boolean; onTap?: () => void };

@@ -30,6 +30,7 @@ let listening = false;
  * what is the same on both stays as it is. `after` runs before the new one shows, when everything on it has its place.
  */
 export function fade(change: () => void, after?: () => void): void {
+  scrolling?.stop();
   // A fade within a fade is one fade.
   if (fading || !document.startViewTransition || document.hidden || wantsStill()) {
     change();
@@ -61,6 +62,51 @@ export function keepInPlace(element: Element | null | undefined, change: () => v
   const { top } = element.getBoundingClientRect();
   flushSync(change);
   window.scrollBy({ top: element.getBoundingClientRect().top - top, behavior: 'instant' });
+}
+
+let scrolling: { to: number; stop: () => void } | null = null;
+
+/** How far from the top of the screen something is, or will be once the page lies still. */
+export const seenFrom = (element: Element): number =>
+  element.getBoundingClientRect().top + (scrolling ? window.scrollY - scrolling.to : 0);
+
+/**
+ * Scrolls until the element is `place` pixels from the top of the screen. Browsers' own smooth scrolling is over in a
+ * tenth of a second for short ways, which looks like a jump. This starts and stops softly, and gives way to a hand on the page.
+ */
+export function scrollGently(element: Element, place: number): void {
+  scrolling?.stop();
+  const from = window.scrollY;
+  const { scrollHeight, clientHeight } = document.documentElement;
+  const to = Math.max(0, Math.min(scrollHeight - clientHeight, from + element.getBoundingClientRect().top - place));
+  const way = Math.abs(to - from);
+  const move = (top: number) => window.scrollTo({ top, behavior: 'instant' });
+  if (way < 1) return;
+  if (wantsStill()) return move(to);
+
+  const duration = Math.min(700, 380 + way * 0.6);
+  const hands = new AbortController();
+  let frame = 0;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    hands.abort();
+    scrolling = null;
+  };
+  for (const name of ['wheel', 'touchmove', 'keydown', 'popstate']) window.addEventListener(name, stop, { passive: true, signal: hands.signal });
+  scrolling = { to, stop };
+  let start = 0;
+  let at = from;
+  const step = (time: number) => {
+    // Something else moved the page, such as its scroll bar.
+    if (Math.abs(window.scrollY - at) > 1) return stop();
+    start ||= time;
+    const part = Math.min(1, (time - start) / duration);
+    move(from + (to - from) * (part < 0.5 ? 4 * part ** 3 : 1 - (2 - 2 * part) ** 3 / 2));
+    at = window.scrollY;
+    if (part < 1) frame = requestAnimationFrame(step);
+    else stop();
+  };
+  frame = requestAnimationFrame(step);
 }
 
 const gliding = new Map<HTMLElement, Animation>();
