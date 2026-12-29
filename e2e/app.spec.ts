@@ -1158,6 +1158,8 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'More servings' }).click();
     await page.getByRole('button', { name: 'More servings' }).click();
     await page.getByRole('button', { name: 'Start cooking' }).click();
+    // Starting goes to the first step a moment later, which would undo the scrolling below.
+    await expect(page.getByRole('button', { name: 'Stir the pot, part 1.', exact: true })).toBeFocused();
     await page.getByRole('button', { name: 'Stir the pot, part 1.', exact: true }).click();
     await page.getByRole('button', { name: 'Start 5 min timer' }).nth(1).click();
     await page.evaluate(() => window.scrollTo(0, 200));
@@ -1191,7 +1193,9 @@ test.describe('signed in', () => {
     expect(await loadsIn(3)).toBe(0);
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('heading', { name: 'Slower stew' })).toBeVisible();
-    expect(await loadsIn(1)).toBe(1);
+    // The pretend minutes pass faster than the save is really sent, and until it is, the app waits.
+    const before = loads;
+    await expect.poll(async () => { await loadsIn(1); return loads - before; }).toBe(1);
     await expect(page.getByRole('heading', { name: 'Slower stew' })).toBeVisible();
   });
 
