@@ -1,12 +1,19 @@
 import { forServings, inUnit, measureFor, measureOf, plainFractions, quantity, toNumber, UNIT_WORDS, unitOf, writeMeasure } from './amounts';
-import { isWater, shopName } from './groceries';
+import { aisleOf, isWater, shopName } from './groceries';
 import type { Ingredient, Measurements } from './types';
 
-/** A step as it is shown: its sentence, and the amounts it needs that the sentence doesn't say. */
-export type StepAmounts = { text: string; amounts: string[] };
+/** A step as it is shown. */
+export type StepAmounts = {
+  /** As the recipe has it, with the amounts in it for the chosen servings and measurements. */
+  plain: string;
+  /** The same with the amounts it leaves out put in, for cooking. */
+  text: string;
+  /** Where the amounts are in `text`, so they stand out. */
+  marks: Place[];
+};
 
 /** Where a step names an ingredient. */
-type Place = { at: number; end: number };
+export type Place = { at: number; end: number };
 
 // ---- Which ingredients a step names ----
 
@@ -56,7 +63,7 @@ function isUse(step: string, { at, end }: Place, name: string): boolean {
   if (/^\s+(?:milk|butter|oil|flour|ice cream|broth|stock|powder|cream)\b/.test(after)) return false;
   const kind = before.match(/\b(powdered|icing|confectioners['’]?|brown|peanut|almond|cashew|cocoa|sour|ice|coconut|rice|oat|soy|cream|apple)\s+$/)?.[1];
   if (kind && word !== 'water' && !name.includes(kind)) return false;
-  if (/\b(?:not|don['’]t) add (?:the |any )?$/.test(before)) return false;
+  if (/\b(?:not|don['’]t) add (?:the |any )?(?:\w+ )?$|\bany (?:\w+ )?$/.test(before)) return false;
   // "Butter a baking dish", "salt the water".
   if (/^(butter|flour|oil|salt|sugar|pepper|water)$/.test(word) && /(?:^|[.;:,!)]\s*|\b(?:and|then|lightly|generously|well)\s+)$/.test(before) && /^(?:\s+and\s+\w+)?\s+(?:an?(?! (?:little|bit|few|third|quarter|half|tablespoon|teaspoon|cup))|the|your|both|each|\d)\b/.test(after)) return false;
   // The pot of water that pasta boils in, and the water it leaves.
@@ -88,6 +95,9 @@ function find<T extends { name: string }>(step: string, list: T[]): Map<T, Place
   for (const i of list) {
     const name = mainName(i);
     const short = name.replace(CUT, '');
+    // "Lemons or limes" can be either.
+    const either = name.split(' or ').map((one) => lastWord(one.trim()));
+    if (either.length > 1 && !found.has(i)) for (const word of either) if (!MADE.test(word)) look(i, word);
     const others = OWN_NAME.test(name) ? [] : [short, lastWord(short), lastWord(name), name.match(MEAT)?.[1] ?? ''];
     for (const word of new Set(others)) if (!found.has(i) && word !== name && !MADE.test(word)) look(i, word);
   }
@@ -152,10 +162,15 @@ function usedIn<T extends Ingredient>(steps: string[], list: T[]): Map<T, Place[
     const whole = uses.filter((u) => u.all).map((u) => u.name);
 
     const now = blank(step, UNTIL);
+    const heading = step.match(/^[^.:]{0,60}:(?=\s)/)?.[0].length ?? 0;
     const found = settle(step, find(step, list.filter((i) => !twice(i) || (i.section ?? '') === current)), list, before);
     for (const [i, places] of found) {
       const uses = places.filter((p) => {
+        // "Cook the onions and garlic:" says what the step is about, not when they go in.
+        if (p.at < heading) return false;
         if (!before.has(i)) return true;
+        const sentence = step.slice(step.lastIndexOf('. ', p.at) + 1, p.at);
+        if (/^\s*serve\b/i.test(sentence) || /\b(?:flakes|streaks|bits|pockets|traces) of (?:the )?$/i.test(sentence)) return false;
         // Something that is already in, or more of it than the recipe lists.
         return !now.slice(p.at, p.end).includes('_') && !/\b(?:more|extra|additional)\s+(?:\w+\s+)?$/i.test(step.slice(0, p.at));
       });
@@ -173,7 +188,7 @@ function usedIn<T extends Ingredient>(steps: string[], list: T[]): Map<T, Place[
       const section = i.section ?? '';
       const left = except >= 0 && found.get(i)?.some((p) => p.at > except);
       if (left) found.delete(i);
-      else if (!found.has(i) && (whole.includes(section) || (every && section === scope) || (rest && section === (current ?? section) && !before.has(i)))) found.set(i, []);
+      else if ((!found.has(i) || found.get(i)!.every((p) => now[p.at] === '_')) && (whole.includes(section) || (every && section === scope) || (rest && section === (current ?? section) && !before.has(i)))) found.set(i, []);
     }
     for (const i of found.keys()) before.add(i);
     return found;
@@ -233,81 +248,259 @@ function said(step: string, { at, end }: Place): Said | null {
   return null;
 }
 
+// ---- Other names, and groups ----
+
+/** What else steps call things: the ingredient, then the words. Only for ingredients that no step names. */
+const ALSO: [RegExp, RegExp][] = [
+  [/pasta|noodle|macaroni|spaghetti|penne|rigatoni|linguine|fettuccine|tagliatelle|fusilli|farfalle|orzo|ziti|bucatini|elbows?\b|shells\b|udon|soba|ramen|vermicelli/, /\b(?:pasta|noodles|macaroni|spaghetti)\b/i],
+  [/(green|spring) onion|scallion/, /\b(?:scallions?|(?:green|spring) onions?)\b/i],
+  [/cilantro|coriander/, /\b(?:cilantro|coriander)\b/i],
+  [/zucchini|courgette/, /\b(?:zucchinis?|courgettes?)\b/i],
+  [/eggplant|aubergine/, /\b(?:eggplants?|aubergines?)\b/i],
+  [/shrimp|prawn/, /\b(?:shrimps?|prawns?)\b/i],
+  [/chickpea|garbanzo/, /\b(?:chickpeas|garbanzos?|beans)\b/i],
+  [/(powdered|icing|confectioners['’]?) sugar/, /\b(?:powdered|icing|confectioners['’]?) sugar\b/i],
+  [/corn ?starch|cornflour/, /\b(?:corn ?starch|cornflour)\b/i],
+  [/baking soda|bicarbonate/, /\b(?:baking soda|bicarbonate)\b/i],
+  [/stock|broth|bouillon/, /\b(?:stock|broth|bouillon)\b/i],
+  [/(bell|red|green|yellow|orange) pepper|capsicum/, /\b(?:peppers|capsicums?)\b/i],
+  [/chil[ei]|jalape.o|serrano|habanero|scotch bonnet|poblano/, /\b(?:chil(?:i|e|li)(?:e?s)?|hot peppers?)\b/i],
+  [/salmon|cod\b|halibut|tilapia|haddock|trout|snapper|sea bass/, /\bfish\b/i],
+  [/beef|pork|lamb|veal|turkey|chicken|sausage|steak|bison|mince/, /\b(?:meat|roast)\b/i],
+  [/cheddar|mozzarella|parmesan|parmigiano|pecorino|gruy.re|gouda|feta|provolone|monterey|cheese/, /\bcheeses?\b/i],
+  [/lettuce|spinach|kale|arugula|rocket|chard|greens/, /\b(?:greens|salad leaves)\b/i],
+  [/almond|walnut|pecan|cashew|peanut|hazelnut|pistachio|macadamia/, /\bnuts\b/i],
+  [/bread|baguette|sourdough|ciabatta|brioche|bun|roll\b|rolls\b/, /\b(?:bread|buns|rolls|toasts?)\b/i],
+  [/mayo/, /\bmayo(?:nnaise)?\b/i],
+  [/berries|strawberr|blueberr|raspberr|blackberr/, /\bberries\b/i],
+];
+const SPICE = /cumin|paprika|turmeric|cinnamon|nutmeg|cardamom|allspice|\bcloves\b|curry|chil[il]i? (powder|flakes)|cayenne|garam masala|(ground|powdered|dried) |(garlic|onion) powder|pepper flakes|seasoning|oregano|thyme|\bsalt\b|(black|white) pepper/;
+const DRY = /flour|sugar|baking (powder|soda)|bicarbonate|\bsalt\b|cocoa|corn ?starch|cornmeal|yeast|\boats\b|semolina|cinnamon|nutmeg|ginger|allspice|cardamom|\bcloves\b|cream of tartar|powder/;
+const WET = /milk|buttermilk|\beggs?\b|yolks?|egg whites?|\boil\b|butter\b|vanilla|extract|water|yogh?urt|honey|syrup|molasses|juice|sour cream|\bcream\b|vinegar|sauce|mayo|mustard|wine|stock|broth/;
+const HERB = /parsley|cilantro|coriander|basil|\bmint\b|\bdill\b|thyme|rosemary|\bsage\b|oregano|tarragon|chives/;
+/** Words in a name that don't say what it is. */
+const VAGUE = /^(water|piece|pieces|bunch|inch|style|package|about|such|with|from|your|each|more|plus|juice|zest|seeds?|leaves|leaf|powder|cloves?|sauce|white|black|green|yellow|orange|brown|light|dark|cream|sweet|whole|thick|spicy|other|taste)$/;
+/** Words for several ingredients at once. */
+const GROUPS: [RegExp, (name: string) => boolean][] = [
+  [/\bdry ingredients\b/i, (n) => DRY.test(n)],
+  [/\b(?:wet|liquid) ingredients\b|\b(?:the|all) liquids\b/i, (n) => WET.test(n) && !/powder/.test(n)],
+  [/\b(?:the|all|dried|ground|remaining) (?:\w+ )?(?:spices|seasonings?)\b/i, (n) => SPICE.test(n)],
+  [/\b(?:the|all|fresh|chopped|dried) (?:\w+ )?herbs\b/i, (n) => HERB.test(n)],
+  [/\b(?:the|chopped) (?:\S+ ){0,3}(?:vegetables|veggies|veg)\b/i, (n) => aisleOf(n) === 'Produce' && !HERB.test(n) && !/garlic|lemon|lime|ginger/.test(n)],
+];
+
+/**
+ * The catch: an ingredient that no step names is one the steps call something
+ * else. Finds a place for each by another name, or in a group. What is left
+ * is for the cook to see, so that nothing goes missing without a word.
+ */
+function catchRest<T extends Ingredient>(steps: string[], list: T[], used: Map<T, Place[]>[]): T[] {
+  const missed = list.filter((i) => i.amount !== null && !used.some((u) => u.has(i)));
+  return missed.filter((i) => {
+    const name = shopName(i.name).toLowerCase();
+    const other = ALSO.filter(([re]) => re.test(name) && !(re.source.startsWith('beef') && /stock|broth|bouillon/.test(name))).map(([, words]) => words);
+    // First by any word of its own name: "the wakame" for "dried wakame seaweed".
+    const own = fullName(i).split(' ').filter((w) => w.length > 3 && !describes(w, new Set()) && !MADE.test(w) && !VAGUE.test(w) && !list.some((o) => o !== i && finder(w)?.test(o.name))).reverse().flatMap((w) => finder(w) ?? []);
+    for (const words of [...own, ...other]) {
+      for (const [n, step] of steps.entries()) {
+        for (const m of step.matchAll(new RegExp(words.source, 'gi'))) {
+          const place = { at: m.index, end: m.index + m[0].length };
+          // Not where it is another ingredient's own name.
+          const taken = [...used[n].values()].some((places) => places.some((p) => p.at < place.end + 1 && place.at - 1 < p.end));
+          if (taken || !isUse(step, place, name)) continue;
+          used[n].set(i, [place]);
+          return false;
+        }
+      }
+    }
+    for (const [n, step] of steps.entries()) {
+      if (GROUPS.some(([words, has]) => words.test(blank(step, UNTIL)) && has(name))) {
+        used[n].set(i, []);
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
 // ---- What to show ----
+
+/** Things that go in bit by bit, so naming them again usually means more of them. A chicken that comes back is the same one. */
+const BIT_BY_BIT = /salt|pepper\b|\boil\b|butter|sugar|flour|water|stock|broth|\bmilk|cream|cheese|parmesan|parmigiano|pecorino|cheddar|mozzarella|honey|syrup|vinegar|juice|sauce|wine|seeds?\b|breadcrumbs|panko|parsley|cilantro|basil|\bmint\b|\bdill\b|chives|cinnamon|cumin|paprika|powder/;
+/** Words an amount can follow. After any other, it goes behind the ingredient, in brackets. */
+const LEADS = /(?:^|[.,;:!?(—–]|\b(?:and|or|with|in|into|to|over|on|onto|plus|by|then|using|add(?:ing)?|stir(?:ring)?|whisk|mix|combine|melt|heat|chop|slice|dice|mince|cook|fry|sauté|saute|brown|sear|season|pat|together|pour|sprinkle|toss|fold|beat|cream|place|put|arrange|layer|boil|simmer|drain|rinse|wash|soak|peel|grate|crush|toast|roast|bake|grill|blend|spread|top|garnish|dissolve|warm|whip|serve|squeeze|cut|halve|shred|dust|drizzle|scatter|bring|cover|trim|marinate|coat|rub|crack|separate|sift|process|knead|crumble|quarter|core|steam|poach))\s*$/i;
+/** Words that belong to the ingredient after them: "the finely chopped onion". */
+const describes = (word: string, own: Set<string>) => own.has(word) || PLAIN.test(word) || /^\p{L}{2,}(?:ed|ly)$/u.test(word) || /^(?:beaten|ground|frozen|whole|cut)$/.test(word);
+const PIECES = /^\s+(?:cloves?|leaves|leaf|sprigs?|slices|wedges|halves|cubes|chunks|strips|pieces|florets|breasts?|thighs?|drumsticks?|wings?|fillets?|steaks?|chops?|stalks?|sticks?|seeds|flakes|chips|zest|juice|cheese|noodles|yolks?|whites?)\b/i;
+
+type Edit = { at: number; end: number; text: string; /** The part of `text` that is an amount. */ from: number; to: number };
+
+/** What something comes in, when that is part of its name. */
+const HELD = /\b(?:bunch|head|pkg|package|packet|bag|box|piece|knob|loaf|ball|block|container|bottle)(?:e?s)?\b\.?/;
+
+const plural = (word: string) => /s$/i.test(word);
+const pluralOf = (word: string) => (/(?:o|sh|ch|x)$/i.test(word) ? 'es' : 's');
+/** Where a name stands by itself, and isn't part of a longer one, it can take an s. */
+const endsHere = (rest: string) => new RegExp(`^(?:[.,;:)]|$|\\s+(?:${APART})\\b)`, 'i').test(rest);
+
+/** Puts an amount in the sentence: "the chicken" becomes "2 lb chicken", or "the chicken (2 lb)" where that wouldn't read well. */
+function putIn(step: string, { at, end }: Place, i: Ingredient, amount: string, behind: boolean): Edit[] {
+  const own = new Set(fullName(i).split(' '));
+  let stop = end;
+  for (let m; (m = step.slice(stop).match(/^\s+([\p{L}'’-]+)/u)); stop += m[0].length) if (!own.has(m[1].toLowerCase()) && !PIECES.test(m[0])) break;
+  const bracket = (words: string): Edit => ({ at: stop, end: stop, text: ` (${words})`, from: 1, to: words.length + 3 });
+
+  // "The chicken" may be four breasts, which "4 chicken" doesn't say, and "the ginger" one piece of it.
+  const word = step.slice(at, stop);
+  const counted = !i.unit;
+  if (counted) {
+    const whole = shopName(i.name).toLowerCase().replace(/\s*\([^)]*\)/g, '');
+    const held = whole.match(HELD);
+    if (held) return [bracket(`${amount} ${whole.slice(0, held.index! + held[0].length)}`)];
+    const same = (one: string, other: string) => one === other || !!finder(other)?.test(one);
+    const named = lastWord(step.slice(at, end)).toLowerCase();
+    const names = (whole.split(' or ').find((one) => one.split(/,? /).some((w) => same(named, w))) ?? whole).split(/,? /);
+    const k = names.findIndex((w) => same(named, w));
+    const cut = PIECES.test(` ${lastWord(word)}`) && !own.has(lastWord(word).toLowerCase());
+    if (k < 0 || cut) return [bracket(`${amount} ${names.join(' ')}`)];
+    if (k < names.length - 1 && !same(lastWord(word).toLowerCase(), names.at(-1)!)) return [bracket(`${amount} ${names.slice(k + 1).join(' ')}`)];
+  }
+  const many = (i.max ?? i.amount ?? 0) > 1 || /^(?:[2-9]|\d\d|1[¼-¾⅐-⅞])/.test(amount);
+  const adds = counted && many && !plural(word);
+  if (behind || (counted && !many && plural(word)) || (adds && !endsHere(step.slice(stop)))) return [bracket(amount)];
+
+  let start = at;
+  for (let m; (m = step.slice(0, start).match(/([\p{L}-]+)(,?)\s+$/u)); start = m.index!) {
+    // "Warm milk" at the start of a sentence is something to do.
+    if (!describes(m[1].toLowerCase(), own) || (m[2] && !PLAIN.test(m[1].toLowerCase())) || /(?:^|[.;:]\s*)$/.test(step.slice(0, m.index)) || /^(?:add|need|shred|season)ed$/i.test(m[1])) break;
+  }
+  const article = step.slice(0, start).match(/\b(?:all (?:of )?)?(?:the|your)\s+$/i);
+  const from = article ? article.index! : start;
+  if (!LEADS.test(step.slice(0, from)) || /\b(?:more|of)\s+$/i.test(step.slice(0, from))) return [bracket(amount)];
+  const first = step.slice(start, start + 1);
+  const small = from === start && /(?:^|[.!?:]\s*)$/.test(step.slice(0, from)) ? first.toLowerCase() : first;
+  return [{ at: from, end: start + 1, text: `${amount} ${small}`, from: 0, to: amount.length }, ...(adds ? [{ at: stop, end: stop, text: pluralOf(word), from: 0, to: 0 }] : [])];
+}
+
+/** The sentence with its edits made, and where its amounts then are. */
+function write(step: string, edits: Edit[]): { text: string; marks: Place[] } {
+  let text = '';
+  let done = 0;
+  const marks: Place[] = [];
+  for (const e of [...edits].sort((a, b) => a.at - b.at || a.end - b.end)) {
+    if (e.at < done) continue;
+    text += step.slice(done, e.at);
+    if (e.to > e.from) marks.push({ at: text.length + e.from, end: text.length + e.to });
+    text += e.text;
+    done = e.end;
+  }
+  return { text: text + step.slice(done), marks };
+}
 
 /**
  * One rule for every step, so any recipe works and nothing is said twice:
  * an amount in the sentence stays there, and follows the servings and the
- * measurements; an ingredient that is named without its amount has it below.
+ * measurements; an ingredient that is named without its amount has it put in.
  *
- * "Half the butter" and "the remaining butter" are worked out. When several
- * steps name something without saying how much each takes, the amount is what
- * the recipe takes "in all", so nobody measures it out twice.
+ * "Half the butter" and "the remaining butter" are worked out. An ingredient is
+ * measured once, at the first step that names it. Only what goes in bit by bit,
+ * such as salt, has what the recipe takes "in all" at every step that does. `left` has the
+ * amounts of what no step seems to use.
  */
-export function stepAmounts(steps: string[], ingredients: Ingredient[], scale: number, to: Measurements): StepAmounts[] {
+export function stepAmounts(steps: string[], ingredients: Ingredient[], scale: number, to: Measurements): { steps: StepAmounts[]; left: string[] } {
   // Water is often only in the steps, where it has to follow the servings too.
-  const water: Ingredient = { amount: null, unit: '', name: 'water' };
-  const used = usedIn(steps, ingredients.some(isWater) ? ingredients : [...ingredients, water]);
-  const says = steps.map((step, n) => new Map([...used[n]].map(([i, places]) => [i, places.map((p) => said(step, p))])));
+  // And "salt and pepper" on one line are two things in the steps.
+  const unlisted = ['water', 'salt', 'pepper'].filter((name) => !ingredients.some((i) => (name === 'water' ? isWater(i) : lastWord(mainName(i)) === name && !/ and /.test(mainName(i)))))
+    .map((name): Ingredient => ({ amount: null, unit: '', name }));
+  const used = usedIn(steps, [...ingredients, ...unlisted]);
+  const missed = catchRest(steps, ingredients, used);
+  const named = (i: Ingredient) => {
+    const { amount, name } = forServings(i, scale, to);
+    return `${amount} ${shopName(name)}`.trim();
+  };
+  /** What a step says about each place, and whether that is how much of the ingredient goes in. */
+  const says = steps.map((step, n) => new Map([...used[n]].map(([i, places]) => [i, places.map((p) => ({ place: p, said: said(step, p), counts: true }))])));
 
   // "Lay 1 tortilla on a plate" isn't how many tortillas the recipe takes: what is counted has to add up.
   for (const i of ingredients) {
     if (i.amount === null) continue;
+    const all = says.flatMap((step) => step.get(i) ?? []).filter((s) => s.said !== null);
     if (measureOf(i.unit)) {
       // Nor is "3 mustard seeds" how much of the teaspoon goes in.
-      for (const step of says) if (step.has(i)) step.set(i, step.get(i)!.map((s) => (s?.kind === 'amount' && !s.unit ? null : s)));
+      for (const s of all) if (s.said!.kind === 'amount' && !s.said!.unit) s.counts = false;
       continue;
     }
-    const all = says.flatMap((step) => step.get(i) ?? []).filter((s) => s !== null);
-    const sum = all.reduce((n, s) => n + (s.kind === 'amount' && !measureOf(s.unit) ? s.amount : s.kind === 'share' ? s.share * i.amount! : NaN), 0);
-    if (all.some((s) => s.kind === 'rest' || (s.kind === 'amount' && measureOf(s.unit))) || Math.abs(sum - i.amount) < 0.01) continue;
-    for (const step of says) if (step.has(i)) step.set(i, step.get(i)!.map((s) => (s?.kind === 'amount' ? null : s)));
+    const sum = all.reduce((n, { said: s }) => n + (s!.kind === 'amount' && !measureOf(s!.unit) ? s!.amount : s!.kind === 'share' ? s!.share * i.amount! : NaN), 0);
+    if (all.some(({ said: s }) => s!.kind === 'rest' || (s!.kind === 'amount' && measureOf(s!.unit))) || Math.abs(sum - i.amount) < 0.01) continue;
+    for (const s of all) if (s.said!.kind === 'amount') s.counts = false;
   }
 
   /** How much of each has gone in so far, in its own unit. NaN when that can't be known. */
   const gone = new Map<Ingredient, number>();
-  return steps.map((step, n) => {
-    const changes: { at: number; end: number; text: string }[] = [];
-    const amounts: string[] = [];
+  const measured = new Set<Ingredient>();
+  const shown = steps.map((step, n) => {
+    const changes: Edit[] = [];
+    const puts: Edit[] = [];
+    const together: Ingredient[] = [];
     // In the order of the ingredient list, like the list itself.
-    for (const i of [...ingredients, water]) {
+    for (const i of [...ingredients, ...unlisted]) {
       const here = says[n].get(i);
       if (!here) continue;
-      const parts: number[] = [];
       let told = false;
-      for (const [p, s] of here.entries()) {
+      for (const { place, said: s, counts } of here) {
+        if (!counts) continue;
         const before = gone.get(i) ?? 0;
         if (s?.kind === 'amount') {
           told = true;
           const factor = s.each ? 1 : scale;
           const as = { amount: s.amount, max: s.max, unit: s.unit, name: s.note ? `${mainName(i)} (${s.note})` : mainName(i) };
           const { measure } = measureFor(as, factor, to);
+          if (changes.some((c) => c.at < s.end && s.at < c.end)) continue;
           // What is already right stays as the recipe wrote it.
-          if ((factor !== 1 || measure.unit !== s.unit) && !changes.some((c) => c.at < s.end && s.at < c.end)) changes.push({ at: s.at, end: s.end, text: forServings(as, factor, to).amount });
+          const text = factor !== 1 || measure.unit !== s.unit ? forServings(as, factor, to).amount : step.slice(s.at, s.end);
+          changes.push({ at: s.at, end: s.end, text, from: 0, to: text.length });
           // "1 egg" becomes "2 eggs".
-          const { end } = used[n].get(i)![p];
-          if (!s.unit && !s.each && s.amount <= 1 && s.amount * scale > 1.05 && /\p{L}/u.test(step[end - 1]) && !/s$/i.test(step.slice(0, end)) && new RegExp(`^(?:[.,;:)]|$|\\s+(?:${APART})\\b)`, 'i').test(step.slice(end))) {
-            changes.push({ at: end, end, text: /(?:o|sh|ch|x)$/i.test(step.slice(0, end)) ? 'es' : 's' });
-          }
+          const word = step.slice(place.at, place.end);
+          if (!s.unit && !s.each && s.amount <= 1 && s.amount * scale > 1.05 && !plural(word) && endsHere(step.slice(place.end))) changes.push({ at: place.end, end: place.end, text: pluralOf(word), from: 0, to: 0 });
           gone.set(i, before + (s.each || s.max ? NaN : inUnit(s.amount, s.unit, i.unit) ?? NaN));
         } else if (s && i.amount !== null) {
           const part = s.kind === 'share' ? i.amount * s.share : i.amount - before;
           const known = s.kind === 'share' || (before > 0 && part > i.amount * 0.02);
-          if (known && i.max === undefined) parts.push(part);
+          if (known && i.max === undefined) {
+            told = true;
+            puts.push(...putIn(step, place, { ...i, unit: i.unit || ' ' }, writeMeasure({ ...measureFor({ ...i, amount: part }, scale, to).measure, exact: false }), true));
+          }
           gone.set(i, before + (known ? part : NaN));
         }
       }
-      if (i.amount === null) continue;
-      if (parts.length) {
-        const written = parts.map((amount) => writeMeasure({ ...measureFor({ ...i, amount }, scale, to).measure, exact: false }));
-        amounts.push(`${written.join(', then ')} ${shopName(measureFor(i, scale, to).name)}`);
-      } else if (!told) {
-        const { amount, name } = forServings(i, scale, to);
-        const shared = !!measureOf(i.unit) && says.filter((step) => step.has(i)).length > 1;
-        amounts.push(`${amount} ${shopName(name)}${shared ? ' in all' : ''}`);
+      const again = measured.has(i);
+      measured.add(i);
+      if (i.amount === null || told) {
+        if (!here.length && !unlisted.includes(i)) together.push(i);
+        continue;
+      }
+      const inBits = !!measureOf(i.unit) && BIT_BY_BIT.test(fullName(i));
+      const shared = inBits && says.filter((step) => step.has(i)).length > 1;
+      if (again && !shared) continue;
+      if (!here.length) together.push(i);
+      else {
+        const all = shared || here[0].said !== null;
+        puts.push(...putIn(step, here[0].place, i, `${forServings(i, scale, to).amount}${all ? ' in all' : ''}`, all));
       }
     }
-    const text = changes.sort((a, b) => b.at - a.at).reduce((t, c) => t.slice(0, c.at) + c.text + t.slice(c.end), step);
-    return { text, amounts };
+    // "The dry ingredients (2 cups flour, 1 tsp salt)": each behind the words that mean it.
+    const behind = new Map<number, string[]>();
+    for (const i of together) {
+      const words = GROUPS.find(([re, has]) => re.test(step) && has(shopName(i.name).toLowerCase()))?.[0] ?? /\bingredients\b/i;
+      const phrase = step.match(words);
+      const at = phrase ? phrase.index! + phrase[0].length : step.length;
+      behind.set(at, [...(behind.get(at) ?? []), named(i)]);
+    }
+    for (const [at, all] of behind) {
+      const words = all.join(', ');
+      puts.push({ at, end: at, text: ` (${words})`, from: 1, to: words.length + 3 });
+    }
+    return { plain: write(step, changes).text, ...write(step, [...changes, ...puts]) };
   });
+  return { steps: shown, left: missed.map(named) };
 }

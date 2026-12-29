@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { forServings, plainFractions } from '@/lib/amounts';
 import { idsFor, isWater, itemFor } from '@/lib/groceries';
 import { hasTimerUp, minutesLeft, toggleStep, toggleTimer, type Cook } from '@/lib/client/cooking';
@@ -8,7 +8,7 @@ import { carried, useCarry } from '@/lib/client/update';
 import { onlyIngredient } from '@/lib/ingredient';
 import { APP_NAME, duration, hostOf } from '@/lib/format';
 import { plan, requirements, type Placed } from '@/lib/plan';
-import { stepAmounts } from '@/lib/stepAmounts';
+import { stepAmounts, type Place } from '@/lib/stepAmounts';
 import { aroundTime } from '@/lib/times';
 import type { Ingredient, Note, NoteKind, Recipe } from '@/lib/types';
 import { BackLink } from './BackLink';
@@ -51,7 +51,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
     document.title = `${recipe.title} · ${APP_NAME}`;
   }, [recipe.title]);
 
-  const shown = useMemo(
+  const { steps: shown, left } = useMemo(
     () => stepAmounts(recipe.steps.map((s) => s.text), recipe.ingredients.map(onlyIngredient), serves / recipe.serves, settings.measurements),
     [recipe, serves, settings],
   );
@@ -83,11 +83,14 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   };
 
   const firstBlock = useRef<HTMLDivElement>(null);
+  const unnamed = useRef<HTMLDivElement>(null);
   const start = () => {
     setCook(recipe.id, { done: {}, timers: {}, total: recipe.steps.length });
     // By the next frame the steps are in their cooking form, and on their sheets in Sketchbook.
     requestAnimationFrame(() => {
-      firstBlock.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      // What no step names is said right above the first, so it comes into view with it, unless it would push the step away.
+      const notice = unnamed.current;
+      (notice && notice.offsetHeight < innerHeight * 0.3 ? notice : firstBlock.current)?.scrollIntoView({ block: 'start', behavior: 'instant' });
       // The button that was pressed is gone, so the keyboard and screen readers go on from the first step too.
       firstBlock.current?.querySelector<HTMLElement>('.step-check')?.focus({ preventScroll: true });
     });
@@ -158,6 +161,10 @@ function Loaded({ recipe }: { recipe: Recipe }) {
           <h2>Steps</h2>
           <section className="steps" aria-label="Steps">
             <NoteGroup label="Make ahead" notes={ahead} place="before" />
+            {/* The catch: what no step seems to use is said here, so it is never forgotten. */}
+            {cook && left.length > 0 && (
+              <NoteGroup ref={unnamed} label="Not named in a step" notes={[{ kind: 'tip', text: left.join(', '), after: null }]} place="before" />
+            )}
             {blocks.map((block, n) => (
               <div key={block[0][0].step.key} ref={n === 0 ? firstBlock : undefined} className={block.length > 1 ? 'block together' : 'block'}>
                 {block.length > 1 && <div className="small together-label">At the same time</div>}
@@ -171,13 +178,14 @@ function Loaded({ recipe }: { recipe: Recipe }) {
                             placed={placed}
                             tips={tipsOf(placed.step.key)}
                             needs={needs.get(placed.step.key) ?? []}
-                            {...shown[placed.index]}
+                            text={shown[placed.index].text}
+                            marks={shown[placed.index].marks}
                             cook={cook}
                             now={now}
                             onChange={(change) => setCook(recipe.id, change)}
                           />
                         ) : (
-                          <ReadStep key={placed.step.key} placed={placed} text={shown[placed.index].text} tips={tipsOf(placed.step.key)} />
+                          <ReadStep key={placed.step.key} placed={placed} text={shown[placed.index].plain} tips={tipsOf(placed.step.key)} />
                         ),
                       )}
                     </div>
@@ -233,10 +241,10 @@ function StepPicture({ placed: { step, index } }: { placed: Placed }) {
   return settings.pictures && step.picture ? <Picture className="step-picture" name={step.picture} sketched={settings.theme === 'sketchbook'} alt={`Step ${index + 1}`} loading="lazy" /> : null;
 }
 
-function NoteGroup({ label, notes, place }: { label: string; notes: Note[]; place: 'before' | 'after' }) {
+function NoteGroup({ label, notes, place, ref }: { label: string; notes: Note[]; place: 'before' | 'after'; ref?: Ref<HTMLDivElement> }) {
   if (notes.length === 0) return null;
   return (
-    <div className={`notes ${place}`}>
+    <div ref={ref} className={`notes ${place}`}>
       <div className="note-label">{label}</div>
       {notes.map((n, i) => <p key={i}>{n.text}</p>)}
     </div>
@@ -269,16 +277,16 @@ type CookStepProps = {
   placed: Placed;
   tips: Note[];
   needs: Placed[];
-  /** The sentence, and the amounts it doesn't say itself. */
+  /** The sentence with its amounts, and where they are in it. */
   text: string;
-  amounts: string[];
+  marks: Place[];
   cook: Cook;
   now: number;
   onChange: (change: (cook: Cook) => Cook) => void;
 };
 
 /** A step keeps its height in every state, so ticking one or starting a timer never moves the others. */
-function CookStep({ placed, tips, needs, text, amounts, cook, now, onChange }: CookStepProps) {
+function CookStep({ placed, tips, needs, text, marks, cook, now, onChange }: CookStepProps) {
   const { step, index } = placed;
   const done = !!cook.done[step.key];
   const end = cook.timers[step.key] as number | undefined;
@@ -314,11 +322,12 @@ function CookStep({ placed, tips, needs, text, amounts, cook, now, onChange }: C
             </svg>
           </button>
           <span className="step-text">
-            {parts ? <>{parts[0]}{wait ? <strong>{parts[1]}</strong> : inlineTimer(parts[1])}{parts[2]}</> : text}
+            {parts
+              ? <><Words text={text} marks={marks} end={parts[0].length} />{wait ? <strong>{parts[1]}</strong> : inlineTimer(parts[1])}<Words text={text} marks={marks} from={text.length - parts[2].length} /></>
+              : <Words text={text} marks={marks} />}
           </span>
           <span id={textId} hidden>{text}</span>
         </div>
-        {amounts.length > 0 && <div className="step-note step-amounts">{amounts.map(together).join(', ')}</div>}
         {wait ? (
           <div className="step-note step-status timed">
             {!done && (
@@ -337,8 +346,21 @@ function CookStep({ placed, tips, needs, text, amounts, cook, now, onChange }: C
   );
 }
 
-/** Keeps "3 tbsp" on one line. */
-const together = (amount: string) => amount.replace(' ', '\u00a0');
+/** Part of a step's sentence, with its amounts in bold. A short one, such as "3 tbsp", is never split over two lines. */
+function Words({ text, marks, from = 0, end = text.length }: { text: string; marks: Place[]; from?: number; end?: number }) {
+  const inside = marks.filter((m) => m.at >= from && m.end <= end);
+  return (
+    <>
+      {inside.map((m, n) => (
+        <Fragment key={m.at}>
+          {text.slice(n ? inside[n - 1].end : from, m.at)}
+          <b className={m.end - m.at < 16 ? 'amount whole' : 'amount'}>{text.slice(m.at, m.end)}</b>
+        </Fragment>
+      ))}
+      {text.slice(inside.at(-1)?.end ?? from, end)}
+    </>
+  );
+}
 
 /** Time left, short enough to fit where "90 minutes" stood. */
 const compact = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`);

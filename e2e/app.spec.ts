@@ -208,7 +208,7 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Start cooking' }).click();
     await expect(page.getByText(/^After step/)).toHaveCount(0);
     // Every step has the amounts its sentence leaves out, for the chosen servings.
-    await expect(page.locator('.step-amounts')).toHaveText([/^1¾\scups basmati rice in all$/, /^1¼\stbsp coconut oil, 1¼\sonion$/, /curry powder, 2\scups coconut milk$/, /basmati rice in all, 1¼\slime$/]);
+    await expect(page.locator('.cook .step-text')).toHaveText([/^Cover 1¾ cups rice with water/, /fry 1¼ onions in 1¼ tbsp coconut oil/, /^Stir in 2½ tbsp curry powder and 2 cups coconut milk/, /^Squeeze in 1¼ limes and serve over the rice/]);
     await page.getByRole('button', { name: 'Start timer' }).click();
     await expect(page.getByText('18 min left')).toBeVisible();
     // The time is only in the sentence, where it starts a timer for work you stand over.
@@ -217,7 +217,7 @@ test.describe('signed in', () => {
     await expect(page.getByText('Step 2: 8 min')).toBeVisible();
     await page.getByRole('button', { name: '8 min left, stop timer' }).click();
     await expect(page.getByText('Step 2: 8 min')).toHaveCount(0);
-    await page.getByRole('button', { name: /fry the onion/ }).click();
+    await page.getByRole('button', { name: /fry 1¼ onions/ }).click();
     await page.clock.fastForward('10:00');
     await expect(page.getByText('8 min left')).toBeVisible();
     await page.reload();
@@ -228,7 +228,7 @@ test.describe('signed in', () => {
     await page.getByRole('link', { name: 'All recipes' }).click();
     await expect(page.getByText('Time’s up', { exact: true }).filter({ visible: true })).toBeVisible();
     await page.getByRole('link', { name: /Coconut chickpea curry/ }).filter({ visible: true }).first().click();
-    for (const step of [/Cover the rice/, /Stir in the curry/, /Squeeze/]) await page.getByRole('button', { name: step }).click();
+    for (const step of [/Cover 1½ cups rice/, /Stir in 2 tbsp curry/, /Squeeze/]) await page.getByRole('button', { name: step }).click();
     await expect(page.getByText('All steps done')).toBeVisible();
     await page.getByRole('button', { name: 'Finish' }).click();
     await expect(page.getByRole('button', { name: 'Start cooking' })).toBeVisible();
@@ -282,7 +282,7 @@ test.describe('signed in', () => {
     await page.request.put('/api/settings', { data: { theme } });
     const response = await add(page, {
       title: 'Many ingredients', category: '', minutes: 0, serves: 2, source: '', link: '', picture: '',
-      ingredients: Array.from({ length: 25 }, (_, i) => ({ amount: i + 1, unit: 'cup', name: `rice number ${i + 1}` })),
+      ingredients: Array.from({ length: 25 }, (_, i) => ({ amount: null, unit: '', name: `rice number ${i + 1}` })),
       steps: Array.from({ length: 25 }, (_, i) => ({ key: i + 1, text: `Stir the pot, round ${i + 1}`, minutes: 0, handsOff: false, starts: i === 1 ? 'with' : 'after', picture: '' })),
       notes: [{ kind: 'ahead', text: 'Wash the rice the day before', after: null }],
     });
@@ -296,6 +296,22 @@ test.describe('signed in', () => {
     await expect(label).toBeInViewport({ ratio: 1 });
     expect((await label.boundingBox())!.y).toBeLessThan(40);
     expect((await first.boundingBox())!.y).toBeLessThan(120);
+  });
+
+  test('says which ingredients no step names when cooking starts @phone', async ({ page }) => {
+    const { id } = (await (await add(page, {
+      title: 'Pasta', category: '', minutes: 0, serves: 2, source: '', link: '', picture: '', notes: [],
+      ingredients: [{ amount: 8, unit: 'oz', name: 'elbows' }, { amount: 1, unit: 'tbsp', name: 'capers' }],
+      steps: Array.from({ length: 20 }, (_, i) => ({ key: i + 1, text: i ? `Stir, round ${i}` : 'Boil the pasta.', minutes: 0, handsOff: false, starts: 'after', picture: '' })),
+    })).json()) as { id: string };
+    await page.goto(`/recipes/${id}`);
+    await expect(page.getByText('Boil the pasta.')).toBeVisible();
+    await expect(page.getByText('Not named in a step')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Start cooking' }).click();
+    await expect(page.locator('.cook .step-text').first()).toHaveText(/^Boil ½ lb pasta/);
+    await expect(page.locator('.notes', { hasText: 'Not named in a step' })).toHaveText(/1 tbsp capers$/);
+    await expect(page.locator('.notes', { hasText: 'Not named in a step' })).toBeInViewport({ ratio: 0.9 });
+    await expect(page.locator('.cook .step-text').first()).toBeInViewport();
   });
 
   test('splits a long page into sheets in Sketchbook, and cuts nothing in two @phone', async ({ page }) => {

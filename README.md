@@ -32,7 +32,8 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 ### Cook from them
 
 - **Go straight to the first step.** Start cooking skips past the ingredients to step 1.
-- **See how much, in every step.** If a step says “add the butter” without an amount, the amount is right below it. If the step already says it, it isn't repeated. “Half the butter” and “the remaining butter” are worked out for you. When several steps share something and the recipe doesn't say how much goes in each, you see the total, such as “4 tbsp butter in all”.
+- **See how much, right in the sentence.** When you cook, “add the butter” reads “add **4 tbsp** butter”. An amount the step already gives isn't repeated. “Half the butter” and “the remaining butter” are worked out for you. An ingredient has its amount at the first step that uses it. Salt, oil and the like, which can go in bit by bit, show the total at each step, such as “salt (1 tsp in all)”.
+- **Nothing gets lost.** Steps often call things something else, such as “the pasta” for elbows, or “the dry ingredients”. Those get their amounts too. If no step seems to use an ingredient, it is listed above the first step.
 - **Tick off steps as you go.** Your place is kept if you close the page.
 - **Start a timer from a step.** Several can run at once, and the recipe list tells you when one is up.
 - **See what to do at the same time.** Steps that overlap, such as simmering rice while you fry onions, sit side by side.
@@ -97,7 +98,7 @@ The code that does the most work:
 - `lib/plan.ts` works out which steps run at the same time.
 - `components/useHold.ts` is press and hold to delete, on both lists.
 - `lib/amounts.ts` scales and converts amounts.
-- `lib/stepAmounts.ts` finds the ingredients each step uses, and which amounts its sentence leaves out. It works from a recipe's words each time it is shown, with rules only, so it covers every saved recipe and nothing extra is stored.
+- `lib/stepAmounts.ts` puts the amounts in the steps while you cook. It finds the ingredients each step uses, and whether its sentence says how much. `catchRest` looks for the ones no step names under other names (`ALSO`) and in groups (`GROUPS`), so add to those when one is missed. It works from a recipe's words each time it is shown, with rules only, so it covers every saved recipe and nothing is changed or stored.
 - `lib/groceries.ts` adds up the grocery list and sorts it by aisle.
 - `app/globals.css` starts with every color of the Panels theme, once for light and once for dark. Use those names, never a color itself, so new screens work in both.
 - `app/themes/` has the look of the Sketchbook theme. `written.css` is the ruled page and `sketchbook.css` is the paper, type and colors on it. They only restyle, so new screens work without changes, but check how they look.
