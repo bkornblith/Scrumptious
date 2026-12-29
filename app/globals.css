@@ -186,8 +186,11 @@ a.action, label.action { display: inline-flex; align-items: center; }
 .choice:is(button, a, .file):hover { color: var(--text); background: var(--hover); }
 .choice:focus-visible { outline-offset: -2px; }
 .cooking { margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
-.cooking a { min-height: var(--control); padding: 6px 16px; border: 1px solid var(--line); border-radius: var(--panel-corner); background: var(--panel); display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text); }
-.cooking a:hover { background: var(--hover); }
+.cooking-row { padding: 0 16px; border: 1px solid var(--line); border-radius: var(--panel-corner); background: var(--panel); display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; column-gap: 12px; }
+.cooking-row:has(a:hover) { background: var(--hover); }
+/* What can be pressed reaches to the edge of the row. */
+.cooking-row button:last-child { margin-right: -16px; padding-right: 16px; }
+.cooking a { flex: 1 1 200px; min-height: var(--control); margin-left: -16px; padding: 6px 0 6px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text); }
 .cooking a > :first-child { overflow-wrap: anywhere; }
 .cooking a > :last-child { flex: none; }
 .importing { margin-bottom: 14px; padding: 14px 16px 12px; }

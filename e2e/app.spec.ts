@@ -327,6 +327,49 @@ test.describe('signed in', () => {
     expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 
+  for (const theme of ['panels', 'sketchbook']) test(`stops cooking from the list in ${theme} @phone`, async ({ page }) => {
+    await page.request.put('/api/settings', { data: { theme } });
+    for (const title of ['Braised mushrooms and tofu with soy ginger sauce', 'Cornbread']) {
+      await add(page, {
+        title, category: '', minutes: 0, serves: 2, source: '', link: '', picture: '', notes: [], ingredients: [],
+        steps: [1, 2].map((key) => ({ key, text: `Stir, round ${key}`, minutes: 0, handsOff: false, starts: 'after', picture: '' })),
+      });
+    }
+    await page.goto('/');
+    const list = page.locator('.cooking');
+    const cook = async (title: string, ticks: number) => {
+      await page.locator('.recipe').getByRole('link', { name: title }).click();
+      await page.getByRole('button', { name: 'Start cooking' }).click();
+      for (let n = 1; n <= ticks; n += 1) await page.getByRole('button', { name: `Stir, round ${n}`, exact: true }).click();
+      await page.getByRole('link', { name: 'All recipes' }).click();
+      await expect(list.getByRole('link', { name: title })).toContainText(`${ticks} of 2 done`);
+    };
+    await cook('Braised', 1);
+    await cook('Cornbread', 0);
+
+    // Nothing ticked yet, so it stops at once, and the other one goes on.
+    await list.getByRole('button', { name: 'Stop cooking Cornbread' }).click();
+    await expect(list.getByRole('link')).toHaveCount(1);
+    await expect(page).toHaveURL('/');
+
+    // With progress it asks first, and everything still fits.
+    const stop = list.getByRole('button', { name: 'Stop cooking Braised' });
+    await stop.click();
+    await expect(list.getByRole('group', { name: 'Lose your progress?' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await list.getByRole('button', { name: 'Cancel' }).click();
+    await expect(list.getByRole('link')).toContainText('1 of 2 done');
+    await stop.click();
+    await list.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(list).toHaveCount(0);
+    await expect(page).toHaveURL('/');
+
+    // With every step done there is nothing to lose.
+    await cook('Cornbread', 2);
+    await list.getByRole('button', { name: 'Finish cooking Cornbread' }).click();
+    await expect(list).toHaveCount(0);
+  });
+
   test('says which ingredients no step names when cooking starts @phone', async ({ page }) => {
     const { id } = (await (await add(page, {
       title: 'Pasta', category: '', minutes: 0, serves: 2, source: '', link: '', picture: '', notes: [{ kind: 'tip', text: 'Finish with 1 tsp chili oil.', after: 20 }],

@@ -118,16 +118,29 @@ function find<T extends { name: string }>(step: string, list: T[]): Map<T, Place
   return found;
 }
 
+/** Whether the step gives all of the ingredient here, as in "add 1 tsp sugar" for a teaspoon. */
+function saysAmountOf(step: string, place: Place, i: Ingredient): boolean {
+  const s = said(step, place);
+  if (s?.kind !== 'amount' || s.each || i.amount === null) return false;
+  const amount = inUnit(s.amount, s.unit, i.unit);
+  return amount !== null && Math.abs(amount - i.amount) < i.amount * 0.02;
+}
+
 /**
  * Gives each place to one ingredient. A recipe can list salt three times, or two
  * oils, and call them all "the salt" and "the oil". Ingredients are listed about in
  * the order they are used, so it is the one listed closest to the others in the
- * step, or else the first that no step has used yet.
+ * step, or else the first that no step has used yet. An amount in the sentence comes
+ * first: "1 tsp sugar" is the one with 1 tsp.
  */
-function settle<T extends { name: string }>(step: string, found: Map<T, Place[]>, list: T[], before: Set<T>): Map<T, Place[]> {
+function settle<T extends Ingredient>(step: string, found: Map<T, Place[]>, list: T[], before: Set<T>): Map<T, Place[]> {
   const claims = new Map<number, T[]>();
   for (const [i, places] of found) for (const p of places) claims.set(p.end, [...(claims.get(p.end) ?? []), i]);
-  const sure = [...found.keys()].filter((i) => found.get(i)!.some((p) => claims.get(p.end)!.length === 1)).map((i) => list.indexOf(i));
+  for (const [end, all] of claims) {
+    const same = all.filter((i) => !before.has(i) && saysAmountOf(step, found.get(i)!.find((p) => p.end === end)!, i));
+    if (same.length) claims.set(end, same);
+  }
+  const sure = [...found.keys()].filter((i) => found.get(i)!.some((p) => claims.get(p.end)!.length === 1 && claims.get(p.end)![0] === i)).map((i) => list.indexOf(i));
   const result = new Map<T, Place[]>();
   for (const [end, all] of [...claims].sort(([a], [b]) => a - b)) {
     const exact = all.filter((i) => step.slice(0, end).toLowerCase().endsWith(fullName(i)) && fullName(i) !== mainName(i));
@@ -165,6 +178,7 @@ const REST = /\b(?:remaining|rest of the|other) ingredients\b/i;
  * The ingredients each step uses. "Sugar" can be in both the crust and the
  * filling, so a step takes it from the section it is working on: the one it
  * names, or the one the rest of its ingredients are from, or that of the step before.
+ * A step can also use several: "marinate the beef with 1 tsp sugar and the garlic powder".
  */
 function usedIn<T extends Ingredient>(steps: string[], list: T[]): Map<T, Place[]>[] {
   const sections = [...new Set(list.map((i) => i.section ?? ''))];
@@ -180,7 +194,10 @@ function usedIn<T extends Ingredient>(steps: string[], list: T[]): Map<T, Place[
 
     const now = blank(step, UNTIL);
     const heading = step.match(/^[^.:]{0,60}:(?=\s)/)?.[0].length ?? 0;
-    const found = settle(step, find(step, list.filter((i) => !twice(i) || (i.section ?? '') === current)), list, before);
+    const near = named === undefined && others.size > 1 ? others : new Set([current]);
+    const all = find(step, list);
+    const fits = (i: T) => named === undefined && !before.has(i) && !!all.get(i)?.some((p) => saysAmountOf(step, p, i));
+    const found = settle(step, find(step, list.filter((i) => !twice(i) || near.has(i.section ?? '') || fits(i))), list, before);
     for (const [i, places] of found) {
       const uses = places.filter((p) => {
         // "Cook the onions and garlic:" says what the step is about, not when they go in.
