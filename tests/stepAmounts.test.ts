@@ -77,6 +77,45 @@ describe('the catch for what no step names', () => {
   });
 });
 
+describe('a recipe of Ben’s that mixed up its water', () => {
+  const sections: [string, string[]][] = [
+    ['For stir-frying', ['1 lb mushrooms', '1 tbsp sesame oil', '4 cloves garlic', '10 thin slices ginger', '2 scallions', '1 small carrot']],
+    ['For braising', ['2 tbsp soy sauce', '1-2 tbsp vegetarian oyster sauce', '1 tbsp sugar', '1/2 tsp Chinese 5 spice powder', '1/2 lb fried tofu', '2 cups vegetable broth']],
+    ['Corn starch slurry', ['1 1/2 tbsp corn starch', '3 tbsp water']],
+  ];
+  const list = sections.flatMap(([section, lines]) => lines.map((l) => ({ ...onlyIngredient(splitIngredient(l)), section })));
+  const steps = [
+    'Heat a wok and add the mushrooms.',
+    'Leave the mushrooms untouched to release all the water/moisture. Once you get a nice browning, move the mushrooms around to cook the remaining sides.',
+    'Add the sesame oil. Add the garlic and thinly sliced ginger. Stir-fry for 1-2 minutes until aromatic and the garlic has some browning.',
+    'Add the scallions and carrot.',
+    'Add the soy sauce, vegetarian oyster sauce, sugar, and Chinese 5 spice powder. Add the fried tofu then mix well.',
+    'Add the vegetable broth. Leave this to cook at a gentle simmer for 4-5 minutes to allow the tofu to absorb the flavors of the sauce.',
+    'Meanwhile, mix together the cornstarch and room temperature water in a small bowl.',
+    'Over low heat, pour the slurry and then carefully mix the sauce. It’ll start to thicken from the cornstarch. Taste the sauce and season this with more soy sauce/veg oyster sauce for extra flavor, or sugar for extra sweetness.',
+    'Serve while hot with steamed rice and garnish with scallions.',
+  ];
+  it('puts each amount where it goes in', () => {
+    const { steps: shown, left } = stepAmounts(steps, list, 1, 'american');
+    expect(shown.map((s) => s.marks.map((m) => s.text.slice(m.at, m.end)))).toEqual([
+      ['1 lb'], [], ['1 tbsp', '4 cloves', '(10 thin slices)'], ['2', '1'], ['2 tbsp', '1–2 tbsp', '1 tbsp', '½ tsp', '½ lb'], ['2 cups'], ['1½ tbsp', '(3 tbsp)'], [], [],
+    ]);
+    expect(left).toEqual([]);
+  });
+  it('leaves water a step boils to itself', () => {
+    const boil = ['Boil the water and cook the mushrooms in it.', ...steps.slice(2)];
+    const { steps: shown } = stepAmounts(boil, list, 1, 'american');
+    expect(shown[0].text).toBe('Boil the water and cook 1 lb mushrooms in it.');
+    expect(shown[5].text).toContain('water (3 tbsp)');
+  });
+  it.each(['Cook until the water has evaporated.', 'Squeeze out the excess water.', 'Let the spinach give off its water.', 'Simmer while the rice absorbs the water.', 'Discard the water.'])('knows "%s" uses none', (step) => {
+    const { steps: shown, left } = stepAmounts([step], [{ amount: 3, unit: 'tbsp', name: 'water' }], 1, 'american');
+    expect(shown[0].marks).toEqual([]);
+    // It is said above the first step instead of being put in the wrong place.
+    expect(left).toEqual(['3 tbsp water']);
+  });
+});
+
 describe('the amounts in a step', () => {
   it('stay as written when nothing changes', () => {
     const step = 'Add 2 1/2 cups of flour, 1 egg and ½ cup water; bake 20 minutes.';
