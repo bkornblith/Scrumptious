@@ -34,7 +34,7 @@ It feels instant. Your recipes are kept on your device, so pages open and change
 - **Go straight to the first step.** Start cooking skips past the ingredients to step 1.
 - **See how much, right in the sentence.** When you cook, “add the butter” reads “add **4 tbsp** butter”. An amount the step already gives isn't repeated. “Half the butter” and “the remaining butter” are worked out for you. An ingredient has its amount at the first step that uses it. Only mentioning it doesn't count: “cook until the mushrooms release their water” leaves the water in your list for the step that adds it. Salt, oil and the like, which can go in bit by bit, show the total at each step, such as “salt (1 tsp in all)”.
 - **Nothing gets lost.** Steps often call things something else, such as “the pasta” for elbows, or “the dry ingredients”. Those get their amounts too. If no step or tip seems to use an ingredient, it is listed above the first step.
-- **Tick off steps as you go.** The page moves on to the next step by itself, and back to the top when you stop or finish. Your place is kept if you close the page.
+- **Tick off steps as you go.** The page moves on to the next step by itself, and back to the top when you stop or finish. Your place is kept if you close the page. You can also stop from the recipe list, without opening the recipe.
 - **Start a timer from a step.** Several can run at once, and the recipe list tells you when one is up.
 - **See what to do at the same time.** Steps that overlap, such as simmering rice while you fry onions, sit side by side.
 - **Cook for more or fewer people.** Change the servings and the amounts follow, also the ones written in the steps and tips.

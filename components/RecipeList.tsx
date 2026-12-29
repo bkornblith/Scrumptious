@@ -7,6 +7,7 @@ import { APP_NAME, duration, hostOf, looksLikeLink } from '@/lib/format';
 import { allPicked, guessFilter, matching, toggled, type Filters, type Row } from '@/lib/filter';
 import { Blank } from './Blank';
 import { Brand } from './Brand';
+import { ConfirmButton } from './ConfirmButton';
 import { DropPhotos, PhotoProgress } from './AddPhotos';
 import { AddRecipe, WaysToAdd } from './AddRecipe';
 import { SearchField } from './SearchField';
@@ -26,7 +27,7 @@ function sorted(rows: Row[], { sort, direction }: View): Row[] {
 }
 
 export function RecipeList() {
-  const { recipes, loadError, reload, view, setView, importing, importError, importLink, clearImportError, cooks, now, remove } = useLibrary();
+  const { recipes, loadError, reload, view, setView, importing, importError, importLink, clearImportError, cooks, setCook, now, remove } = useLibrary();
   const all = recipes ?? [];
   const { hold } = useHold({ verb: 'delete', onOne: remove });
   useEffect(() => {
@@ -55,6 +56,7 @@ export function RecipeList() {
     up: hasTimerUp(cooks[r.id], now),
     done: Object.keys(cooks[r.id].done).length,
     total: cooks[r.id].total ?? r.stepCount,
+    timed: Object.keys(cooks[r.id].timers).length > 0,
   }));
 
   const heading = (key: SortKey, label: string) => (
@@ -129,10 +131,16 @@ export function RecipeList() {
       {cooking.length > 0 && (
         <div className="cooking">
           {cooking.map((r) => (
-            <Link key={r.id} href={`/recipes/${r.id}`}>
-              <span><span className="small">Cooking now</span> {r.title}</span>
-              <span className={r.up ? 'small timer' : 'small'}>{r.up ? 'Time’s up' : `${r.done} of ${r.total} done`}</span>
-            </Link>
+            <div key={r.id} className="cooking-row">
+              <Link href={`/recipes/${r.id}`}>
+                <span><span className="small">Cooking now</span> {r.title}</span>
+                <span className={r.up ? 'small timer' : 'small'}>{r.up ? 'Time’s up' : `${r.done} of ${r.total} done`}</span>
+              </Link>
+              {/* As on the recipe itself: it only asks when there is progress to lose. */}
+              {r.done < r.total && (r.done > 0 || r.timed)
+                ? <ConfirmButton className="action" label="Stop" name={`Stop cooking ${r.title}`} question="Lose your progress?" confirm="Stop" onConfirm={() => setCook(r.id, null)} />
+                : <button className="action" aria-label={`${r.done < r.total ? 'Stop' : 'Finish'} cooking ${r.title}`} onClick={() => setCook(r.id, null)}>{r.done < r.total ? 'Stop' : 'Finish'}</button>}
+            </div>
           ))}
         </div>
       )}
