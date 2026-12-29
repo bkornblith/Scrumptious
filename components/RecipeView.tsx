@@ -51,19 +51,21 @@ function Loaded({ recipe }: { recipe: Recipe }) {
     document.title = `${recipe.title} · ${APP_NAME}`;
   }, [recipe.title]);
 
-  const { steps: shown, left } = useMemo(
-    () => stepAmounts(recipe.steps.map((s) => s.text), recipe.ingredients.map(onlyIngredient), serves / recipe.serves, settings.measurements),
-    [recipe, serves, settings],
-  );
+  const { shown, left, notes } = useMemo(() => {
+    const amounts = (texts: string[]) => stepAmounts(texts, recipe.ingredients.map(onlyIngredient), serves / recipe.serves, settings.measurements);
+    const { steps, left } = amounts(recipe.steps.map((s) => s.text));
+    // Amounts in a tip follow the servings and measurements too. Each stands by itself.
+    return { shown: steps, left, notes: recipe.notes.map((n) => ({ ...n, text: amounts([n.text]).steps[0].plain })) };
+  }, [recipe, serves, settings]);
   const { ahead, tips, storage, tipsOf } = useMemo(() => {
-    const of = (kind: NoteKind) => recipe.notes.filter((n) => n.kind === kind);
+    const of = (kind: NoteKind) => notes.filter((n) => n.kind === kind);
     return {
       ahead: of('ahead'),
       storage: of('storage'),
       tips: of('tip').filter((n) => n.after === null),
       tipsOf: (key: number) => of('tip').filter((n) => n.after === key),
     };
-  }, [recipe]);
+  }, [notes]);
 
   const doneCount = cook ? recipe.steps.filter((s) => cook.done[s.key]).length : 0;
   const allDone = doneCount === recipe.steps.length;

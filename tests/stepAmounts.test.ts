@@ -116,6 +116,21 @@ describe('a recipe of Ben’s that mixed up its water', () => {
   });
 });
 
+it('measures something that is got ready first only there, not again where it goes in', () => {
+  expect(cook(['2 Large eggs'], ['Beat eggs and set aside', 'Pour eggs onto the beef and tomatoes.'])).toEqual(['Beat *2* eggs and set aside', 'Pour eggs onto the beef and tomatoes.']);
+});
+it('measures it where it is first named, by whichever name', () => {
+  expect(cook(['1 lb ground beef'], ['Add the beef and cook until the ground beef is brown.'])).toEqual(['Add *1 lb* beef and cook until the ground beef is brown.']);
+});
+it.each(['Large', 'large', 'extra large', 'extra-large', 'jumbo', 'medium', 'small', 'fresh large', 'organic', 'free-range', 'pasture raised', 'room temperature', 'farm'])('finds "%s eggs" as the eggs', (words) => {
+  expect(cook([`2 ${words} eggs`], ['Add the eggs.'])).toEqual(['Add *2* eggs.']);
+});
+it.each([
+  ['2 tbsp low sodium soy sauce', 'soy sauce'], ['1 cup full fat coconut milk', 'coconut milk'], ['1 cup low-fat Greek yogurt', 'yogurt'], ['2 cups finely chopped Roma tomatoes', 'tomatoes'], ['1 lb 85% lean ground beef', 'ground beef'], ['2 cups packed baby spinach', 'spinach'],
+])('finds "%s" as the %s', (line, name) => {
+  expect(cook([line], [`Add the ${name}.`])[0]).toMatch(/^Add \*.+\* /);
+});
+
 describe('the amounts in a step', () => {
   it('stay as written when nothing changes', () => {
     const step = 'Add 2 1/2 cups of flour, 1 egg and ½ cup water; bake 20 minutes.';
