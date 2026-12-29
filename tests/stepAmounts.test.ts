@@ -116,49 +116,6 @@ describe('a recipe of Ben’s that mixed up its water', () => {
   });
 });
 
-describe('something that is got ready first', () => {
-  it('has its amount again where it goes in, but not when it comes back', () => {
-    const lines = ['1 lb ground beef', '2 cups tomatoes', '2 Large eggs', '1 tbsp Shaoxing wine', '2 tbsp oil', '1 1/2 tsp corn starch', '4 tbsp water'];
-    const steps = [
-      'In a bowl, add the ground beef and 1 tsp soy sauce. Mix well. Set aside for 10 minutes.',
-      'Cut tomatoes into your desired size',
-      'Beat eggs and set aside',
-      'Heat wok to high heat. Add oil and add the beef to the wok. Stir-fry until ground beef has broken down. Turn down heat and remove beef while leaving some of the oil',
-      'Turn heat back up and add tomatoes. Add Shaoxing wine. Cover with lid for 3 minutes',
-      'Once tomatoes have softened, add the beef back into the wok and mix well',
-      'When the beef is cooked, stir the slurry and pour it slowly into the wok.',
-      'Pour eggs onto the beef and tomatoes. Wait 10 seconds before mixing so that the egg has a chance to cook',
-    ];
-    expect(cook(lines, steps)).toEqual([
-      'In a bowl, add *1 lb* ground beef and 1 tsp soy sauce. Mix well. Set aside for 10 minutes.',
-      'Cut *2 cups* tomatoes into your desired size',
-      'Beat *2* eggs and set aside',
-      'Heat wok to high heat. Add *2 tbsp* oil and add *1 lb* beef to the wok. Stir-fry until ground beef has broken down. Turn down heat and remove beef while leaving some of the oil',
-      'Turn heat back up and add *2 cups* tomatoes. Add *1 tbsp* Shaoxing wine. Cover with lid for 3 minutes',
-      steps[5], steps[6],
-      'Pour *2* eggs onto the beef and tomatoes. Wait 10 seconds before mixing so that the egg has a chance to cook',
-    ]);
-    const list = lines.map((l) => onlyIngredient(splitIngredient(l)));
-    expect(stepAmounts(steps, list, 1, 'american').left).toEqual(['1½ tsp corn starch', '4 tbsp water']);
-    expect(stepAmounts(steps, list, 1, 'american', ['Prepare slurry with 1½ tsp corn starch and 4 tbsp water']).left).toEqual([]);
-  });
-  it('is only measured once when it is cooked right away', () => {
-    expect(cook(['1 onion'], ['Chop the onion and fry it until soft.', 'Add the onion to the soup.'])).toEqual(['Chop *1* onion and fry it until soft.', 'Add the onion to the soup.']);
-  });
-  it('doesn’t show all of it when only part was got ready', () => {
-    expect(cook(['2 cups carrots'], ['Chop 1 cup carrots.', 'Add the carrots.'])).toEqual(['Chop *1 cup* carrots.', 'Add the carrots.']);
-  });
-});
-
-it.each(['Large', 'large', 'extra large', 'extra-large', 'jumbo', 'medium', 'small', 'fresh large', 'organic', 'free-range', 'pasture raised', 'room temperature', 'farm'])('finds "%s eggs" as the eggs', (words) => {
-  expect(cook([`2 ${words} eggs`], ['Add the eggs.'])).toEqual(['Add *2* eggs.']);
-});
-it.each([
-  ['2 tbsp low sodium soy sauce', 'soy sauce'], ['1 cup full fat coconut milk', 'coconut milk'], ['1 cup low-fat Greek yogurt', 'yogurt'], ['2 cups finely chopped Roma tomatoes', 'tomatoes'], ['1 lb 85% lean ground beef', 'ground beef'], ['2 cups packed baby spinach', 'spinach'],
-])('finds "%s" as the %s', (line, name) => {
-  expect(cook([line], [`Add the ${name}.`])[0]).toMatch(/^Add \*.+\* /);
-});
-
 describe('the amounts in a step', () => {
   it('stay as written when nothing changes', () => {
     const step = 'Add 2 1/2 cups of flour, 1 egg and ½ cup water; bake 20 minutes.';
